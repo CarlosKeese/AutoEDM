@@ -1,5 +1,14 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-20 — enum integer type corrected
+
+`SKILL.md`, `references/com-rules.md`, `references/errors.md`: the claim that `igFeatureOK` (1216476310) "exceeds
+`int.MaxValue`, needs `uint`" was false — it is below 2147483647, and none of the 7,803 enum values in `scripts/index/`
+exceeds `int.MaxValue` (157 are negative). The safe default is now `Convert.ToInt64` for every enum comparison
+(`uint` throws or never matches on negatives like `igCylinder`). `errors.md` also had the wrong hex for `igFeatureOK`:
+it is `0x4881F496` (as `SurfaceBlockBuilder.cs` already noted), not `0x4877F5D6`. Found while writing the API book
+(`docs/LIVRO_API_SOLID_EDGE.md`).
+
 ## 2026-11-12 — bend drawings, welded-assembly drawings, weld symbols
 
 `references/draft-properties-events.md`: flat pattern created by API (`FlatPatternModels.Add` + `FlatPatterns.Add`);

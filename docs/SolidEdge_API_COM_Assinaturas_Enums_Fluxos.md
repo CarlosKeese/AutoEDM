@@ -27,7 +27,7 @@ Uso típico: `Application.GetDefaultTemplatePath(igPartDocument)` retorna o cami
 
 | Membro | Valor | Hex | Descrição |
 |---|---|---|---|
-| `igFeatureOK` | **1216476310** | 0x4877F5D6 | Feature válida |
+| `igFeatureOK` | **1216476310** | 0x4881F496 | Feature válida |
 | `igFeatureFailed` | **1216476311** | 0x4877F5D7 | Feature com erro |
 
 Esses valores são **retornados pela propriedade `.Status`** de qualquer feature após sua criação. Sempre verifique `feature.Status == igFeatureOK` após chamar um método `Add` — o Solid Edge não lança exceções COM para features com erro, apenas retorna o status [^87^][^74^].

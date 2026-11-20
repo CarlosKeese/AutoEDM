@@ -159,11 +159,13 @@ install.
 
 | enum | example | compare as |
 |---|---|---|
-| `FeatureStatusConstants` | `igFeatureOK = 1216476310` | **`uint`** — exceeds `int.MaxValue` |
+| `FeatureStatusConstants` | `igFeatureOK = 1216476310` | `int` or `long` — positive, below `int.MaxValue` |
 | `GNTTypePropertyConstants` | `igCylinder = -114972029` | **`int`** — it is negative |
 
-`Convert.ToUInt32(feature.Status)` works directly on the `dynamic`. Converting
-`Face.Geometry.Type` to `uint` breaks the comparison silently. **Check the value in the
+`Convert.ToInt64(x)` works directly on the `dynamic` and is the safe default for both rows
+(none of the 7,803 enum values in the index exceeds `int.MaxValue`; 157 are negative).
+Converting `Face.Geometry.Type` to `uint` breaks the comparison (or throws). Earlier
+versions of this file said `igFeatureOK` exceeds `int.MaxValue`: it does not (corrected 2026-11-20). **Check the value in the
 inventory before choosing the type.**
 
 Confirmed values:
@@ -237,8 +239,8 @@ signature against a C# signature and the arity is off by one or two, `[retval]` 
 ## Feature status, and why status is not enough
 
 ```csharp
-uint st = Convert.ToUInt32(feature.Status);
-if (st != 1216476310u)
+long st = Convert.ToInt64(feature.Status);
+if (st != 1216476310L)
 {
     feature.Delete();   // SE does NOT roll a failed feature back; it stays red in PathFinder
     throw new InvalidOperationException($"feature failed, Status = {st}");

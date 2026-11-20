@@ -93,7 +93,7 @@ Each line is a failure that has actually happened. Follow the pointer for the lo
 
 **Silent wrong results**
 - **A feature `Add` that doesn't throw may still have failed.** Check
-  `feature.Status == igFeatureOK (1216476310)` **as UInt32** after every `Add`. SE does
+  `feature.Status == igFeatureOK (1216476310)` after every `Add` (compare via `Convert.ToInt64`). SE does
   **not** roll a failed feature back — `Delete()` it before retrying.
 - **Then MEASURE the geometry.** Status OK is not proof: read the face back
   (`Body.Faces[igQueryCylinder]` + `Geometry.Radius` / `GetRange`).
@@ -107,8 +107,9 @@ Each line is a failure that has actually happened. Follow the pointer for the lo
   the shape is `Face.Geometry.Type`, and `Face.Geometry` also carries the exact `Radius`.
 - **An enum that INDEXES is rarely the enum a property RETURNS**
   (`FeatureTopologyQueryTypeConstants` vs `GNTTypePropertyConstants`).
-- **There is no single integer type for comparing enums.** `igFeatureOK` needs `uint`
-  (it exceeds `int.MaxValue`); `igCylinder` is **negative** as int32. Check the value first.
+- **There is no single integer type for comparing enums.** `igCylinder` is **negative** as int32,
+  so `Convert.ToUInt32` throws on it; `Convert.ToInt64` fits every SE enum value (none exceeds
+  `int.MaxValue`; `igFeatureOK` = 1216476310 does not either). Check the value first.
 - **The same enum NAME can hold DIFFERENT values in different typelibs.**
   `ApplicationGlobalConstants` has 497 members in `constant.tlb`/`framewrk.tlb` and 24 in
   `DesMgr.tlb`/`RevMgr.tlb`, shifted — `seApplicationGlobalOfflineMode` is 25 in one and 5
