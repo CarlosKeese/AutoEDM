@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+</defs>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">Síncrono x ordenado (PartDocument.ModelingMode)</text>
+
+<!-- síncrono -->
+<rect x="24" y="52" width="448" height="300" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="40" y="80" font-size="17" font-weight="bold" fill="#1f2937">Síncrono — ModelingMode = 1</text>
+<text x="40" y="104" font-size="14" fill="#1f2937">Padrão do template do SE. O corpo é editado pelas FACES;</text>
+<text x="40" y="124" font-size="14" fill="#1f2937">o esboço não é pai da geometria.</text>
+<rect x="40" y="140" width="196" height="96" rx="6" fill="#ffffff" stroke="#ea580c"/>
+<text x="52" y="162" font-size="14" font-weight="bold" fill="#1f2937">PathFinder</text>
+<text x="52" y="184" font-size="13" fill="#1f2937">Síncrono: Furo, Extrusão…</text>
+<text x="52" y="204" font-size="13" fill="#1f2937">Ordenado: esboços de API</text>
+<text x="52" y="224" font-size="13" fill="#dc2626">(órfãos, o usuário não apaga)</text>
+<text x="256" y="162" font-size="14" font-weight="bold" fill="#1f2937">Métodos da API</text>
+<text x="256" y="184" font-size="13" fill="#1f2937">Holes.AddSync(…)</text>
+<text x="256" y="204" font-size="13" fill="#1f2937">MirrorCopies.AddSync(…)</text>
+<text x="256" y="224" font-size="13" fill="#1f2937">RevolvedCutouts.AddFiniteSync(…)</text>
+<text x="40" y="262" font-size="14" fill="#1f2937">Sem gêmeo Sync na typelib: Models.AddFiniteExtrudedProtrusion,</text>
+<text x="40" y="282" font-size="14" fill="#1f2937">ExtrudedCutouts.* — o método ordenado é o que se chama.</text>
+<text x="40" y="310" font-size="14" fill="#1f2937">Proibido deixar o esboço no corpo: ProfileSet.Delete() e CONFERIR.</text>
+<text x="40" y="332" font-size="14" fill="#6b7280">Undo: ≈ +3 passos por feature (medido).</text>
+
+<!-- ordenado -->
+<rect x="488" y="52" width="448" height="300" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="504" y="80" font-size="17" font-weight="bold" fill="#1f2937">Ordenado — ModelingMode = 2</text>
+<text x="504" y="104" font-size="14" fill="#1f2937">Árvore de histórico: cada recurso é filho do seu esboço</text>
+<text x="504" y="124" font-size="14" fill="#1f2937">e dos planos; apagar o pai mata o filho.</text>
+<rect x="504" y="140" width="196" height="96" rx="6" fill="#ffffff" stroke="#2563eb"/>
+<text x="516" y="162" font-size="14" font-weight="bold" fill="#1f2937">PathFinder</text>
+<text x="516" y="184" font-size="13" fill="#1f2937">Protrusão 1</text>
+<text x="516" y="204" font-size="13" fill="#1f2937">   └ Esboço (filho do recurso)</text>
+<text x="516" y="224" font-size="13" fill="#1f2937">Corte 2  └ Esboço…</text>
+<text x="720" y="162" font-size="14" font-weight="bold" fill="#1f2937">Métodos da API</text>
+<text x="720" y="184" font-size="13" fill="#1f2937">Holes.AddFinite(…)</text>
+<text x="720" y="204" font-size="13" fill="#1f2937">ExtrudedCutouts.AddFiniteMulti(…)</text>
+<text x="720" y="224" font-size="13" fill="#1f2937">Rounds / Chamfers / FaceOffsets</text>
+<text x="504" y="262" font-size="14" fill="#1f2937">Sem Sync e silencioso na peça síncrona: Models.AddThickenFeature</text>
+<text x="504" y="282" font-size="14" fill="#1f2937">(devolve Model, não cria corpo, não dá erro).</text>
+<text x="504" y="310" font-size="14" fill="#1f2937">Esboço do recurso ordenado: DEIXE (é dele). Esconda o Profile.</text>
+<text x="504" y="332" font-size="14" fill="#6b7280">Undo: +1 passo por feature (medido).</text>
+
+<!-- armadilha -->
+<rect x="24" y="372" width="912" height="170" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="400" font-size="17" font-weight="bold" fill="#dc2626">As três armadilhas que nascem desta divisão</text>
+<text x="40" y="428" font-size="14" fill="#1f2937">1. ProfileSets.Add() cria esboço ORDENADO mesmo numa peça síncrona. Consumido por recurso síncrono, vira órfão travado.</text>
+<text x="40" y="452" font-size="14" fill="#1f2937">2. Método ordenado numa peça síncrona cria geometria que pode não aparecer no PathFinder — use AddSync quando existe.</text>
+<text x="40" y="476" font-size="14" fill="#1f2937">3. Trocar o ModelingMode no meio da operação reconstrói o corpo: Face/Edge lidos antes viram proxies mortos (E_FAIL).</text>
+<text x="40" y="504" font-size="14" font-weight="bold" fill="#1f2937">Regra do AutoEDM: nenhum comando troca o ambiente da peça do usuário; cada botão declara o ambiente que exige.</text>
+<text x="40" y="526" font-size="14" fill="#1f2937">Peça descartável criada por você: crie o 1º sólido em síncrono, depois ModelingMode = 2 e DoIdle().</text>
+</svg>

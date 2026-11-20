@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+</defs>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">Do esboço ao sólido: a cadeia de objetos</text>
+
+<rect x="24" y="60" width="170" height="66" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="36" y="86" font-size="14" font-weight="bold" fill="#1f2937">PartDocument</text>
+<text x="36" y="108" font-size="13" fill="#1f2937">.ProfileSets.Add()</text>
+
+<rect x="226" y="60" width="150" height="66" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="238" y="86" font-size="14" font-weight="bold" fill="#1f2937">ProfileSet</text>
+<text x="238" y="108" font-size="13" fill="#1f2937">.Profiles.Add(plano)</text>
+
+<rect x="408" y="60" width="130" height="66" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="420" y="86" font-size="14" font-weight="bold" fill="#1f2937">Profile</text>
+<text x="420" y="108" font-size="13" fill="#1f2937">(1 plano só)</text>
+
+<rect x="570" y="60" width="180" height="66" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="582" y="86" font-size="14" font-weight="bold" fill="#1f2937">Lines2d / Circles2d</text>
+<text x="582" y="108" font-size="13" fill="#1f2937">Arcs2d / Holes2d (metros)</text>
+
+<rect x="782" y="60" width="154" height="66" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="794" y="86" font-size="14" font-weight="bold" fill="#1f2937">Profile.End(1)</text>
+<text x="794" y="108" font-size="13" fill="#1f2937">devolve 0 = válido</text>
+
+<line x1="194" y1="93" x2="224" y2="93" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="376" y1="93" x2="406" y2="93" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="538" y1="93" x2="568" y2="93" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="750" y1="93" x2="780" y2="93" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<line x1="859" y1="126" x2="859" y2="170" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="520" y="172" width="416" height="86" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="532" y="198" font-size="14" font-weight="bold" fill="#1f2937">Models.AddFiniteExtrudedProtrusion(</text>
+<text x="532" y="220" font-size="13" fill="#1f2937">1, SolidEdgePart.Profile[] TIPADO, lado (1/2/3), distância em m)</text>
+<text x="532" y="242" font-size="13" fill="#1f2937">→ devolve o Model (não a feature) — confira Models.Count / volume</text>
+
+<line x1="520" y1="215" x2="486" y2="215" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="24" y="172" width="460" height="86" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="36" y="198" font-size="14" font-weight="bold" fill="#dc2626">Armadilha de tipo</text>
+<text x="36" y="220" font-size="13" fill="#1f2937">new object[]{ profile }  →  SAFEARRAY(VARIANT)  →  recusado.</text>
+<text x="36" y="242" font-size="13" fill="#1f2937">new SolidEdgePart.Profile[]{ … }  →  SAFEARRAY(IDispatch)  →  OK.</text>
+
+<!-- esboço -> sólido (desenho) -->
+<text x="24" y="296" font-size="15" font-weight="bold" fill="#1f2937">O que isso faz na tela</text>
+<polygon points="60,400 160,400 190,372 90,372" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+<text x="70" y="424" font-size="13" fill="#1f2937">esboço fechado no plano</text>
+<line x1="230" y1="388" x2="300" y2="388" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="228" y="378" font-size="13" fill="#1f2937">extrusão</text>
+<polygon points="340,400 440,400 470,372 370,372" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+<polygon points="340,400 440,400 440,330 340,330" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<polygon points="440,400 470,372 470,302 440,330" fill="#fdba74" stroke="#ea580c" stroke-width="2"/>
+<polygon points="340,330 440,330 470,302 370,302" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+<text x="340" y="424" font-size="13" fill="#1f2937">sólido (Models.Count +1)</text>
+
+<rect x="520" y="290" width="416" height="134" rx="8" fill="#fef3c7" stroke="#ca8a04" stroke-width="2"/>
+<text x="532" y="316" font-size="14" font-weight="bold" fill="#1f2937">Depois de usar o esboço</text>
+<text x="532" y="340" font-size="13" fill="#1f2937">Síncrono: ProfileSet.Delete() e conferir ProfileSets.Count caiu.</text>
+<text x="532" y="362" font-size="13" fill="#1f2937">Ordenado: o esboço é do recurso — não apague; Profile.Visible = false.</text>
+<text x="532" y="384" font-size="13" fill="#1f2937">Revolução consome o ProfileSet: Delete() depois dá RPC_E_DISCONNECTED.</text>
+<text x="532" y="406" font-size="13" fill="#1f2937">Um ProfileSet aceita UM plano; vários perfis no MESMO plano pode.</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="22" font-weight="bold" fill="#1f2937">O que a instalação do Solid Edge já traz para descobrir a API</text>
+<text x="30" y="58" font-size="14" fill="#1f2937">Tudo abaixo é legível sem licença e sem o SE aberto (exemplo: SE 2026 na máquina deste livro, Version 226.00).</text>
+
+<rect x="30" y="80" width="300" height="130" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="44" y="106" font-size="16" font-weight="bold" fill="#1f2937">Registro (HKLM)</text>
+<text x="44" y="130" font-size="13" fill="#1f2937">SOFTWARE\Siemens\Solid Edge\Version 226</text>
+<text x="44" y="150" font-size="13" fill="#1f2937">  \CurrentVersion: InstallPath, PathName,</text>
+<text x="44" y="168" font-size="13" fill="#1f2937">  PreferencesPath, Version, Build, InstalledLanguage</text>
+<text x="44" y="192" font-size="13" fill="#dc2626">Versões antigas: "Unigraphics Solutions"</text>
+
+<rect x="380" y="80" width="550" height="130" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="394" y="106" font-size="16" font-weight="bold" fill="#1f2937">Pasta Program</text>
+<text x="394" y="130" font-size="13" fill="#1f2937">33 arquivos .tlb  +  11 typelibs EMBUTIDAS em .dll/.exe/.ocx/.dcx</text>
+<text x="394" y="150" font-size="13" fill="#1f2937">13 × interop.SolidEdge*Lib.dll (interops prontos, versão da build)</text>
+<text x="394" y="170" font-size="13" fill="#1f2937">Part.tlb · framewrk.tlb · assembly.tlb · geometry.tlb · draft.tlb · constant.tlb …</text>
+<text x="394" y="192" font-size="13" fill="#dc2626">Varrer só *.tlb perde PropAuto.dll, SEScreenCapture.dll, SECatiaV5Trans.exe …</text>
+
+<rect x="30" y="250" width="300" height="130" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="44" y="276" font-size="16" font-weight="bold" fill="#1f2937">Tabelas de DATA (Preferences)</text>
+<text x="44" y="300" font-size="13" fill="#1f2937">HOLES.TXT (; separado), Holes\*.xlsx</text>
+<text x="44" y="320" font-size="13" fill="#1f2937">Materials\, Gagetable, SE-LimitsAndFitsTable*</text>
+<text x="44" y="340" font-size="13" fill="#1f2937">As strings mágicas de [in] BSTR moram aqui,</text>
+<text x="44" y="358" font-size="13" fill="#1f2937">no idioma da instalação.</text>
+
+<rect x="380" y="250" width="550" height="130" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="394" y="276" font-size="16" font-weight="bold" fill="#1f2937">Como ler (do mais barato ao mais completo)</text>
+<text x="394" y="300" font-size="13" fill="#1f2937">1. apiq.py com o índice embutido: existência, aridade, valor de enum</text>
+<text x="394" y="320" font-size="13" fill="#1f2937">2. reflexão do interop em PowerShell: direção [in]/[out] por parâmetro</text>
+<text x="394" y="340" font-size="13" fill="#1f2937">3. ApiDump → api.json: tudo, por parâmetro (~45 MB, só consultar)</text>
+<text x="394" y="360" font-size="13" fill="#1f2937">4. objeto vivo: ITypeInfo do que de fato roda (passo 4 do laço)</text>
+
+<rect x="30" y="420" width="900" height="80" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="44" y="446" font-size="14" font-weight="bold" fill="#1f2937">Cuidado com a versão</text>
+<text x="44" y="468" font-size="13" fill="#1f2937">O índice embutido na skill é de UMA build (226.00.08.004); esta máquina tem 226.00.10.003. A versão da typelib é 1.0 em todas: ela não acompanha a do SE.</text>
+<text x="44" y="488" font-size="13" fill="#1f2937">Use o registro ou Application.Version. Em outra versão, trate o índice como pista e confirme no objeto vivo.</text>
+</svg>

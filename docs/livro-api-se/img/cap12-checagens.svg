@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">O que o programa espera ler de volta do bloco</text>
+
+<!-- vista de topo: 80 x 50 a 4 px por mm => 320 x 200 -->
+<text x="30" y="68" font-size="14" font-weight="bold" fill="#ea580c">Vista de topo (plano 1, XY), origem no centro</text>
+<rect x="60" y="90" width="320" height="200" rx="0" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<circle cx="220" cy="190" r="20" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<line x1="206" y1="190" x2="234" y2="190" stroke="#7c3aed" stroke-width="1"/>
+<line x1="220" y1="176" x2="220" y2="204" stroke="#7c3aed" stroke-width="1"/>
+<text x="250" y="186" font-size="13" fill="#7c3aed">Ø10 passante</text>
+<text x="250" y="204" font-size="13" fill="#7c3aed">raio 0,005 m</text>
+<line x1="60" y1="318" x2="380" y2="318" stroke="#6b7280" stroke-width="2" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="220" y="340" font-size="13" fill="#1f2937" text-anchor="middle">80 mm  (X de -40 a +40)</text>
+<line x1="410" y1="90" x2="410" y2="290" stroke="#6b7280" stroke-width="2" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="422" y="194" font-size="13" fill="#1f2937">50 mm</text>
+<text x="422" y="212" font-size="13" fill="#1f2937">(Y de -25 a +25)</text>
+
+<!-- vista frontal: 80 x 20 a 4 px por mm -->
+<text x="30" y="384" font-size="14" font-weight="bold" fill="#ea580c">Vista frontal: altura 20 mm, de Z = 0 a Z = +20</text>
+<rect x="60" y="400" width="320" height="80" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<rect x="200" y="400" width="40" height="80" fill="#ffffff" stroke="#7c3aed" stroke-width="1" stroke-dasharray="5,4"/>
+<text x="220" y="445" font-size="13" fill="#7c3aed" text-anchor="middle">furo</text>
+<line x1="410" y1="400" x2="410" y2="480" stroke="#6b7280" stroke-width="2" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="422" y="445" font-size="13" fill="#1f2937">20 mm</text>
+
+<!-- tabela de checagens -->
+<rect x="520" y="60" width="410" height="440" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="535" y="90" font-size="16" font-weight="bold" fill="#7c3aed">Checagens da etapa 4</text>
+<text x="535" y="122" font-size="13" font-weight="bold" fill="#1f2937">Volume esperado</text>
+<text x="535" y="141" font-size="13" fill="#1f2937">80 x 50 x 20  -  (pi x 10² / 4) x 20</text>
+<text x="535" y="160" font-size="13" fill="#1f2937">= 80 000 - 1 570,8 = 78 429,2 mm³</text>
+<text x="535" y="179" font-size="13" fill="#1f2937">Body.Volume vem em m³: multiplique por 10^9.</text>
+
+<text x="535" y="214" font-size="13" font-weight="bold" fill="#1f2937">Faces (por geometria, não medido)</text>
+<text x="535" y="233" font-size="13" fill="#1f2937">Faces[1] (todas): 7 esperadas</text>
+<text x="535" y="252" font-size="13" fill="#1f2937">Faces[6] (planas): 6    Faces[10] (cilindro): 1</text>
+<text x="535" y="271" font-size="13" fill="#ca8a04">Contagem diferente: avise, não presuma erro.</text>
+
+<text x="535" y="306" font-size="13" font-weight="bold" fill="#1f2937">Cilindro do furo</text>
+<text x="535" y="325" font-size="13" fill="#1f2937">Geometry.Radius = 0,005 m (medido pelo SE)</text>
+<text x="535" y="344" font-size="13" fill="#1f2937">GetRange: Z de 0 a 0,020 = atravessa o bloco</text>
+
+<text x="535" y="379" font-size="13" font-weight="bold" fill="#1f2937">Caixa do corpo (Body.GetRange)</text>
+<text x="535" y="398" font-size="13" fill="#1f2937">min = (-0,040; -0,025; 0)</text>
+<text x="535" y="417" font-size="13" fill="#1f2937">max = (+0,040; +0,025; +0,020)</text>
+
+<text x="535" y="452" font-size="13" font-weight="bold" fill="#1f2937">Tolerâncias do programa</text>
+<text x="535" y="471" font-size="13" fill="#1f2937">volume: 0,1 mm³    comprimentos: 0,01 mm</text>
+<text x="535" y="490" font-size="13" fill="#1f2937">(a receita original bateu a 0,1 mm³)</text>
+</svg>

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 668" width="960" height="668" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="15" y="28" font-size="20" fill="#1f2937" text-anchor="start" font-weight="700">COM em uma figura: programa externo x add-in</text>
+<rect x="15" y="40" width="930" height="360" rx="10" fill="none" stroke="#2563eb" stroke-width="1.6"/>
+<text x="27" y="62" font-size="15" fill="#1f2937" text-anchor="start" font-weight="700">A. Programa externo (out-of-process): é o que o Capítulo 2 faz</text>
+<rect x="30" y="76" width="370" height="206" rx="8" fill="none" stroke="#6b7280" stroke-dasharray="5 3"/>
+<text x="42" y="96" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Seu processo: HelloSE.exe</text>
+<rect x="50" y="108" width="330" height="40" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="215.0" y="132.55" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">app.Documents.Count   // C# com dynamic</text>
+<rect x="50" y="162" width="330" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="215.0" y="181" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">RCW + IDispatch</text>
+<text x="215.0" y="201" font-size="13" fill="#1f2937" text-anchor="middle">proxy no SEU processo; o dynamic chama por nome</text>
+<rect x="50" y="224" width="330" height="48" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="215.0" y="243" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">[STAThread] + message filter</text>
+<text x="215.0" y="263" font-size="13" fill="#1f2937" text-anchor="middle">a thread que fala com o SE</text>
+<line x1="215" y1="148" x2="215" y2="162" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="560" y="76" width="370" height="206" rx="8" fill="none" stroke="#6b7280" stroke-dasharray="5 3"/>
+<text x="572" y="96" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Processo do Solid Edge: Edge.exe</text>
+<rect x="580" y="108" width="330" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="745.0" y="127" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">stub COM (lado do SE)</text>
+<text x="745.0" y="147" font-size="13" fill="#1f2937" text-anchor="middle">recebe a chamada e a repassa</text>
+<rect x="580" y="168" width="330" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="745.0" y="187" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Application (o objeto real)</text>
+<text x="745.0" y="207" font-size="13" fill="#1f2937" text-anchor="middle">typelib SolidEdgeFramework</text>
+<rect x="580" y="228" width="330" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="745.0" y="254.55" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Documents → ActiveDocument → …</text>
+<line x1="745" y1="156" x2="745" y2="168" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="745" y1="216" x2="745" y2="228" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="400" y1="140" x2="560" y2="140" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="480" y="130" font-size="13" fill="#1f2937" text-anchor="middle">1. nome → DISPID</text>
+<line x1="400" y1="186" x2="560" y2="186" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="480" y="176" font-size="13" fill="#1f2937" text-anchor="middle">2. Invoke(DISPID)</text>
+<line x1="560" y1="240" x2="400" y2="240" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="480" y="258" font-size="13" fill="#1f2937" text-anchor="middle">3. resultado (novo proxy)</text>
+<text x="480" y="104" font-size="13" fill="#6b7280" text-anchor="middle">fronteira de processo</text>
+<rect x="30" y="298" width="900" height="90" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="42" y="318" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Type library (.tlb): o dicionário do Solid Edge</text>
+<text x="42" y="338" font-size="13" fill="#1f2937" text-anchor="start">• lista tipos, membros, DISPIDs, parâmetros e enums (ex.: Application.Documents = dispid 21, Version = 58).</text>
+<text x="42" y="355" font-size="13" fill="#1f2937" text-anchor="start">• early binding: o compilador usa as interops geradas dela · late binding (dynamic): o nome é resolvido na hora, por IDispatch.</text>
+<text x="42" y="372" font-size="13" fill="#1f2937" text-anchor="start">• o apiq.py (Capítulo 4) lê essa informação sem abrir o SE; o objeto vivo também sabe dizer qual é o seu tipo.</text>
+<rect x="15" y="416" width="930" height="236" rx="10" fill="none" stroke="#059669" stroke-width="1.6"/>
+<text x="27" y="438" font-size="15" fill="#1f2937" text-anchor="start" font-weight="700">B. Add-in (in-process): a sua DLL roda dentro do Edge.exe</text>
+<rect x="30" y="452" width="600" height="186" rx="8" fill="none" stroke="#6b7280" stroke-dasharray="5 3"/>
+<text x="42" y="472" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Processo do Solid Edge: Edge.exe</text>
+<rect x="50" y="486" width="250" height="56" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="175.0" y="505" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Sua DLL (o add-in)</text>
+<text x="175.0" y="533" font-size="13" fill="#1f2937" text-anchor="middle">carregada pelo próprio SE</text>
+<rect x="350" y="486" width="260" height="56" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="480.0" y="505" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Application (o mesmo objeto)</text>
+<text x="480.0" y="533" font-size="13" fill="#1f2937" text-anchor="middle">chamada direta, sem proxy</text>
+<line x1="300" y1="514" x2="350" y2="514" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="175" y="562" font-size="13" fill="#1f2937" text-anchor="middle">O SE entrega o Application em OnConnection:</text>
+<text x="175" y="578" font-size="13" fill="#1f2937" text-anchor="middle">não há ROT, nem CreateInstance, nem filtro.</text>
+<rect x="50" y="594" width="560" height="34" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="330.0" y="615.55" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Não libere (ReleaseComObject) o Application recebido: ele pertence ao SE</text>
+<text x="650" y="474" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Diferenças práticas</text>
+<text x="650" y="496" font-size="13" fill="#1f2937" text-anchor="start">Externo: conecta (ROT ou inicia),</text>
+<text x="650" y="514" font-size="13" fill="#1f2937" text-anchor="start">exige STA e message filter e</text>
+<text x="650" y="532" font-size="13" fill="#1f2937" text-anchor="start">perde a conexão se o SE fechar.</text>
+<text x="650" y="550" font-size="13" fill="#1f2937" text-anchor="start"></text>
+<text x="650" y="568" font-size="13" fill="#1f2937" text-anchor="start">Add-in: recebe o Application,</text>
+<text x="650" y="586" font-size="13" fill="#1f2937" text-anchor="start">não conecta nem usa filtro; vive</text>
+<text x="650" y="604" font-size="13" fill="#1f2937" text-anchor="start">e morre com o SE (Capítulo 10).</text>
+</svg>

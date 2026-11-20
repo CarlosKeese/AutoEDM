@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">A API fala a língua da instalação (SE 2026 pt-BR)</text>
+
+<text x="40" y="70" font-size="15" font-weight="bold" fill="#1f2937">Você escreveu</text>
+<text x="400" y="70" font-size="15" font-weight="bold" fill="#1f2937">A API espera</text>
+<text x="700" y="70" font-size="15" font-weight="bold" fill="#1f2937">Resultado do inglês</text>
+
+<rect x="30" y="82" width="900" height="44" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="1.5"/>
+<text x="40" y="110" font-size="14" fill="#1f2937">Properties.Item("SummaryInformation")</text>
+<text x="400" y="110" font-size="14" fill="#1f2937">"SummaryInformation" (nome do CONJUNTO)</text>
+<text x="700" y="110" font-size="14" fill="#059669">funciona: conjunto não traduz</text>
+
+<rect x="30" y="134" width="900" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="40" y="162" font-size="14" fill="#1f2937">.Item("Title")</text>
+<text x="400" y="162" font-size="14" fill="#1f2937">"Título"</text>
+<text x="700" y="162" font-size="14" fill="#dc2626">DISP_E_BADINDEX 0x8002000B</text>
+
+<rect x="30" y="186" width="900" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="40" y="214" font-size="14" fill="#1f2937">FaceStyles.Item("Blue")</text>
+<text x="400" y="214" font-size="14" fill="#1f2937">"Azul"</text>
+<text x="700" y="214" font-size="14" fill="#dc2626">0x80040B50 (sem citar idioma)</text>
+
+<rect x="30" y="238" width="900" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="40" y="266" font-size="14" fill="#1f2937">Sheets: nome "Sheet1"</text>
+<text x="400" y="266" font-size="14" fill="#1f2937">"Folha1" (e "Folha-A4"...)</text>
+<text x="700" y="266" font-size="14" fill="#dc2626">não acha a folha pelo nome</text>
+
+<rect x="30" y="290" width="900" height="44" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"/>
+<text x="40" y="318" font-size="14" fill="#1f2937">Sheets.Item(6).Name</text>
+<text x="400" y="318" font-size="14" fill="#1f2937">"2D Model" (ficou em INGLÊS)</text>
+<text x="700" y="318" font-size="14" fill="#ca8a04">nem tudo é traduzido</text>
+
+<rect x="30" y="342" width="900" height="44" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="1.5"/>
+<text x="40" y="370" font-size="14" fill="#1f2937">Documents.Add("SolidEdge.DraftDocument")</text>
+<text x="400" y="370" font-size="14" fill="#1f2937">ProgID não traduz</text>
+<text x="700" y="370" font-size="14" fill="#059669">funciona</text>
+
+<rect x="30" y="400" width="900" height="50" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="1.5"/>
+<text x="40" y="422" font-size="14" font-weight="bold" fill="#1f2937">Regra: nunca procure por nome em inglês sem plano B.</text>
+<text x="40" y="441" font-size="13" fill="#1f2937">Enumere e compare com uma lista de apelidos, use índice, cor ou valor numérico, ou guarde o seu dado no conjunto "Custom".</text>
+</svg>

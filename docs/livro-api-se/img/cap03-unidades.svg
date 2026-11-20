@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Unidades e índices: o que a tela mostra x o que o COM espera</text>
+
+<rect x="30" y="56" width="250" height="110" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="46" y="82" font-size="16" font-weight="bold" fill="#1f2937">Na tela do Solid Edge</text>
+<text x="46" y="108" font-size="15" fill="#1f2937">comprimento: 20 mm</text>
+<text x="46" y="130" font-size="15" fill="#1f2937">ângulo: 90°</text>
+<text x="46" y="152" font-size="15" fill="#1f2937">seu domínio: mm (AutoEDM)</text>
+
+<line x1="280" y1="95" x2="370" y2="95" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="286" y="84" font-size="13" fill="#1f2937">Mm(x) = x / 1000</text>
+<line x1="280" y1="132" x2="370" y2="132" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="288" y="152" font-size="13" fill="#1f2937">Deg(x) = x·π/180</text>
+
+<rect x="370" y="56" width="270" height="110" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="386" y="82" font-size="16" font-weight="bold" fill="#1f2937">Dentro da chamada COM</text>
+<text x="386" y="108" font-size="15" fill="#1f2937">metros: 0.020</text>
+<text x="386" y="130" font-size="15" fill="#1f2937">radianos: 1.5708 (π/2)</text>
+<text x="386" y="152" font-size="13" fill="#1f2937">ex.: Occurrence.GetTransform</text>
+
+<line x1="640" y1="110" x2="700" y2="110" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="652" y="100" font-size="13" fill="#1f2937">Units.MToMm</text>
+<rect x="700" y="56" width="230" height="110" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="716" y="82" font-size="16" font-weight="bold" fill="#1f2937">De volta ao seu código</text>
+<text x="716" y="108" font-size="15" fill="#1f2937">leu 0.020 → 20 mm</text>
+<text x="716" y="130" font-size="13" fill="#1f2937">converta num ponto só:</text>
+<text x="716" y="150" font-size="13" fill="#1f2937">Model/Units.cs</text>
+
+<rect x="30" y="190" width="900" height="120" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="46" y="216" font-size="16" font-weight="bold" fill="#1f2937">Ângulo NÃO tem regra única: confira a propriedade</text>
+<text x="46" y="242" font-size="14" fill="#1f2937">Occurrence.GetTransform  →  radianos   (π/2 medido exatamente)</text>
+<text x="46" y="264" font-size="14" fill="#1f2937">HoleData.ThreadTaperAngle  →  radianos</text>
+<text x="46" y="286" font-size="14" fill="#1f2937">HoleData.BottomAngle, CountersinkAngle  →  GRAUS (118, não 2.06) — no mesmo objeto</text>
+
+<rect x="30" y="330" width="900" height="120" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="46" y="356" font-size="16" font-weight="bold" fill="#dc2626">Armadilha: o erro de escala não dá erro</text>
+<text x="46" y="382" font-size="14" fill="#1f2937">occ.PutOrigin(50, 30, 10)        // quis 50 mm, passou 50 METROS — a chamada obedece</text>
+<text x="46" y="404" font-size="14" fill="#1f2937">occ.PutOrigin(Mm(50), Mm(30), Mm(10))   // certo: 0.050, 0.030, 0.010</text>
+<text x="46" y="430" font-size="14" fill="#1f2937">Coleções: Item(1) é o primeiro. Body.Faces(1) NÃO é "a face 1": 1 = igQueryAll (filtro).</text>
+</svg>

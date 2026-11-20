@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 700" width="960" height="700" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <text x="30" y="36" font-size="20" font-weight="bold" fill="#1f2937">As 5 armadilhas das relações 3D (Relations3d)</text>
+  <text x="30" y="58" font-size="13" fill="#6b7280">Status = Solved não prova nada. Veja sempre DetailedStatus, Occurrence.Status e GetTransform.</text>
+
+  <!-- 1 -->
+  <rect x="30" y="76" width="290" height="270" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="100" font-weight="bold" font-size="14">1. AddByFilename aterra</text>
+    <text x="44" y="124">Cada Occurrences.AddByFilename</text>
+    <text x="44" y="142">cria um GroundRelation3d e a</text>
+    <text x="44" y="160">ocorrência fica Status = 2 (Fixed).</text>
+    <text x="44" y="186" font-weight="bold">Sintoma</text>
+    <text x="44" y="204">relação entre duas aterradas volta</text>
+    <text x="44" y="222">DetailedStatus = 4 (BetweenFixed):</text>
+    <text x="44" y="240">"funcionou" e não governa nada.</text>
+    <text x="44" y="266" font-weight="bold">Correção</text>
+    <text x="44" y="284">apague o ground de quem deve</text>
+    <text x="44" y="302">mover (varrendo de trás p/ frente).</text>
+    <text x="44" y="330" fill="#059669">✅ medido, 2 vezes</text>
+  </g>
+
+  <!-- 2 -->
+  <rect x="335" y="76" width="290" height="270" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="349" y="100" font-weight="bold" font-size="14">2. A flag NormalsAligned</text>
+    <text x="349" y="124">Campo: lê ao contrário. Contato</text>
+    <text x="349" y="142">(normais opostas) = true; rente =</text>
+    <text x="349" y="160">false. Uma placa girou 180 graus.</text>
+    <text x="349" y="186" font-weight="bold">Status</text>
+    <text x="349" y="204">DISPUTADO: o reteste usou faces</text>
+    <text x="349" y="222">perpendiculares e não decidiu.</text>
+    <text x="349" y="248" font-weight="bold">O que fazer</text>
+    <text x="349" y="266">teste com faces PARALELAS, ou use</text>
+    <text x="349" y="284">o oráculo: a relação certa resolve</text>
+    <text x="349" y="302">e NÃO move nada.</text>
+    <text x="349" y="330" fill="#ca8a04">sem selo: não verificado</text>
+  </g>
+
+  <!-- 3 -->
+  <rect x="640" y="76" width="290" height="270" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="654" y="100" font-weight="bold" font-size="14">3. ConstrainingPoint1/2</text>
+    <text x="654" y="124">AddPlanar tem 5 parâmetros, zero</text>
+    <text x="654" y="142">opcionais: os 2 pontos são sempre</text>
+    <text x="654" y="160">obrigatórios (arrays em ref).</text>
+    <text x="654" y="186" font-weight="bold">Corrigido</text>
+    <text x="654" y="204">(0,0,0) resolveu normalmente num</text>
+    <text x="654" y="222">caso simples. O erro de campo</text>
+    <text x="654" y="240">aparece em conjuntos apertados.</text>
+    <text x="654" y="266" font-weight="bold">Prática</text>
+    <text x="654" y="284">use um VÉRTICE real da face (não</text>
+    <text x="654" y="302">o centro da caixa: cai em furo).</text>
+    <text x="654" y="330" fill="#059669">✅ medido (caso simples)</text>
+  </g>
+
+  <!-- 4 -->
+  <rect x="30" y="362" width="450" height="250" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="386" font-weight="bold" font-size="14">4. Chamada que falha pode deixar lixo</text>
+    <text x="44" y="410">AddPlanar com RefPlane/AsmRefPlane deu</text>
+    <text x="44" y="428">E_INVALIDARG e ainda criou uma</text>
+    <text x="44" y="446">PlanarRelation3d escondida, com</text>
+    <text x="44" y="464">Occurrence1 lendo E_FAIL. Duas delas</text>
+    <text x="44" y="482">super-restringiram uma placa.</text>
+    <text x="44" y="508" font-weight="bold">Correção</text>
+    <text x="44" y="526">guarde Relations3d.Count antes; se a</text>
+    <text x="44" y="544">chamada falhar, apague tudo acima</text>
+    <text x="44" y="562">do Count antigo (de trás p/ frente).</text>
+    <text x="44" y="596" fill="#ca8a04">observação de campo, não re-testada</text>
+  </g>
+
+  <!-- 5 -->
+  <rect x="495" y="362" width="435" height="250" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="509" y="386" font-weight="bold" font-size="14">5. Proxy de face envelhece</text>
+    <text x="509" y="410">Depois que a montagem regenera,</text>
+    <text x="509" y="428">CreateReference(occ, faceVelha) dá</text>
+    <text x="509" y="446">E_FAIL e face.Vertices também.</text>
+    <text x="509" y="464">Só a primeira relação funcionava.</text>
+    <text x="509" y="490" font-weight="bold">Correção</text>
+    <text x="509" y="508">releia a face do documento da</text>
+    <text x="509" y="526">ocorrência imediatamente antes de</text>
+    <text x="509" y="544">cada CreateReference e use na hora.</text>
+    <text x="509" y="562">(ou guarde Face.ID e reencontre)</text>
+    <text x="509" y="596" fill="#059669">✅ a prática foi validada</text>
+  </g>
+
+  <rect x="30" y="628" width="900" height="56" rx="8" fill="#dcfce7" stroke="#059669"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="650" font-weight="bold">As 3 verificações:</text>
+    <text x="44" y="670">rel.DetailedStatus == 1 (Solved)   |   occ.Status != 32776 (OverDefined)   |   GetTransform mudou (a peça de fato se moveu/girou)</text>
+  </g>
+</svg>

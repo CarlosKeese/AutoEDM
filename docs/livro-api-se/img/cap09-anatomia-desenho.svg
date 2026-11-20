@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 590" width="960" height="590" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Anatomia de um DraftDocument novo: 6 folhas, 3 seções</text>
+
+<rect x="30" y="56" width="190" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="125" y="78" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">DraftDocument</text>
+<text x="125" y="97" font-size="13" fill="#1f2937" text-anchor="middle">Documents.Add(...)</text>
+
+<rect x="270" y="56" width="230" height="50" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="385" y="78" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">Sheets   Count = 6</text>
+<text x="385" y="97" font-size="13" fill="#1f2937" text-anchor="middle">mistura tudo: trabalho + fundos + 2D</text>
+
+<rect x="270" y="130" width="230" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="385" y="152" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">Sections   Count = 3</text>
+<text x="385" y="171" font-size="13" fill="#1f2937" text-anchor="middle">é aqui que a separação mora</text>
+
+<rect x="30" y="130" width="190" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="125" y="152" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">ModelLinks</text>
+<text x="125" y="171" font-size="13" fill="#1f2937" text-anchor="middle">.Add(caminho do .par)</text>
+
+<line x1="220" y1="81" x2="268" y2="81" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="125" y1="106" x2="125" y2="128" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M150,106 L150,118 L385,118 L385,128" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="550" y="56" width="380" height="124" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="565" y="80" font-size="15" font-weight="bold" fill="#dc2626">Armadilha</text>
+<text x="565" y="102" font-size="13" fill="#1f2937">for (i = 1; i &lt;= Sheets.Count; i++) processa 6 folhas:</text>
+<text x="565" y="121" font-size="13" fill="#1f2937">4 formatos de fundo (A4..A1) e a folha "2D Model".</text>
+<text x="565" y="143" font-size="13" fill="#1f2937">Percorra Sections e fique só com Section.Type = 0</text>
+<text x="565" y="162" font-size="13" fill="#1f2937">(igWorkingSection).</text>
+
+<rect x="30" y="230" width="250" height="64" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="155" y="252" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Section1 · Type 0 (Working)</text>
+<text x="155" y="272" font-size="13" fill="#1f2937" text-anchor="middle">1 folha: "Folha1"</text>
+<text x="155" y="288" font-size="13" fill="#1f2937" text-anchor="middle">é onde você desenha</text>
+
+<rect x="310" y="230" width="340" height="64" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/>
+<text x="480" y="252" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Backgrounds · Type 1 (Background)</text>
+<text x="480" y="272" font-size="13" fill="#1f2937" text-anchor="middle">4 folhas: Folha-A4 · Folha-A3 · Folha-A2 · Folha-A1</text>
+<text x="480" y="288" font-size="13" fill="#1f2937" text-anchor="middle">formatos A4..A1 (fundo da folha)</text>
+
+<rect x="680" y="230" width="250" height="64" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/>
+<text x="805" y="252" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">2D Model · Type 3</text>
+<text x="805" y="272" font-size="13" fill="#1f2937" text-anchor="middle">1 folha: "2D Model" (inglês!)</text>
+<text x="805" y="288" font-size="13" fill="#1f2937" text-anchor="middle">ig2dModelSection</text>
+
+<path d="M330,180 L330,205 L155,205 L155,228" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M385,180 L385,205 L480,205 L480,228" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M450,180 L450,212 L805,212 L805,228" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="560" y="206" font-size="13" fill="#6b7280">1 + 4 + 1 = 6</text>
+
+<rect x="30" y="340" width="250" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="155" y="362" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">Sheet ("Folha1")</text>
+<text x="155" y="381" font-size="13" fill="#1f2937" text-anchor="middle">draft.ActiveSheet</text>
+<line x1="155" y1="294" x2="155" y2="338" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<path d="M280,365 L480,365 L480,298" fill="none" stroke="#ca8a04" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#a)"/>
+<text x="340" y="358" font-size="13" fill="#ca8a04">Sheet.Background (referência)</text>
+
+<rect x="30" y="440" width="170" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="115" y="462" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">DrawingViews</text>
+<text x="115" y="481" font-size="13" fill="#1f2937" text-anchor="middle">AddPartView / AddByFold</text>
+
+<rect x="225" y="440" width="170" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="310" y="462" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">Dimensions</text>
+<text x="310" y="481" font-size="13" fill="#1f2937" text-anchor="middle">AddLength(ref)</text>
+
+<rect x="420" y="440" width="170" height="50" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="505" y="462" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">Balloons</text>
+<text x="505" y="481" font-size="13" fill="#1f2937" text-anchor="middle">Add(x, y, 0)</text>
+
+<path d="M155,390 L155,415 L115,415 L115,438" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M155,390 L155,415 L310,415 L310,438" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M155,390 L155,415 L505,415 L505,438" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="30" y="520" width="250" height="52" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="155" y="542" font-size="15" font-weight="bold" fill="#1f2937" text-anchor="middle">DrawingView</text>
+<text x="155" y="561" font-size="13" fill="#1f2937" text-anchor="middle">DVLines2d · DVCircles2d · .Reference</text>
+<line x1="115" y1="490" x2="115" y2="518" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<path d="M280,546 L310,546 L310,492" fill="none" stroke="#ca8a04" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#a)"/>
+<text x="320" y="548" font-size="13" fill="#ca8a04">a cota se prende a dvLine.Reference</text>
+
+<rect x="640" y="340" width="290" height="150" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="655" y="364" font-size="15" font-weight="bold" fill="#1f2937">Coordenadas (metros)</text>
+<text x="655" y="388" font-size="13" fill="#1f2937">DVLine2d: espaço LOCAL da vista,</text>
+<text x="655" y="406" font-size="13" fill="#1f2937">metros do modelo, sem escala.</text>
+<text x="655" y="430" font-size="13" fill="#1f2937">folha = GetOrigin(vista)</text>
+<text x="655" y="448" font-size="13" fill="#1f2937">       + ScaleFactor × local</text>
+<text x="655" y="472" font-size="13" fill="#1f2937">pontos de clique: metros da FOLHA.</text>
+</svg>

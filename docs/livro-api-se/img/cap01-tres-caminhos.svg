@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 692" width="960" height="692" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="15" y="28" font-size="20" fill="#1f2937" text-anchor="start" font-weight="700">As 3 perguntas em ação: três caminhos até o objeto</text>
+<text x="15" y="48" font-size="13" fill="#1f2937" text-anchor="start">Cada caixa é um objeto (tipo em negrito); embaixo, a propriedade ou método usado para chegar nele. Cores = typelib.</text>
+<rect x="10" y="62" width="940" height="232" rx="10" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<text x="22" y="84" font-size="15" fill="#1f2937" text-anchor="start" font-weight="700">Exemplo 1 — as faces de uma peça que está dentro de uma montagem</text>
+<text x="22" y="104" font-size="13" fill="#6b7280" text-anchor="start">Quem é o dono? a Occurrence · Qual coleção? Models e Faces · Qual documento? a montagem, e depois a peça dela</text>
+<rect x="20" y="116" width="150" height="52" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+<text x="95.0" y="135" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">AssemblyDocument</text>
+<text x="95.0" y="159" font-size="13" fill="#1f2937" text-anchor="middle">app.ActiveDocument</text>
+<rect x="200" y="116" width="150" height="52" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+<text x="275.0" y="135" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Occurrences</text>
+<text x="275.0" y="159" font-size="13" fill="#1f2937" text-anchor="middle">.Occurrences</text>
+<rect x="380" y="116" width="150" height="52" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+<text x="455.0" y="135" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Occurrence</text>
+<text x="455.0" y="159" font-size="13" fill="#1f2937" text-anchor="middle">.Item(i)</text>
+<rect x="560" y="116" width="150" height="52" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="635.0" y="135" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">PartDocument</text>
+<text x="635.0" y="159" font-size="13" fill="#1f2937" text-anchor="middle">.OccurrenceDocument</text>
+<rect x="740" y="116" width="150" height="52" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="815.0" y="135" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Models</text>
+<text x="815.0" y="159" font-size="13" fill="#1f2937" text-anchor="middle">.Models</text>
+<rect x="20" y="198" width="150" height="52" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="95.0" y="217" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Model</text>
+<text x="95.0" y="241" font-size="13" fill="#1f2937" text-anchor="middle">.Item(1)</text>
+<rect x="200" y="198" width="150" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="275.0" y="217" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Body</text>
+<text x="275.0" y="241" font-size="13" fill="#1f2937" text-anchor="middle">.Body</text>
+<rect x="380" y="198" width="150" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="455.0" y="217" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Faces</text>
+<text x="455.0" y="241" font-size="13" fill="#1f2937" text-anchor="middle">.Faces[1]  (igQueryAll)</text>
+<rect x="560" y="198" width="150" height="52" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="635.0" y="217" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Face</text>
+<text x="635.0" y="241" font-size="13" fill="#1f2937" text-anchor="middle">.Item(k)</text>
+<line x1="170" y1="142.0" x2="200" y2="142.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="350" y1="142.0" x2="380" y2="142.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="530" y1="142.0" x2="560" y2="142.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="710" y1="142.0" x2="740" y2="142.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M815.0,168 V183 H95.0 V198" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="170" y1="224.0" x2="200" y2="224.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="350" y1="224.0" x2="380" y2="224.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="530" y1="224.0" x2="560" y2="224.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="10" y="306" width="940" height="236" rx="10" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<text x="22" y="328" font-size="15" fill="#1f2937" text-anchor="start" font-weight="700">Exemplo 2 — as cotas de uma vista de desenho</text>
+<text x="22" y="348" font-size="13" fill="#6b7280" text-anchor="start">Quem? a Sheet (não a vista) · Qual coleção? Dimensions · Qual documento? o desenho; a vista só aparece no GetRelated</text>
+<rect x="20" y="360" width="150" height="52" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.6"/>
+<text x="95.0" y="379" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">DraftDocument</text>
+<text x="95.0" y="403" font-size="13" fill="#1f2937" text-anchor="middle">app.ActiveDocument</text>
+<rect x="200" y="360" width="150" height="52" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.6"/>
+<text x="275.0" y="379" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Sheet</text>
+<text x="275.0" y="403" font-size="13" fill="#1f2937" text-anchor="middle">.ActiveSheet</text>
+<rect x="380" y="360" width="150" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="455.0" y="379" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Dimensions</text>
+<text x="455.0" y="403" font-size="13" fill="#1f2937" text-anchor="middle">.Dimensions</text>
+<rect x="560" y="360" width="150" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="635.0" y="379" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Dimension</text>
+<text x="635.0" y="403" font-size="13" fill="#1f2937" text-anchor="middle">.Item(d)</text>
+<rect x="740" y="360" width="150" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="815.0" y="379" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Reference</text>
+<text x="815.0" y="403" font-size="13" fill="#1f2937" text-anchor="middle">GetRelated(i, out obj…)</text>
+<rect x="20" y="442" width="150" height="52" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.6"/>
+<text x="95.0" y="461" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">DVLine2d</text>
+<text x="95.0" y="485" font-size="13" fill="#1f2937" text-anchor="middle">.Object</text>
+<rect x="200" y="442" width="150" height="52" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.6"/>
+<text x="275.0" y="461" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">DrawingView</text>
+<text x="275.0" y="485" font-size="13" fill="#1f2937" text-anchor="middle">.DrawingView</text>
+<line x1="170" y1="386.0" x2="200" y2="386.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="350" y1="386.0" x2="380" y2="386.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="530" y1="386.0" x2="560" y2="386.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="710" y1="386.0" x2="740" y2="386.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M815.0,412 V427 H95.0 V442" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="170" y1="468.0" x2="200" y2="468.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="22" y="532" font-size="13" fill="#92400e" text-anchor="start">GetRelated exige o Dimension TIPADO: o out-object do IDispatch dá DISP_E_TYPEMISMATCH (medido; Capítulo 9).</text>
+<rect x="10" y="554" width="940" height="124" rx="10" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<text x="22" y="576" font-size="15" fill="#1f2937" text-anchor="start" font-weight="700">Exemplo 3 — o valor de uma variável de uma peça</text>
+<text x="22" y="596" font-size="13" fill="#6b7280" text-anchor="start">Quem? o documento · Qual coleção? Variables · Qual documento? qualquer um (Variables é de SolidEdgeDocument)</text>
+<rect x="20" y="608" width="150" height="52" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="95.0" y="627" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">PartDocument</text>
+<text x="95.0" y="651" font-size="13" fill="#1f2937" text-anchor="middle">app.ActiveDocument</text>
+<rect x="200" y="608" width="150" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="275.0" y="627" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Variables</text>
+<text x="275.0" y="651" font-size="13" fill="#1f2937" text-anchor="middle">.Variables</text>
+<rect x="380" y="608" width="150" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="455.0" y="627" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">variable</text>
+<text x="455.0" y="651" font-size="13" fill="#1f2937" text-anchor="middle">.Item(i)</text>
+<rect x="560" y="608" width="150" height="52" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="635.0" y="627" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">double</text>
+<text x="635.0" y="651" font-size="13" fill="#1f2937" text-anchor="middle">.Value  (metros)</text>
+<line x1="170" y1="634.0" x2="200" y2="634.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="350" y1="634.0" x2="380" y2="634.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="530" y1="634.0" x2="560" y2="634.0" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+</svg>

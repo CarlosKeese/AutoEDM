@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+<marker id="r" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#dc2626"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Armadilha da pasta de deploy: o SE não lê o bin</text>
+
+<rect x="30" y="70" width="270" height="110" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="165" y="96" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">dotnet build</text>
+<text x="165" y="118" font-size="13" fill="#1f2937" text-anchor="middle">src\AutoEDM.AddIn\bin\</text>
+<text x="165" y="136" font-size="13" fill="#1f2937" text-anchor="middle">Debug\net472\AutoEDM.AddIn.dll</text>
+<text x="165" y="162" font-size="13" fill="#1f2937" text-anchor="middle">DLL NOVA (só compilada)</text>
+
+<rect x="345" y="70" width="270" height="110" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="480" y="96" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">deploy-dev.ps1 / Register.exe</text>
+<text x="480" y="118" font-size="13" fill="#1f2937" text-anchor="middle">recusa rodar com Edge.exe aberto</text>
+<text x="480" y="136" font-size="13" fill="#1f2937" text-anchor="middle">copia as DLLs do add-in</text>
+<text x="480" y="162" font-size="13" fill="#1f2937" text-anchor="middle">e imprime as datas</text>
+
+<rect x="660" y="70" width="270" height="110" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="2"/>
+<text x="795" y="96" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">%LOCALAPPDATA%\AutoEDM\addin</text>
+<text x="795" y="118" font-size="13" fill="#1f2937" text-anchor="middle">AutoEDM.AddIn.dll · AutoEDM.Core.dll</text>
+<text x="795" y="136" font-size="13" fill="#1f2937" text-anchor="middle">CodeBase do registro aponta AQUI</text>
+<text x="795" y="162" font-size="13" fill="#1f2937" text-anchor="middle">é o que o SE carrega e trava</text>
+
+<line x1="300" y1="125" x2="343" y2="125" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="615" y1="125" x2="658" y2="125" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="30" y="250" width="270" height="70" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="165" y="280" font-size="14" font-weight="bold" fill="#dc2626" text-anchor="middle">Só compilar</text>
+<text x="165" y="302" font-size="13" fill="#1f2937" text-anchor="middle">o SE segue com a DLL ANTIGA</text>
+<line x1="165" y1="180" x2="165" y2="248" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#r)"/>
+
+<rect x="660" y="250" width="270" height="70" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="795" y="276" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Edge.exe (Solid Edge)</text>
+<text x="795" y="298" font-size="13" fill="#1f2937" text-anchor="middle">carrega da pasta do deploy</text>
+<line x1="795" y1="180" x2="795" y2="248" stroke="#059669" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="30" y="360" width="900" height="120" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="45" y="386" font-size="15" font-weight="bold" fill="#1f2937">Ritual que não deixa meia-volta</text>
+<text x="45" y="410" font-size="13" fill="#1f2937">1  Feche o SE por completo (o processo Edge.exe, não só o documento).   2  Compile.   3  Rode o deploy (copia as DLLs).</text>
+<text x="45" y="432" font-size="13" fill="#1f2937">4  Abra o SE e um documento.   5  Confira a 1ª linha do log: caminho completo + data da DLL têm de bater com a data do deploy.</text>
+<text x="45" y="454" font-size="13" fill="#1f2937">Vale até para mudança só de código. O GuiVersion é outro assunto: sobe apenas quando o layout da ribbon muda.</text>
+</svg>

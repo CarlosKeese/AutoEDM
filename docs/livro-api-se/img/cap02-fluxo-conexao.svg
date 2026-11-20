@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 704" width="960" height="704" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="15" y="28" font-size="20" fill="#1f2937" text-anchor="start" font-weight="700">Fluxo de conexão do Hello SE</text>
+<rect x="330" y="40" width="300" height="36" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="480.0" y="62.9" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Main com [STAThread]</text>
+<rect x="330" y="92" width="300" height="50" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="480.0" y="111" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">1. Registrar o message filter</text>
+<text x="480.0" y="133" font-size="13" fill="#1f2937" text-anchor="middle">CoRegisterMessageFilter, na thread STA</text>
+<rect x="330" y="154" width="300" height="50" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="480.0" y="173" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">2. Anotar os PIDs de Edge.exe</text>
+<text x="480.0" y="195" font-size="13" fill="#1f2937" text-anchor="middle">para reconhecer uma instância nova</text>
+<line x1="480" y1="76" x2="480" y2="92" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="480" y1="142" x2="480" y2="154" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="480" y1="204" x2="480" y2="242" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<polygon points="480,242 640,288 480,334 320,288" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="480" y="283" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">ROT tem</text>
+<text x="480" y="301" font-size="13" fill="#1f2937" text-anchor="middle">SolidEdge.Application?</text>
+<rect x="20" y="256" width="270" height="64" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="30" y="275" font-size="13" fill="#1f2937" text-anchor="start">Pode TRAVAR ~28 s sem erro (medido);</text>
+<text x="30" y="291" font-size="13" fill="#1f2937" text-anchor="start">o filtro não vê. Vigia: avisa em 5 s,</text>
+<text x="30" y="307" font-size="13" fill="#1f2937" text-anchor="start">desiste em 90 s.</text>
+<line x1="290" y1="288" x2="320" y2="288" stroke="#6b7280" stroke-width="1.6" stroke-dasharray="5 3"/>
+<line x1="640" y1="288" x2="690" y2="288" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="665" y="280" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+<rect x="690" y="260" width="250" height="56" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="815.0" y="279" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Anexa ao SE do usuário</text>
+<text x="815.0" y="307" font-size="13" fill="#1f2937" text-anchor="middle">GetActiveObject devolveu o objeto</text>
+<rect x="690" y="350" width="250" height="56" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="815.0" y="369" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Conferir o que anexou</text>
+<text x="815.0" y="397" font-size="13" fill="#1f2937" text-anchor="middle">PID novo? Visible == False?</text>
+<line x1="815" y1="316" x2="815" y2="350" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="480" y1="334" x2="480" y2="374" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="490" y="358" font-size="13" fill="#1f2937" text-anchor="start">não (MK_E_UNAVAILABLE 0x800401E3)</text>
+<polygon points="480,374 560,408 480,442 400,408" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="480" y="413" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">--start?</text>
+<line x1="400" y1="408" x2="270" y2="408" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="335" y="400" font-size="13" fill="#1f2937" text-anchor="middle">não</text>
+<rect x="20" y="386" width="250" height="44" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="145.0" y="412.55" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">Sai: "abra o SE ou use --start"</text>
+<line x1="480" y1="442" x2="480" y2="474" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="490" y="463" font-size="13" fill="#1f2937" text-anchor="start">sim</text>
+<rect x="330" y="474" width="300" height="56" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="480.0" y="493" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Activator.CreateInstance(ProgID)</text>
+<text x="480.0" y="521" font-size="13" fill="#1f2937" text-anchor="middle">e app.Visible = true (de propósito)</text>
+<rect x="20" y="466" width="290" height="92" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+<text x="30" y="486" font-size="13" fill="#1f2937" text-anchor="start">NUNCA use CreateInstance como plano B</text>
+<text x="30" y="502" font-size="13" fill="#1f2937" text-anchor="start">quando a ROT trava: abre um SE OCULTO</text>
+<text x="30" y="518" font-size="13" fill="#1f2937" text-anchor="start">(Visible = False) e tudo "funciona" num</text>
+<text x="30" y="534" font-size="13" fill="#1f2937" text-anchor="start">lugar onde o usuário não vê nada.</text>
+<line x1="480" y1="530" x2="480" y2="568" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="230" y="568" width="500" height="52" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="480.0" y="587" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">3. Salvar DisplayAlerts e ler os dados</text>
+<text x="480.0" y="611" font-size="13" fill="#1f2937" text-anchor="middle">Name, Version, ProcessID, Documents, ActiveDocument</text>
+<path d="M815,406 V594 H730" fill="none" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="480" y1="620" x2="480" y2="646" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="230" y="646" width="500" height="44" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="480.0" y="672.55" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="700">4. Restaurar DisplayAlerts · liberar o COM · revogar o filtro</text>
+</svg>

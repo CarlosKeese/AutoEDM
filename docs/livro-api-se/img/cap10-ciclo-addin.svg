@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Ciclo de vida de um add-in de ribbon</text>
+
+<text x="30" y="68" font-size="15" font-weight="bold" fill="#ea580c">A. Instalação (uma vez, SE fechado)</text>
+
+<rect x="30" y="82" width="270" height="86" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="165" y="106" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Register.exe / deploy-dev.ps1</text>
+<text x="165" y="128" font-size="13" fill="#1f2937" text-anchor="middle">copia as DLLs para</text>
+<text x="165" y="147" font-size="13" fill="#1f2937" text-anchor="middle">%LOCALAPPDATA%\AutoEDM\addin</text>
+
+<rect x="345" y="82" width="300" height="86" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="495" y="106" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Registro HKCU (sem admin)</text>
+<text x="495" y="128" font-size="13" fill="#1f2937" text-anchor="middle">Software\Classes\CLSID\{guid}</text>
+<text x="495" y="147" font-size="13" fill="#1f2937" text-anchor="middle">InprocServer32 + CodeBase + AutoConnect=1</text>
+
+<rect x="690" y="82" width="240" height="86" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="810" y="106" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Categorias</text>
+<text x="810" y="128" font-size="13" fill="#1f2937" text-anchor="middle">Implemented Categories</text>
+<text x="810" y="147" font-size="13" fill="#1f2937" text-anchor="middle">(add-in) + Environment Categories</text>
+
+<line x1="300" y1="125" x2="343" y2="125" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="645" y1="125" x2="688" y2="125" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<text x="30" y="212" font-size="15" font-weight="bold" fill="#2563eb">B. Dentro do Solid Edge (Edge.exe)</text>
+
+<rect x="30" y="226" width="170" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="115" y="250" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">SE inicia</text>
+<text x="115" y="271" font-size="13" fill="#1f2937" text-anchor="middle">lê o registro e a</text>
+<text x="115" y="289" font-size="13" fill="#1f2937" text-anchor="middle">chave AddIns</text>
+
+<rect x="225" y="226" width="170" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="310" y="250" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Carga PREGUIÇOSA</text>
+<text x="310" y="271" font-size="13" fill="#1f2937" text-anchor="middle">DLL só entra no</text>
+<text x="310" y="289" font-size="13" fill="#1f2937" text-anchor="middle">1º documento aberto</text>
+
+<rect x="420" y="226" width="200" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="520" y="250" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">OnConnection</text>
+<text x="520" y="271" font-size="13" fill="#1f2937" text-anchor="middle">(app, modo, AddIn)</text>
+<text x="520" y="289" font-size="13" fill="#1f2937" text-anchor="middle">GuiVersion, Description, log</text>
+
+<rect x="645" y="226" width="285" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="787" y="250" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">OnCreateRibbon / OnConnectToEnvironment</text>
+<text x="787" y="271" font-size="13" fill="#1f2937" text-anchor="middle">ribbon montada de Ribbon.xml</text>
+<text x="787" y="289" font-size="13" fill="#1f2937" text-anchor="middle">+ ícones RT_BITMAP da DLL</text>
+
+<line x1="200" y1="266" x2="223" y2="266" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="395" y1="266" x2="418" y2="266" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="620" y1="266" x2="643" y2="266" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M165,168 L165,190 L115,190 L115,224" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#a)"/>
+
+<text x="30" y="352" font-size="15" font-weight="bold" fill="#0891b2">C. O clique</text>
+
+<rect x="30" y="366" width="170" height="80" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="115" y="390" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Usuário clica</text>
+<text x="115" y="411" font-size="13" fill="#1f2937" text-anchor="middle">botão id = CommandId</text>
+<text x="115" y="429" font-size="13" fill="#1f2937" text-anchor="middle">(o mesmo do XML)</text>
+
+<rect x="225" y="366" width="190" height="80" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="320" y="390" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">OnControlClick</text>
+<text x="320" y="411" font-size="13" fill="#1f2937" text-anchor="middle">AllowedHere(id)</text>
+<text x="320" y="429" font-size="13" fill="#1f2937" text-anchor="middle">confere doc + ambiente</text>
+
+<rect x="440" y="366" width="190" height="80" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="535" y="390" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Handler fino</text>
+<text x="535" y="411" font-size="13" fill="#1f2937" text-anchor="middle">lê UI e seleção,</text>
+<text x="535" y="429" font-size="13" fill="#1f2937" text-anchor="middle">try/catch → Fail()</text>
+
+<rect x="655" y="366" width="275" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="792" y="390" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Núcleo (AutoEDM.Core)</text>
+<text x="792" y="411" font-size="13" fill="#1f2937" text-anchor="middle">a lógica, sem UI,</text>
+<text x="792" y="429" font-size="13" fill="#1f2937" text-anchor="middle">reaproveitada por MCP e testes</text>
+
+<line x1="200" y1="406" x2="223" y2="406" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="415" y1="406" x2="438" y2="406" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="630" y1="406" x2="653" y2="406" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<path d="M787,306 L787,336 L115,336 L115,364" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<text x="30" y="492" font-size="15" font-weight="bold" fill="#1f2937">D. Ao fechar</text>
+<rect x="30" y="506" width="360" height="64" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/>
+<text x="210" y="531" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">OnDisconnection(modo)</text>
+<text x="210" y="552" font-size="13" fill="#1f2937" text-anchor="middle">desligar a ponte, fechar o log, soltar referências</text>
+
+<rect x="430" y="506" width="500" height="64" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="445" y="528" font-size="13" font-weight="bold" fill="#1f2937">Ponto de verificação</text>
+<text x="445" y="548" font-size="13" fill="#1f2937">1ª linha do log = caminho completo + data da DLL carregada.</text>
+<text x="445" y="565" font-size="13" fill="#1f2937">Log vazio logo após abrir o SE não prova defeito: abra um documento.</text>
+</svg>

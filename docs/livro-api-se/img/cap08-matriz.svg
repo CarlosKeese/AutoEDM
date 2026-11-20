@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" font-size="20" font-weight="bold" fill="#1f2937">Pose de uma ocorrência: 16 doubles, em metros</text>
+
+  <!-- eixos da peca -->
+  <rect x="30" y="56" width="270" height="200" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+  <text x="44" y="80" font-size="14" font-weight="bold" fill="#1f2937">Coordenadas da PEÇA</text>
+  <g stroke="#1f2937" stroke-width="1.8" marker-end="url(#a)">
+    <line x1="80" y1="220" x2="80" y2="110"/>
+    <line x1="80" y1="220" x2="200" y2="220"/>
+    <line x1="80" y1="220" x2="140" y2="170"/>
+  </g>
+  <text x="86" y="108" font-size="13" fill="#1f2937">Z</text>
+  <text x="204" y="224" font-size="13" fill="#1f2937">X</text>
+  <text x="144" y="166" font-size="13" fill="#1f2937">Y</text>
+  <circle cx="150" cy="130" r="5" fill="#ea580c"/>
+  <text x="160" y="134" font-size="13" fill="#1f2937">p (ponto da face)</text>
+  <text x="44" y="246" font-size="13" fill="#6b7280">é o que Face.GetRange devolve</text>
+
+  <!-- seta -->
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#a)">
+    <line x1="304" y1="156" x2="396" y2="156"/>
+  </g>
+  <text x="312" y="140" font-size="13" fill="#1f2937">pose da</text>
+  <text x="308" y="178" font-size="13" fill="#1f2937">ocorrência</text>
+
+  <!-- eixos da montagem -->
+  <rect x="400" y="56" width="270" height="200" rx="8" fill="#d1fae5" stroke="#059669"/>
+  <text x="414" y="80" font-size="14" font-weight="bold" fill="#1f2937">Coordenadas da MONTAGEM</text>
+  <g stroke="#1f2937" stroke-width="1.8" marker-end="url(#a)">
+    <line x1="450" y1="220" x2="450" y2="110"/>
+    <line x1="450" y1="220" x2="570" y2="220"/>
+    <line x1="450" y1="220" x2="510" y2="170"/>
+  </g>
+  <text x="456" y="108" font-size="13" fill="#1f2937">Z</text>
+  <text x="574" y="224" font-size="13" fill="#1f2937">X</text>
+  <text x="514" y="166" font-size="13" fill="#1f2937">Y</text>
+  <circle cx="570" cy="150" r="5" fill="#059669"/>
+  <text x="578" y="154" font-size="13" fill="#1f2937">p'</text>
+  <text x="414" y="246" font-size="13" fill="#6b7280">onde a peça está de fato</text>
+
+  <!-- leitura -->
+  <rect x="700" y="56" width="230" height="200" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="714" y="80" font-weight="bold">Unidades</text>
+    <text x="714" y="100">translação: metros</text>
+    <text x="714" y="118">rotação: sem unidade</text>
+    <text x="714" y="136">ângulos (GetTransform): rad</text>
+    <text x="714" y="164" font-weight="bold">Leitura segura</text>
+    <text x="714" y="184">GetMatrix: array [in,out]</text>
+    <text x="714" y="202">pré-aloque double[16]</text>
+    <text x="714" y="220">e releia o que voltou</text>
+    <text x="714" y="238" fill="#dc2626">16 zeros = leitura falhou</text>
+  </g>
+
+  <!-- layout A -->
+  <text x="30" y="296" font-size="15" font-weight="bold" fill="#1f2937">Layout A: TranslationLast (vetor-linha, p' = p . M)</text>
+  <g font-size="13" fill="#1f2937" text-anchor="middle">
+    <g stroke="#059669" fill="#d1fae5">
+      <rect x="30" y="310" width="80" height="40"/><rect x="110" y="310" width="80" height="40"/><rect x="190" y="310" width="80" height="40"/><rect x="270" y="310" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/>
+      <rect x="30" y="350" width="80" height="40"/><rect x="110" y="350" width="80" height="40"/><rect x="190" y="350" width="80" height="40"/><rect x="270" y="350" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/>
+      <rect x="30" y="390" width="80" height="40"/><rect x="110" y="390" width="80" height="40"/><rect x="190" y="390" width="80" height="40"/><rect x="270" y="390" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/>
+      <rect x="30" y="430" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/><rect x="110" y="430" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/><rect x="190" y="430" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/><rect x="270" y="430" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/>
+    </g>
+    <text x="70" y="335">[0] r11</text><text x="150" y="335">[1] r12</text><text x="230" y="335">[2] r13</text><text x="310" y="335">[3] 0</text>
+    <text x="70" y="375">[4] r21</text><text x="150" y="375">[5] r22</text><text x="230" y="375">[6] r23</text><text x="310" y="375">[7] 0</text>
+    <text x="70" y="415">[8] r31</text><text x="150" y="415">[9] r32</text><text x="230" y="415">[10] r33</text><text x="310" y="415">[11] 0</text>
+    <text x="70" y="455">[12] tx</text><text x="150" y="455">[13] ty</text><text x="230" y="455">[14] tz</text><text x="310" y="455">[15] 1</text>
+  </g>
+  <text x="30" y="494" font-size="13" fill="#1f2937">translação nos índices 12, 13, 14. É o que o AutoEDM leu em montagens reais.</text>
+
+  <!-- layout B -->
+  <text x="500" y="296" font-size="15" font-weight="bold" fill="#1f2937">Layout B: TranslationColumn (vetor-coluna, p' = M . p)</text>
+  <g font-size="13" fill="#1f2937" text-anchor="middle">
+    <g stroke="#059669" fill="#d1fae5">
+      <rect x="500" y="310" width="80" height="40"/><rect x="580" y="310" width="80" height="40"/><rect x="660" y="310" width="80" height="40"/><rect x="740" y="310" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/>
+      <rect x="500" y="350" width="80" height="40"/><rect x="580" y="350" width="80" height="40"/><rect x="660" y="350" width="80" height="40"/><rect x="740" y="350" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/>
+      <rect x="500" y="390" width="80" height="40"/><rect x="580" y="390" width="80" height="40"/><rect x="660" y="390" width="80" height="40"/><rect x="740" y="390" width="80" height="40" fill="#fde68a" stroke="#ca8a04"/>
+      <rect x="500" y="430" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/><rect x="580" y="430" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/><rect x="660" y="430" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/><rect x="740" y="430" width="80" height="40" fill="#f3f4f6" stroke="#6b7280"/>
+    </g>
+    <text x="540" y="335">[0] r11</text><text x="620" y="335">[1] r12</text><text x="700" y="335">[2] r13</text><text x="780" y="335">[3] tx</text>
+    <text x="540" y="375">[4] r21</text><text x="620" y="375">[5] r22</text><text x="700" y="375">[6] r23</text><text x="780" y="375">[7] ty</text>
+    <text x="540" y="415">[8] r31</text><text x="620" y="415">[9] r32</text><text x="700" y="415">[10] r33</text><text x="780" y="415">[11] tz</text>
+    <text x="540" y="455">[12] 0</text><text x="620" y="455">[13] 0</text><text x="700" y="455">[14] 0</text><text x="780" y="455">[15] 1</text>
+  </g>
+  <text x="500" y="494" font-size="13" fill="#1f2937">translação nos índices 3, 7, 11. A typelib NÃO diz qual dos dois é.</text>
+
+  <rect x="30" y="508" width="900" height="38" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="44" y="532" font-size="13" fill="#1f2937">Errar o layout transpõe a rotação em silêncio. Detecte: compare a translação com a origem de GetTransform (validada).</text>
+</svg>

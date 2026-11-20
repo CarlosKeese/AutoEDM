@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="ao" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+<marker id="ab" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+<marker id="ag" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+</defs>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">Os 3 planos de referência de uma peça nova (SE 2023, medido)</text>
+
+<!-- planos (projeção isométrica simples: X para baixo-direita, Y para cima-direita, Z para cima) -->
+<polygon points="190,330 302,394 414,330 302,266" fill="#ffedd5" stroke="#ea580c" stroke-width="2" opacity="0.9"/>
+<polygon points="190,330 302,266 302,150 190,214" fill="#dbeafe" stroke="#2563eb" stroke-width="2" opacity="0.8"/>
+<polygon points="190,330 302,394 302,278 190,214" fill="#d1fae5" stroke="#059669" stroke-width="2" opacity="0.7"/>
+
+<!-- eixos -->
+<line x1="190" y1="330" x2="360" y2="428" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="190" y1="330" x2="360" y2="232" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="190" y1="330" x2="190" y2="130" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="366" y="440" font-size="16" font-weight="bold" fill="#1f2937">X</text>
+<text x="366" y="228" font-size="16" font-weight="bold" fill="#1f2937">Y</text>
+<text x="180" y="122" font-size="16" font-weight="bold" fill="#1f2937">Z</text>
+
+<!-- normais -->
+<line x1="302" y1="330" x2="302" y2="236" stroke="#ea580c" stroke-width="3" marker-end="url(#ao)"/>
+<line x1="246" y1="240" x2="310" y2="277" stroke="#2563eb" stroke-width="3" marker-end="url(#ab)"/>
+<line x1="246" y1="304" x2="192" y2="335" stroke="#059669" stroke-width="3" marker-end="url(#ag)"/>
+<text x="308" y="232" font-size="14" font-weight="bold" fill="#ea580c">+Z</text>
+<text x="314" y="284" font-size="14" font-weight="bold" fill="#2563eb">+X</text>
+<text x="160" y="352" font-size="14" font-weight="bold" fill="#059669">−Y</text>
+
+<!-- tabela à direita -->
+<rect x="470" y="60" width="466" height="44" rx="8" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="486" y="88" font-size="15" font-weight="bold" fill="#1f2937">RefPlanes.Item(i)  →  GetNormal  →  plano</text>
+
+<rect x="470" y="116" width="466" height="62" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="486" y="142" font-size="15" fill="#1f2937">Item(1)   normal (0, 0, +1)</text>
+<text x="486" y="164" font-size="15" font-weight="bold" fill="#1f2937">plano XY   (esboço: U = X, V = Y)</text>
+
+<rect x="470" y="188" width="466" height="62" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="486" y="214" font-size="15" fill="#1f2937">Item(2)   normal (+1, 0, 0)</text>
+<text x="486" y="236" font-size="15" font-weight="bold" fill="#1f2937">plano YZ   (esboço: U = Y, V = Z)</text>
+
+<rect x="470" y="260" width="466" height="62" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="486" y="286" font-size="15" fill="#1f2937">Item(3)   normal (0, −1, 0)</text>
+<text x="486" y="308" font-size="15" font-weight="bold" fill="#1f2937">plano XZ   (esboço: U = X, V = Z — deduzido de U×V)</text>
+
+<!-- armadilha -->
+<rect x="24" y="456" width="912" height="84" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="482" font-size="16" font-weight="bold" fill="#dc2626">Armadilha: o índice NÃO é fixo</text>
+<text x="40" y="504" font-size="14" fill="#1f2937">Um registro antigo do projeto dizia "1 = XY, 2 = XZ"; a sonda no SE 2023 (223.00.13.05) leu 2 = YZ e 3 = XZ.</text>
+<text x="40" y="524" font-size="14" fill="#1f2937">Leia a normal com RefPlane.GetNormal e o ponto com GetRootPoint (GetNormalVector é de Plane, não existe no RefPlane).</text>
+
+<text x="486" y="352" font-size="14" fill="#6b7280">Cores: laranja = XY, azul = YZ, verde = XZ. Setas = normais.</text>
+<text x="486" y="374" font-size="14" fill="#6b7280">As normais acima valem para a peça medida; outra versão ou</text>
+<text x="486" y="394" font-size="14" fill="#6b7280">outro template podem ordenar diferente. Meça sempre.</text>
+</svg>

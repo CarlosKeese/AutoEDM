@@ -523,6 +523,24 @@ e registra o erro exato do que falha — que é o dado que ela existe para traze
 
 ## Histórico
 
+- **2026-11-20 (livro da API)** — `docs/LIVRO_API_SOLID_EDGE.md` (~7.750 linhas, 12 capítulos + apêndices,
+  39 SVGs em `docs/livro-api-se/img/`): manual para aprender a API do SE do zero, com o mapa mental da árvore
+  de objetos (Cap. 1). Escrito por 6 agentes Sonnet a partir da skill, da MEMORIA e do código; checagem central
+  de nomes contra o índice, âncoras, imagens e links. Os programas dos Caps. 2 e 12 compilam, mas **não rodaram
+  contra o SE**. Achados ao escrever: a skill dizia que `igFeatureOK` "excede `int.MaxValue`" (falso; corrigido
+  para comparar como `long` em SKILL/com-rules/errors, hex certo `0x4881F496`); U/V do perfil no plano YZ
+  registrado na MEMORIA (medido em 2026-11-14). `.skill` reempacotado com a pasta inteira — o
+  `tools/pack_skill.py` só empacota os `.md` (gera 20 KB em vez de 514 KB): não use sem corrigir.
+  Antes disso, 2026-11-14: suporte de celular pela ponte MCP só com a base (placa, orelhas, pino Ø6, 5 dentes);
+  berço e apoio inclinados ficaram pendentes (a `se_com_chamar` não monta `Profile[]`).
+
+- **2026-10-29 (instalação, `ee19cf3`)** — Add-in Release e servidor MCP reinstalados em
+  `%LOCALAPPDATA%\AutoEDM` com tudo até o fix do Ctrl+Z; 675 testes passando. O MCP foi compilado
+  numa pasta à parte porque o `.mcp.json` do repo roda o servidor direto do `bin` (o `deploy-dev.ps1
+  -IncludeMcp` recusa com qualquer `AutoEDM.Mcp` de pé, mesmo sem ser o exe instalado). Cópia da skill
+  `solid-edge-com` em `~/.claude/skills` em dia, e o `.skill` reempacotado (o do commit estava sem a
+  entrada do undo). A cópia do claude.ai continua velha: só subindo o `.skill` pelo site.
+
 - **2026-10-23 (Porta-molde, 4ª rodada — respostas do Carlos)** — 100 e 200 da gaveta alteráveis sem aviso
   (100 = 46 por padrão); Babyplast passa ao padrão `BABY PLAST` (76 × 76 perto da partição, 75 nos 21 de trás,
   travas de 12 — "o mais usado"); tipo **Zamak** pelo `ZAMAK\MINI` (cavaletes com janela, FIXO 39, MÓVEL 40,
@@ -1143,8 +1161,10 @@ alojamento foi validado no SE em 2026-09-21. Vale a tabela de catálogo.
 
 ## Próxima ação
 
-**2026-10-20:** reinstalar o add-in com a SE fechada (`tools\deploy-dev.ps1 -Configuration Release
--IncludeMcp`) para levar o layout novo do Desenho 2D. Depois, validar o **Limpar importação** pelo
+**Livro da API (2026-11-20):** rodar o projeto guiado do Cap. 12 contra o SE (`--ate N`, etapa por etapa, numa
+pasta descartável) e trocar os selos do que confirmar; corrigir `tools/pack_skill.py` para empacotar a pasta inteira.
+
+**2026-10-20:** ~~reinstalar o add-in~~ (feito em 2026-10-29, `ee19cf3`). Validar o **Limpar importação** pelo
 botão (janelas de conferência e relações) e corrigir o desempenho dele (ler as faces uma vez por
 arquivo).
 

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+</defs>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">Verifique depois de criar: "não deu erro" não é "deu certo"</text>
+
+<rect x="24" y="60" width="200" height="60" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="36" y="86" font-size="14" font-weight="bold" fill="#1f2937">1. Add…(…)</text>
+<text x="36" y="106" font-size="13" fill="#1f2937">sem exceção</text>
+<line x1="224" y1="90" x2="256" y2="90" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="258" y="60" width="230" height="60" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="270" y="86" font-size="14" font-weight="bold" fill="#1f2937">2. Status == OK ?</text>
+<text x="270" y="106" font-size="13" fill="#1f2937">(long) 1216476310</text>
+<line x1="488" y1="90" x2="520" y2="90" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="492" y="82" font-size="12" fill="#059669">sim</text>
+
+<rect x="522" y="60" width="414" height="60" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="534" y="86" font-size="14" font-weight="bold" fill="#1f2937">3. MEDIR o que mudou</text>
+<text x="534" y="106" font-size="13" fill="#1f2937">Models.Count · Body.Volume · nº de faces · cilindro Ø</text>
+
+<line x1="373" y1="120" x2="373" y2="166" stroke="#dc2626" stroke-width="2" marker-end="url(#a)"/>
+<text x="381" y="148" font-size="12" fill="#dc2626">não</text>
+<rect x="258" y="168" width="230" height="64" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="270" y="192" font-size="14" font-weight="bold" fill="#dc2626">feature falhou</text>
+<text x="270" y="212" font-size="13" fill="#1f2937">o SE NÃO desfaz: Delete() dela</text>
+
+<line x1="729" y1="120" x2="729" y2="166" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="522" y="168" width="414" height="64" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="2"/>
+<text x="534" y="192" font-size="14" font-weight="bold" fill="#1f2937">4. Bate com o esperado?</text>
+<text x="534" y="212" font-size="13" fill="#1f2937">volume ≈ L·W·T − Σπ·D²/4·T  (0,1 mm³ medido) · Ø lido ≈ Ø pedido</text>
+
+<line x1="729" y1="232" x2="729" y2="272" stroke="#059669" stroke-width="2" marker-end="url(#a)"/>
+<text x="737" y="258" font-size="12" fill="#059669">sim</text>
+<rect x="522" y="274" width="414" height="50" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+<text x="534" y="304" font-size="14" font-weight="bold" fill="#1f2937">Pronto — registre no log o que mediu</text>
+
+<line x1="522" y1="200" x2="490" y2="200" stroke="#dc2626" stroke-width="2" marker-end="url(#a)"/>
+<text x="492" y="192" font-size="12" fill="#dc2626">não</text>
+
+<!-- tabela de armadilhas -->
+<rect x="24" y="346" width="912" height="160" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="372" font-size="16" font-weight="bold" fill="#dc2626">O que "sem erro" já escondeu (todos medidos)</text>
+<text x="40" y="398" font-size="13" fill="#1f2937">• AddThickenFeature em peça síncrona: retorna Model, Models.Count igual, nada criado.</text>
+<text x="40" y="420" font-size="13" fill="#1f2937">• HoleDataCollection.Add(37, …): voltou HoleType 36, TreatmentType 44 e os padrões salvos do usuário — furo Ø6,0 com rebaixo, não M6.</text>
+<text x="40" y="442" font-size="13" fill="#1f2937">• Revolução inclinada com perfil sem amarrar: retorna, não lança, não cria corpo.</text>
+<text x="40" y="464" font-size="13" fill="#1f2937">• Protrusão apontada para dentro do aço: Status OK possível, volume +0. Corte coaxial: removido menor que o esperado e mesmo assim certo.</text>
+<text x="40" y="486" font-size="13" fill="#1f2937">• Body.Faces lê E_FAIL numa peça em contexto: "−1 > −1" parecia falha e o código apagou o esboço-pai de um corte certo.</text>
+</svg>

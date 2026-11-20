@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" font-size="20" font-weight="bold" fill="#1f2937">A seleção do usuário: do SelectSet até a face da peça</text>
+
+  <rect x="30" y="60" width="260" height="56" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="44" y="84" font-size="13" fill="#1f2937" font-weight="bold">doc.SelectSet</text>
+  <text x="44" y="104" font-size="13" fill="#1f2937">(ou Application.ActiveSelectSet)</text>
+
+  <rect x="340" y="60" width="200" height="56" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="354" y="84" font-size="13" fill="#1f2937" font-weight="bold">Count  (&gt; 0?)</text>
+  <text x="354" y="104" font-size="13" fill="#1f2937">Item(i), i de 1 a Count</text>
+
+  <rect x="590" y="60" width="340" height="56" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="604" y="84" font-size="13" fill="#1f2937" font-weight="bold">item  (IDispatch genérico)</text>
+  <text x="604" y="104" font-size="13" fill="#1f2937">pode ser Face, Reference, Edge, Body...</text>
+
+  <g stroke="#6b7280" stroke-width="1.6" marker-end="url(#a)">
+    <line x1="290" y1="88" x2="338" y2="88"/>
+    <line x1="540" y1="88" x2="588" y2="88"/>
+    <line x1="760" y1="116" x2="760" y2="156"/>
+  </g>
+
+  <!-- decisao -->
+  <polygon points="760,156 900,206 760,256 620,206" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+  <text x="760" y="202" font-size="13" fill="#1f2937" text-anchor="middle" font-weight="bold">item.Type ?</text>
+  <text x="760" y="220" font-size="13" fill="#1f2937" text-anchor="middle">ou tem .Object?</text>
+
+  <!-- Reference -->
+  <g stroke="#6b7280" stroke-width="1.6" marker-end="url(#a)" fill="none">
+    <polyline points="620,206 440,206 440,300"/>
+    <polyline points="760,256 760,300"/>
+    <polyline points="900,206 930,206 930,300"/>
+  </g>
+  <text x="440" y="196" font-size="13" fill="#1f2937">igReference (-768828720)</text>
+  <text x="768" y="284" font-size="13" fill="#1f2937">igFace (167551075)</text>
+  <text x="904" y="196" font-size="13" fill="#1f2937">outro</text>
+
+  <rect x="30" y="300" width="420" height="190" rx="8" fill="#d1fae5" stroke="#059669"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="324" font-weight="bold">Reference (você está numa MONTAGEM)</text>
+    <text x="44" y="346">ref.Object             -&gt; a Face de verdade</text>
+    <text x="44" y="364" fill="#6b7280">    coordenadas da PEÇA; GetRange funciona</text>
+    <text x="44" y="386">ref.ImmediateParent  -&gt; a Occurrence dona</text>
+    <text x="44" y="404" fill="#6b7280">    Name, OccurrenceDocument, GetTransform</text>
+    <text x="44" y="426">GetRange direto no Reference falha:</text>
+    <text x="44" y="444" fill="#dc2626">DISP_E_UNKNOWNNAME (0x80020006)</text>
+    <text x="44" y="470">para a montagem: pose da ocorrência (Cap. 8)</text>
+  </g>
+
+  <rect x="500" y="300" width="270" height="190" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="514" y="324" font-weight="bold">Face crua (peça aberta)</text>
+    <text x="514" y="346">face.Area, face.Body</text>
+    <text x="514" y="364">face.GetRange(...)  -&gt; mm</text>
+    <text x="514" y="386">face.Geometry.Type</text>
+    <text x="514" y="404">face.ID  (guarde o ID)</text>
+    <text x="514" y="434" fill="#6b7280">sem ocorrência dona:</text>
+    <text x="514" y="452" fill="#6b7280">coordenadas = as da peça</text>
+  </g>
+
+  <rect x="800" y="300" width="130" height="190" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="810" y="324" font-weight="bold">Corpo / aresta</text>
+    <text x="810" y="346">pule e conte</text>
+    <text x="810" y="364">(skipped++)</text>
+    <text x="810" y="394">ou desça:</text>
+    <text x="810" y="412">item.Faces[1]</text>
+    <text x="810" y="440">GetRange lança</text>
+    <text x="810" y="458">em não-face</text>
+  </g>
+
+  <rect x="30" y="510" width="900" height="68" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="534" font-weight="bold">Regra: nunca presuma o tipo do item.</text>
+    <text x="44" y="554">Teste, desembrulhe com .Object quando existir, e conte o que descartou. Uma seleção de 1 item que "não é face"</text>
+    <text x="44" y="572">derrubava o botão inteiro quando o código pegava o corpo da primeira posição às cegas.</text>
+  </g>
+</svg>

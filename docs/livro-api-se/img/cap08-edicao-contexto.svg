@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" font-size="20" font-weight="bold" fill="#1f2937">Editar uma peça "no contexto" da montagem: o que é real</text>
+
+  <!-- refutado -->
+  <rect x="30" y="60" width="290" height="320" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="84" font-weight="bold" font-size="14">REFUTADO</text>
+    <text x="44" y="110" font-family="Consolas, monospace">occ.Activate = true</text>
+    <text x="44" y="136">Só CARREGA a ocorrência (gestão de</text>
+    <text x="44" y="154">memória de montagem grande).</text>
+    <text x="44" y="180" font-weight="bold">Prova (log 029):</text>
+    <text x="44" y="200">durante a cópia, os dois sinais:</text>
+    <text x="44" y="220" font-family="Consolas, monospace">ModelingInAssembly = False</text>
+    <text x="44" y="240" font-family="Consolas, monospace">InPlaceActivated   = False</text>
+    <text x="44" y="268" font-weight="bold">Sinais são só getters:</text>
+    <text x="44" y="288">não existe verbo COM que ligue</text>
+    <text x="44" y="306">a edição in-place.</text>
+    <text x="44" y="334" font-weight="bold">EditAssembly()</text>
+    <text x="44" y="352">edita a MONTAGEM, não a peça.</text>
+  </g>
+
+  <!-- real -->
+  <g stroke="#6b7280" stroke-width="1.6" marker-end="url(#a)">
+    <line x1="322" y1="220" x2="368" y2="220" stroke="#dc2626"/>
+  </g>
+  <text x="326" y="206" font-size="13" fill="#dc2626">não</text>
+
+  <rect x="370" y="60" width="560" height="320" rx="8" fill="#d1fae5" stroke="#059669"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="384" y="84" font-weight="bold" font-size="14">O QUE FUNCIONA</text>
+
+    <text x="384" y="112" font-weight="bold">A. Peça standalone, depois montagem</text>
+    <text x="400" y="130">Documents.Add(part) -&gt; modelar -&gt; SaveAs -&gt; Close</text>
+    <text x="400" y="148">-&gt; Occurrences.AddByFilename(path) -&gt; PutMatrix / PutOrigin</text>
+
+    <text x="384" y="178" font-weight="bold">B. Mexer na peça SEM entrar nela</text>
+    <text x="400" y="196">occ.OccurrenceDocument.Variables.Edit(...)  (a caixa muda na hora)</text>
+    <text x="400" y="214">Documents.Open(path) do componente devolve o MESMO objeto, gravável</text>
+
+    <text x="384" y="244" font-weight="bold">C. O USUÁRIO entra em edição no contexto (clique)</text>
+    <text x="400" y="262">Application.ActiveDocument vira a PEÇA (Type = 1) e</text>
+    <text x="400" y="280">PartDocument.InPlaceActivated = True; features funcionam.</text>
+
+    <text x="384" y="310" font-weight="bold">D. Copiar faces entre peças sem in-place</text>
+    <text x="400" y="328">Constructions.CopyConstructions.Add(arquivo, ..., CopyColors)</text>
+    <text x="400" y="346">lê o ARQUIVO da cavidade (2026-10-19, ordenado e síncrono)</text>
+  </g>
+
+  <rect x="30" y="396" width="900" height="184" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="420" font-weight="bold">Cuidados que custaram trabalho perdido</text>
+    <text x="44" y="442">1. No modo C, o Undo da peça lê 0: não há como desfazer pela API (apague as features novas, pelo nome).</text>
+    <text x="44" y="462">2. No modo C, Body.Faces pode dar E_FAIL ANTES de qualquer escrita: trate como "desconhecido", não "zero".</text>
+    <text x="44" y="482">3. Nunca SaveCopyAs + Documents.Open + Close de uma peça em edição no contexto: apagou o corpo da memória.</text>
+    <text x="44" y="502">4. OccurrenceDocument.Save() abre caixa MODAL (documento ReadOnly): use DisplayAlerts = false e</text>
+    <text x="64" y="520">salve por AssemblyDocument.Save() ou por Documents.Open(path) + Save + Close.</text>
+    <text x="44" y="544">5. Documents.Open pode devolver NULL se o arquivo foi copiado por File.Copy de um documento aberto: use</text>
+    <text x="64" y="562">PartDocument.SaveCopyAs (nunca SaveAs, que renomeia dentro da montagem do usuário).</text>
+  </g>
+</svg>

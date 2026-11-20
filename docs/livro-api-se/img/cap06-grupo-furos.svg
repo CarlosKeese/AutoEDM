@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+</defs>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">Vários furos iguais, como a interface faz (medido 2026-11-09)</text>
+
+<!-- síncrono -->
+<rect x="24" y="56" width="452" height="380" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="40" y="84" font-size="17" font-weight="bold" fill="#1f2937">Síncrono: N furos, UM HoleData</text>
+<rect x="40" y="100" width="130" height="50" rx="6" fill="#ffffff" stroke="#ea580c"/><text x="50" y="122" font-size="13" fill="#1f2937">ProfileSet 1</text><text x="50" y="140" font-size="12" fill="#6b7280">1 perfil, 1 Holes2d</text>
+<rect x="40" y="160" width="130" height="50" rx="6" fill="#ffffff" stroke="#ea580c"/><text x="50" y="182" font-size="13" fill="#1f2937">ProfileSet 2</text><text x="50" y="200" font-size="12" fill="#6b7280">1 perfil, 1 Holes2d</text>
+<rect x="40" y="220" width="130" height="50" rx="6" fill="#ffffff" stroke="#ea580c"/><text x="50" y="242" font-size="13" fill="#1f2937">ProfileSet n</text><text x="50" y="260" font-size="12" fill="#6b7280">1 perfil, 1 Holes2d</text>
+<line x1="170" y1="125" x2="226" y2="190" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="170" y1="185" x2="226" y2="190" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="170" y1="245" x2="226" y2="196" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="230" y="160" width="226" height="60" rx="6" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/>
+<text x="240" y="184" font-size="13" font-weight="bold" fill="#1f2937">Holes.AddSync(n, Profile[] TIPADO,</text>
+<text x="240" y="204" font-size="13" fill="#1f2937">lado, igFinite 13, prof. m, HoleData)</text>
+<line x1="343" y1="220" x2="343" y2="256" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="230" y="258" width="226" height="64" rx="6" fill="#ffffff" stroke="#ea580c"/>
+<text x="240" y="280" font-size="13" fill="#1f2937">Model.Holes cresce em n</text>
+<text x="240" y="300" font-size="13" fill="#1f2937">devolve 1 Hole (o primeiro)</text>
+<text x="40" y="304" font-size="13" fill="#1f2937">HoleData único = o GRUPO</text>
+<text x="40" y="324" font-size="13" fill="#6b7280">editar um edita todos; "Separar" dá</text>
+<text x="40" y="342" font-size="13" fill="#6b7280">HoleData próprio a um deles</text>
+<text x="40" y="376" font-size="13" fill="#1f2937">Depois: apagar os n ProfileSets TEMPORÁRIOS, pelo</text>
+<text x="40" y="394" font-size="13" fill="#1f2937">NOME, num documento relido (o proxy morre no AddSync).</text>
+<text x="40" y="418" font-size="13" fill="#6b7280">FeatureGroups não muda. Não é padrão.</text>
+
+<!-- ordenado -->
+<rect x="484" y="56" width="452" height="380" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="500" y="84" font-size="17" font-weight="bold" fill="#1f2937">Ordenado: semente + UserDefinedPattern</text>
+<rect x="500" y="100" width="190" height="130" rx="6" fill="#ffffff" stroke="#2563eb"/>
+<text x="510" y="122" font-size="13" font-weight="bold" fill="#1f2937">UM ProfileSet</text>
+<text x="510" y="144" font-size="13" fill="#1f2937">Profile 1 → Holes2d.Add(x1,y1)</text>
+<text x="510" y="164" font-size="13" fill="#1f2937">Profile 2 → Holes2d.Add(x2,y2)</text>
+<text x="510" y="184" font-size="13" fill="#1f2937">Profile N → Holes2d.Add(xN,yN)</text>
+<text x="510" y="210" font-size="12" fill="#6b7280">cada End(1) = 0; mesmo plano</text>
+<line x1="690" y1="140" x2="726" y2="140" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="730" y="100" width="190" height="60" rx="6" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+<text x="738" y="124" font-size="13" font-weight="bold" fill="#1f2937">semente</text>
+<text x="738" y="144" font-size="12" fill="#1f2937">Holes.AddFinite(prof_1, …)</text>
+<line x1="825" y1="160" x2="825" y2="196" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="730" y="198" width="190" height="72" rx="6" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+<text x="738" y="222" font-size="13" font-weight="bold" fill="#1f2937">UserDefinedPatterns</text>
+<text x="738" y="242" font-size="12" fill="#1f2937">.AddByProfiles(N, Profile[]</text>
+<text x="738" y="260" font-size="12" fill="#1f2937">TIPADO (todos), semente)</text>
+<text x="500" y="262" font-size="13" fill="#1f2937">Resultado: 1 item na árvore</text>
+<text x="500" y="282" font-size="13" fill="#1f2937">(a semente é absorvida),</text>
+<text x="500" y="302" font-size="13" fill="#1f2937">NumberInputFeatures = N</text>
+<text x="500" y="338" font-size="13" fill="#1f2937">NÃO funciona: N Holes2d no MESMO perfil;</text>
+<text x="500" y="358" font-size="13" fill="#1f2937">só a semente sem o padrão; padrão sem a</text>
+<text x="500" y="378" font-size="13" fill="#1f2937">semente no array.</text>
+<text x="500" y="410" font-size="13" fill="#dc2626" font-weight="bold">Um desses derrubou o SE (crash nativo).</text>
+
+<rect x="24" y="450" width="912" height="56" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="474" font-size="14" font-weight="bold" fill="#dc2626">Antes de provar qualquer API de padrão/feature nova: numa peça DESCARTÁVEL (Documents.Add + fechar sem salvar).</text>
+<text x="40" y="494" font-size="13" fill="#1f2937">Nunca na peça do usuário — um crash nativo fecha o Solid Edge sem exceção e leva o trabalho não salvo.</text>
+</svg>

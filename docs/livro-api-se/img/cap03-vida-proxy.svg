@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" width="960" height="480" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Vida do proxy: lê faces, opera, o proxy morre</text>
+<text x="30" y="58" font-size="14" fill="#1f2937">Uma variável C# guarda um proxy (RCW) para um objeto dentro do processo do SE. Se o SE refaz o modelo, o objeto some; o proxy fica.</text>
+
+<line x1="60" y1="150" x2="900" y2="150" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="880" y="140" font-size="13" fill="#1f2937">tempo</text>
+
+<rect x="60" y="76" width="200" height="56" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="74" y="100" font-size="14" fill="#1f2937">1  lê faces</text>
+<text x="74" y="120" font-size="13" fill="#1f2937">var f = body.Faces(1).Item(3)</text>
+
+<rect x="300" y="76" width="260" height="56" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="314" y="100" font-size="14" fill="#1f2937">2  operação que regenera</text>
+<text x="314" y="120" font-size="13" fill="#1f2937">Holes.AddSync / troca de ambiente / Delete</text>
+
+<rect x="600" y="76" width="300" height="56" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="614" y="100" font-size="14" fill="#1f2937">3  usa f de novo</text>
+<text x="614" y="120" font-size="13" fill="#1f2937">0x80010114 / RPC_E_DISCONNECTED / E_FAIL</text>
+
+<rect x="30" y="190" width="440" height="270" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="46" y="216" font-size="16" font-weight="bold" fill="#dc2626">O que MATA o proxy (medido)</text>
+<text x="46" y="244" font-size="14" fill="#1f2937">• trocar ModelingMode: reconstrói o corpo, as</text>
+<text x="46" y="262" font-size="14" fill="#1f2937">   faces lidas antes morrem (e cria esboços órfãos)</text>
+<text x="46" y="288" font-size="14" fill="#1f2937">• Holes.AddSync: desconecta o PartDocument inteiro</text>
+<text x="46" y="306" font-size="13" fill="#1f2937">   (RPC_E_DISCONNECTED); Application continua vivo</text>
+<text x="46" y="332" font-size="14" fill="#1f2937">• Delete() de uma feature: mata o plano em que ela</text>
+<text x="46" y="350" font-size="13" fill="#1f2937">   foi esboçada (CO_E_OBJNOTCONNECTED)</text>
+<text x="46" y="376" font-size="14" fill="#1f2937">• Undo: "releia todas as faces depois"</text>
+<text x="46" y="402" font-size="14" fill="#1f2937">• um erro no meio da operação envenena o proxy</text>
+<text x="46" y="440" font-size="13" fill="#1f2937">Fontes: errors.md, SKILL.md (SE 2023 e 2026).</text>
+
+<rect x="490" y="190" width="440" height="270" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="506" y="216" font-size="16" font-weight="bold" fill="#059669">Como viver com isso</text>
+<text x="506" y="244" font-size="14" fill="#1f2937">• Application não desconecta: reobtenha o documento</text>
+<text x="506" y="262" font-size="13" fill="#1f2937">   de app.ActiveDocument a cada operação</text>
+<text x="506" y="288" font-size="14" fill="#1f2937">• Releia coleções depois de cada Add (não cacheie</text>
+<text x="506" y="306" font-size="13" fill="#1f2937">   model.Holes entre dois Adds)</text>
+<text x="506" y="332" font-size="14" fill="#1f2937">• Crie os objetos dependentes ANTES do primeiro Add</text>
+<text x="506" y="358" font-size="14" fill="#1f2937">• Guarde dados (números, nomes), não faces</text>
+<text x="506" y="384" font-size="14" fill="#1f2937">• Não apague o único consumidor de um plano novo</text>
+<text x="506" y="410" font-size="14" fill="#1f2937">• ReleaseComObject só no que você enumerou e</text>
+<text x="506" y="428" font-size="13" fill="#1f2937">   descartou num laço — nunca no que ainda usa</text>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Parâmetro [out]: o que acontece com o valor em cada caminho</text>
+<text x="30" y="58" font-size="14" fill="#1f2937">Teste: Occurrence.GetTransform depois de PutOrigin(0.050, 0.030, 0.010) — o SE devolve 0.05, 0.03, 0.01.</text>
+
+<rect x="30" y="76" width="200" height="400" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="46" y="102" font-size="16" font-weight="bold" fill="#1f2937">Solid Edge</text>
+<text x="46" y="126" font-size="14" fill="#1f2937">GetTransform</text>
+<text x="46" y="146" font-size="13" fill="#1f2937">[out] double* x 6</text>
+<text x="46" y="180" font-size="14" fill="#1f2937">escreve:</text>
+<text x="46" y="202" font-size="14" fill="#1f2937">0.05  0.03  0.01 ...</text>
+
+<g font-size="14" fill="#1f2937">
+<rect x="260" y="76" width="320" height="86" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="274" y="100" font-weight="bold">1  dynamic + out / ref</text>
+<text x="274" y="122" font-size="13">occ.GetTransform(out double x, ...)</text>
+<text x="274" y="142" font-size="13">o binder do C# empacota por referência</text>
+<line x1="230" y1="119" x2="260" y2="119" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="76" width="320" height="86" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="624" y="100" font-weight="bold">x = 0.05  y = 0.03  z = 0.01  ✅</text>
+<text x="624" y="122" font-size="13">sem ParameterModifier; é o caminho preferido</text>
+<line x1="580" y1="119" x2="610" y2="119" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="260" y="182" width="320" height="86" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="274" y="206" font-weight="bold">2  InvokeMember SEM modificador</text>
+<text x="274" y="228" font-size="13">args = { 0.0, 0.0, 0.0, ... }</text>
+<text x="274" y="248" font-size="13">a chamada "funciona", nada volta para args</text>
+<line x1="230" y1="210" x2="260" y2="225" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="182" width="320" height="86" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="624" y="206" font-weight="bold" fill="#dc2626">0, 0, 0, 0, 0, 0  — sem erro</text>
+<text x="624" y="228" font-size="13">zeros plausíveis: "origem, sem rotação"</text>
+<text x="624" y="248" font-size="13">(causou ~23 mm de deslocamento no AutoEDM)</text>
+<line x1="580" y1="225" x2="610" y2="225" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="260" y="288" width="320" height="86" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="274" y="312" font-weight="bold">3  InvokeMember + ParameterModifier</text>
+<text x="274" y="334" font-size="13">mods[i] = true em cada posição by-ref</text>
+<text x="274" y="354" font-size="13">lê o resultado em args[i] depois da chamada</text>
+<line x1="230" y1="320" x2="260" y2="331" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="288" width="320" height="86" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="624" y="312" font-weight="bold">args[0..2] = 0.05, 0.03, 0.01  ✅</text>
+<text x="624" y="334" font-size="13">obrigatório SÓ neste caminho</text>
+<line x1="580" y1="331" x2="610" y2="331" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="260" y="394" width="320" height="82" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="274" y="418" font-weight="bold">4  early binding (interop da instalação)</text>
+<text x="274" y="440" font-size="13">GetTransform(out double ...) — a direção</text>
+<text x="274" y="458" font-size="13">[in]/[out] vem preservada nos interops</text>
+<line x1="230" y1="430" x2="260" y2="435" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="610" y="394" width="320" height="82" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="624" y="418" font-weight="bold">o compilador exige out/ref  ✅</text>
+<text x="624" y="440" font-size="13">SAFEARRAY(double)* vira "ref Array"</text>
+<text x="624" y="458" font-size="13">(variável, nunca literal)</text>
+<line x1="580" y1="435" x2="610" y2="435" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+</g>
+
+<rect x="30" y="494" width="900" height="52" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="46" y="516" font-size="14" fill="#1f2937">[in,out] (Face.GetRange, Vertex.GetPointData): o array tem de chegar ALOCADO — ref null dá E_INVALIDARG.</text>
+<text x="46" y="536" font-size="14" fill="#1f2937">[out] puro (Occurrence.GetTransform) aceita variável vazia. Saber qual é: apiq.py sig / ITypeInfo do objeto vivo.</text>
+</svg>

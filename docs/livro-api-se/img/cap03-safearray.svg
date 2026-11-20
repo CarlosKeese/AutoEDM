@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">SAFEARRAY tipado: object[] não serve, Profile[] serve</text>
+<text x="30" y="58" font-size="14" fill="#1f2937">Exemplo: Models.AddFiniteExtrudedProtrusion(n, ProfileArray, lado, distância) — ProfileArray é SAFEARRAY(IDispatch)*.</text>
+
+<rect x="30" y="80" width="430" height="260" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="46" y="106" font-size="16" font-weight="bold" fill="#dc2626">Falha</text>
+<text x="46" y="134" font-size="14" fill="#1f2937">new object[] { prof }</text>
+<line x1="150" y1="146" x2="150" y2="176" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="46" y="178" width="398" height="40" rx="8" fill="#ffffff" stroke="#dc2626"/>
+<text x="60" y="203" font-size="14" fill="#1f2937">o marshaler monta SAFEARRAY(VARIANT)</text>
+<line x1="150" y1="218" x2="150" y2="244" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="46" y="268" font-size="14" fill="#1f2937">dynamic:       E_INVALIDARG 0x80070057</text>
+<text x="46" y="288" font-size="13" fill="#1f2937">"Could not convert argument 2 ..." — a chamada</text>
+<text x="46" y="306" font-size="13" fill="#1f2937">NÃO SAIU do seu processo</text>
+<text x="46" y="328" font-size="14" fill="#1f2937">InvokeMember:  DISP_E_TYPEMISMATCH 0x80020005</text>
+
+<rect x="500" y="80" width="430" height="260" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="516" y="106" font-size="16" font-weight="bold" fill="#059669">Funciona</text>
+<text x="516" y="134" font-size="14" fill="#1f2937">Array.CreateInstance(typeof(Profile), 1)</text>
+<line x1="620" y1="146" x2="620" y2="176" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<rect x="516" y="178" width="398" height="40" rx="8" fill="#ffffff" stroke="#059669"/>
+<text x="530" y="203" font-size="14" fill="#1f2937">SolidEdge.Part.Interop.Profile[]  →  SAFEARRAY(IDispatch)</text>
+<line x1="620" y1="218" x2="620" y2="244" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="516" y="268" font-size="14" fill="#1f2937">a chamada chega ao Solid Edge e cria a feature</text>
+<text x="516" y="294" font-size="13" fill="#1f2937">(depois: confira Status == igFeatureOK e MEÇA)</text>
+<text x="516" y="318" font-size="13" fill="#1f2937">Alternativa do repo: IDispatchItem[] (DispatchArray.From)</text>
+
+<rect x="30" y="360" width="900" height="120" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="46" y="386" font-size="16" font-weight="bold" fill="#1f2937">Duas lições</text>
+<text x="46" y="412" font-size="14" fill="#1f2937">1. Regra de bolso: o índice diz SAFEARRAY(IDispatch)* num parâmetro? Monte o array tipado ANTES de rodar.</text>
+<text x="46" y="436" font-size="14" fill="#1f2937">2. Erro de marshaling não prova nada sobre o Solid Edge. NÃO registre "o SE não consegue fazer X":</text>
+<text x="46" y="456" font-size="14" fill="#1f2937">    o comando nunca foi executado. Namespaces: interop da instalação = SolidEdge.Part.Interop.*; NuGet = SolidEdgePart.*</text>
+</svg>

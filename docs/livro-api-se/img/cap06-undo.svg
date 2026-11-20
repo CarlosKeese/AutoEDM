@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#1f2937">O que mexe na pilha de desfazer (PartDocument.UndoTransactionCount)</text>
+<text x="24" y="58" font-size="14" fill="#6b7280">Medido no SE 2023 (223.00.13.05), peças descartáveis, 2026-10-29. Verde = seguro; vermelho = zera o Ctrl+Z do usuário.</text>
+
+<rect x="24" y="76" width="912" height="36" rx="6" fill="#f3f4f6" stroke="#6b7280"/>
+<text x="40" y="100" font-size="14" font-weight="bold" fill="#1f2937">Operação</text>
+<text x="640" y="100" font-size="14" font-weight="bold" fill="#1f2937">Efeito na pilha</text>
+
+<rect x="24" y="118" width="912" height="40" rx="6" fill="#d1fae5" stroke="#059669"/>
+<text x="40" y="143" font-size="14" fill="#1f2937">Feature Add em ORDENADO (ex.: protrusão extrudada)</text><text x="640" y="143" font-size="14" fill="#1f2937">+1 por feature</text>
+<rect x="24" y="162" width="912" height="40" rx="6" fill="#d1fae5" stroke="#059669"/>
+<text x="40" y="187" font-size="14" fill="#1f2937">Feature Add em SÍNCRONO</text><text x="640" y="187" font-size="14" fill="#1f2937">+3 por feature</text>
+<rect x="24" y="206" width="912" height="40" rx="6" fill="#d1fae5" stroke="#059669"/>
+<text x="40" y="231" font-size="14" fill="#1f2937">Renomear feature / pintar face</text><text x="640" y="231" font-size="14" fill="#1f2937">+1 a +2 / +1</text>
+<rect x="24" y="250" width="912" height="40" rx="6" fill="#d1fae5" stroke="#059669"/>
+<text x="40" y="275" font-size="14" fill="#1f2937">ProfileSets.Add · Profiles.Add · RefPlanes.AddParallelByDistance</text><text x="640" y="275" font-size="14" fill="#1f2937">0 (não são passos de desfazer)</text>
+<rect x="24" y="294" width="912" height="40" rx="6" fill="#d1fae5" stroke="#059669"/>
+<text x="40" y="319" font-size="14" fill="#1f2937">ProfileSet.Delete() de esboço que um recurso CONSUMIU</text><text x="640" y="319" font-size="14" fill="#1f2937">sem dano</text>
+<rect x="24" y="338" width="912" height="40" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="363" font-size="14" font-weight="bold" fill="#dc2626">ProfileSet.Delete() de esboço que NENHUM recurso consumiu (sonda)</text><text x="640" y="363" font-size="14" font-weight="bold" fill="#dc2626">→ 0, na hora ou na próxima RefPlanes.Add…</text>
+<rect x="24" y="382" width="912" height="40" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="40" y="407" font-size="14" font-weight="bold" fill="#dc2626">ISECommandEx.BeginUndoTransaction … EndUndoTransaction</text><text x="640" y="407" font-size="14" font-weight="bold" fill="#dc2626">→ 0 e fica 0 (não use)</text>
+
+<rect x="24" y="436" width="912" height="70" rx="8" fill="#fef3c7" stroke="#ca8a04" stroke-width="2"/>
+<text x="40" y="462" font-size="14" font-weight="bold" fill="#1f2937">Prévia = criar de verdade e voltar: PartDocument.Undo(n), com n = UndoTransactionCount() depois − antes.</text>
+<text x="40" y="484" font-size="13" fill="#1f2937">AssemblyDocument não tem Undo (só UndoSteps). Peça em edição no contexto: a contagem lê 0 — não há o que desfazer, apague as features novas.</text>
+</svg>

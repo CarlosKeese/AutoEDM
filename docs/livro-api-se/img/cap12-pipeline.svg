@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">O projeto guiado: oito etapas, cada uma com a sua checagem</text>
+
+<!-- linha 1 -->
+<rect x="30" y="64" width="210" height="150" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="135" y="90" font-size="15" font-weight="bold" fill="#2563eb" text-anchor="middle">1. Conectar</text>
+<text x="135" y="114" font-size="13" fill="#1f2937" text-anchor="middle">GetActiveObject (ROT)</text>
+<text x="135" y="133" font-size="13" fill="#1f2937" text-anchor="middle">filtro OLE, STA</text>
+<text x="135" y="160" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="135" y="179" font-size="13" fill="#1f2937" text-anchor="middle">Version, Visible = True,</text>
+<text x="135" y="198" font-size="13" fill="#1f2937" text-anchor="middle">nenhum PID novo</text>
+
+<rect x="270" y="64" width="210" height="150" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="375" y="90" font-size="15" font-weight="bold" fill="#ea580c" text-anchor="middle">2. Nova peça</text>
+<text x="375" y="114" font-size="13" fill="#1f2937" text-anchor="middle">Documents.Add(</text>
+<text x="375" y="133" font-size="13" fill="#1f2937" text-anchor="middle">"SolidEdge.PartDocument")</text>
+<text x="375" y="160" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="375" y="179" font-size="13" fill="#1f2937" text-anchor="middle">ModelingMode = 1</text>
+<text x="375" y="198" font-size="13" fill="#1f2937" text-anchor="middle">(síncrono)</text>
+
+<rect x="510" y="64" width="210" height="150" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="615" y="90" font-size="15" font-weight="bold" fill="#ea580c" text-anchor="middle">3. Bloco com furo</text>
+<text x="615" y="114" font-size="13" fill="#1f2937" text-anchor="middle">esboço: retângulo + círculo</text>
+<text x="615" y="133" font-size="13" fill="#1f2937" text-anchor="middle">AddFiniteExtrudedProtrusion</text>
+<text x="615" y="160" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="615" y="179" font-size="13" fill="#1f2937" text-anchor="middle">End = 0, Status OK (long),</text>
+<text x="615" y="198" font-size="13" fill="#1f2937" text-anchor="middle">Models.Count = 1</text>
+
+<rect x="750" y="64" width="180" height="150" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="840" y="90" font-size="15" font-weight="bold" fill="#7c3aed" text-anchor="middle">4. Reler o corpo</text>
+<text x="840" y="114" font-size="13" fill="#1f2937" text-anchor="middle">Body.Volume, Faces[q],</text>
+<text x="840" y="133" font-size="13" fill="#1f2937" text-anchor="middle">GetRange, Radius</text>
+<text x="840" y="160" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="840" y="179" font-size="13" fill="#1f2937" text-anchor="middle">78 429,2 mm³, Ø10,</text>
+<text x="840" y="198" font-size="13" fill="#1f2937" text-anchor="middle">caixa 80 x 50 x 20</text>
+
+<!-- setas linha 1 -->
+<line x1="240" y1="139" x2="268" y2="139" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="480" y1="139" x2="508" y2="139" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="720" y1="139" x2="748" y2="139" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<!-- retorno -->
+<path d="M840 214 L840 244 L135 244 L135 270" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<!-- linha 2 -->
+<rect x="30" y="272" width="210" height="150" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="135" y="298" font-size="15" font-weight="bold" fill="#ea580c" text-anchor="middle">5. Salvar</text>
+<text x="135" y="322" font-size="13" fill="#1f2937" text-anchor="middle">SaveAs(bloco.par), Close</text>
+<text x="135" y="341" font-size="13" fill="#1f2937" text-anchor="middle">DisplayAlerts = false</text>
+<text x="135" y="368" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="135" y="387" font-size="13" fill="#1f2937" text-anchor="middle">arquivo existe e tem</text>
+<text x="135" y="406" font-size="13" fill="#1f2937" text-anchor="middle">tamanho maior que zero</text>
+
+<rect x="270" y="272" width="210" height="150" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+<text x="375" y="298" font-size="15" font-weight="bold" fill="#059669" text-anchor="middle">6. Montagem</text>
+<text x="375" y="322" font-size="13" fill="#1f2937" text-anchor="middle">Occurrences.AddByFilename</text>
+<text x="375" y="341" font-size="13" fill="#1f2937" text-anchor="middle">PutOrigin, GetTransform</text>
+<text x="375" y="368" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="375" y="387" font-size="13" fill="#1f2937" text-anchor="middle">Relations3d.Count = 1</text>
+<text x="375" y="406" font-size="13" fill="#1f2937" text-anchor="middle">(aterrada), Status = 2</text>
+
+<rect x="510" y="272" width="210" height="150" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="615" y="298" font-size="15" font-weight="bold" fill="#0891b2" text-anchor="middle">7. Desenho e PDF</text>
+<text x="615" y="322" font-size="13" fill="#1f2937" text-anchor="middle">ModelLinks.Add, AddPartView</text>
+<text x="615" y="341" font-size="13" fill="#1f2937" text-anchor="middle">SaveAs(.dft), SaveCopyAs(.pdf)</text>
+<text x="615" y="368" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="615" y="387" font-size="13" fill="#1f2937" text-anchor="middle">DrawingViews.Count = 1,</text>
+<text x="615" y="406" font-size="13" fill="#1f2937" text-anchor="middle">PDF existe (abra e veja)</text>
+
+<rect x="750" y="272" width="180" height="150" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="840" y="298" font-size="15" font-weight="bold" fill="#2563eb" text-anchor="middle">8. Fechar</text>
+<text x="840" y="322" font-size="13" fill="#1f2937" text-anchor="middle">só o que VOCÊ criou</text>
+<text x="840" y="341" font-size="13" fill="#1f2937" text-anchor="middle">restaura o estado</text>
+<text x="840" y="368" font-size="13" font-weight="bold" fill="#1f2937" text-anchor="middle">Checagem</text>
+<text x="840" y="387" font-size="13" fill="#1f2937" text-anchor="middle">Documents.Count igual</text>
+<text x="840" y="406" font-size="13" fill="#1f2937" text-anchor="middle">ao do início</text>
+
+<line x1="240" y1="347" x2="268" y2="347" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="480" y1="347" x2="508" y2="347" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="720" y1="347" x2="748" y2="347" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<!-- faixa inferior -->
+<rect x="30" y="452" width="440" height="118" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="46" y="478" font-size="14" font-weight="bold" fill="#1f2937">Regras que valem em TODAS as etapas</text>
+<text x="46" y="500" font-size="13" fill="#1f2937">Unidades: metros e radianos (Mm, Mm3).</text>
+<text x="46" y="519" font-size="13" fill="#1f2937">Coleções começam em 1.</text>
+<text x="46" y="538" font-size="13" fill="#1f2937">Depois de um Add, releia o documento.</text>
+<text x="46" y="557" font-size="13" fill="#1f2937">Um erro: log, limpeza, código de saída.</text>
+
+<rect x="490" y="452" width="440" height="118" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="506" y="478" font-size="14" font-weight="bold" fill="#dc2626">Onde o programa para e avisa</text>
+<text x="506" y="500" font-size="13" fill="#1f2937">Etapa 1: SE fechado, instância nova, travou.</text>
+<text x="506" y="519" font-size="13" fill="#1f2937">Etapa 3: perfil recusado ou Status diferente de OK.</text>
+<text x="506" y="538" font-size="13" fill="#1f2937">Etapa 4: volume ou raio fora da tolerância.</text>
+<text x="506" y="557" font-size="13" fill="#1f2937">Etapa 7: passo só parcialmente medido (aviso).</text>
+</svg>

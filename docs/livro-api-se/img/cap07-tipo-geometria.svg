@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <text x="30" y="36" font-size="20" font-weight="bold" fill="#1f2937">Como saber a forma de uma face</text>
+
+  <rect x="30" y="64" width="150" height="44" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="46" y="92" font-size="14" fill="#1f2937"><tspan font-weight="bold">face</tspan>  (Face)</text>
+
+  <rect x="230" y="56" width="300" height="60" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="244" y="80" font-size="13" fill="#1f2937" font-weight="bold">face.Type  =  igFace (167551075)</text>
+  <text x="244" y="100" font-size="13" fill="#1f2937">sempre; não diz a forma. Não compare aqui.</text>
+
+  <rect x="580" y="64" width="150" height="44" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="596" y="92" font-size="14" fill="#1f2937"><tspan font-weight="bold">face.Geometry</tspan></text>
+
+  <rect x="770" y="56" width="160" height="60" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="784" y="80" font-size="13" fill="#1f2937" font-weight="bold">.Type  (GNT...)</text>
+  <text x="784" y="100" font-size="13" fill="#1f2937">valor "mágico" (int)</text>
+
+  <g stroke="#6b7280" stroke-width="1.6" marker-end="url(#a)" fill="none">
+    <line x1="180" y1="86" x2="228" y2="86" stroke-dasharray="5,4"/>
+    <line x1="180" y1="96" x2="578" y2="96" stroke="#7c3aed" stroke-width="2.2"/>
+    <line x1="730" y1="86" x2="768" y2="86"/>
+    <line x1="850" y1="116" x2="850" y2="146"/>
+  </g>
+
+  <!-- tabela de decisao -->
+  <g font-size="13" fill="#1f2937">
+    <rect x="30" y="150" width="900" height="30" fill="#ede9fe" stroke="#7c3aed"/>
+    <text x="42" y="170" font-weight="bold">Geometry.Type</text>
+    <text x="270" y="170" font-weight="bold">valor (int32)</text>
+    <text x="410" y="170" font-weight="bold">o que ler (sem [out] escalar, quando houver)</text>
+
+    <rect x="30" y="180" width="900" height="44" fill="#ffffff" stroke="#c4b5fd"/>
+    <text x="42" y="206">igPlane</text><text x="270" y="206">-1909484335</text>
+    <text x="410" y="200">GetPlaneData(raiz, normal)  ou  GetNormalVector(normal)</text>
+    <text x="410" y="217" fill="#6b7280">vetores [out] de 3 doubles</text>
+
+    <rect x="30" y="224" width="900" height="44" fill="#faf5ff" stroke="#c4b5fd"/>
+    <text x="42" y="250">igCylinder</text><text x="270" y="250">-114972029</text>
+    <text x="410" y="244">propriedade Radius (metros);  GetCylinderData(base, eixo, raio)</text>
+    <text x="410" y="261" fill="#6b7280">prefira a propriedade ao [out] escalar</text>
+
+    <rect x="30" y="268" width="900" height="44" fill="#ffffff" stroke="#c4b5fd"/>
+    <text x="42" y="294">igCone</text><text x="270" y="294">-114972031</text>
+    <text x="410" y="288">Radius, HalfAngle (rad), Expanding;  GetConeData</text>
+    <text x="410" y="305" fill="#6b7280">GetAxisVector, GetBasePoint</text>
+
+    <rect x="30" y="312" width="900" height="44" fill="#faf5ff" stroke="#c4b5fd"/>
+    <text x="42" y="338">igSphere</text><text x="270" y="338">-114972027</text>
+    <text x="410" y="338">Radius;  GetCenterPoint</text>
+
+    <rect x="30" y="356" width="900" height="44" fill="#ffffff" stroke="#c4b5fd"/>
+    <text x="42" y="382">igTorus</text><text x="270" y="382">-114972025</text>
+    <text x="410" y="382">MajorRadius, MinorRadius;  GetCenterPoint, GetAxisVector</text>
+
+    <rect x="30" y="400" width="900" height="44" fill="#faf5ff" stroke="#c4b5fd"/>
+    <text x="42" y="426">igBSplineSurface</text><text x="270" y="426">1465959633</text>
+    <text x="410" y="420">IsPlanar, IsRational;  GetBSplineInfo / GetBSplineData</text>
+    <text x="410" y="437" fill="#6b7280">forma livre: sem raio, sem eixo</text>
+  </g>
+
+  <rect x="30" y="460" width="900" height="64" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+  <g font-size="13" fill="#1f2937">
+    <text x="44" y="484" font-weight="bold">Dois enums diferentes, cuidado:</text>
+    <text x="44" y="504">Body.Faces[10] devolve os cilindros (índice = FeatureTopologyQueryTypeConstants, números pequenos).</text>
+    <text x="44" y="522">Mas o Geometry.Type de um cilindro lê -114972029 (GNTTypePropertyConstants), nunca 10.</text>
+  </g>
+</svg>

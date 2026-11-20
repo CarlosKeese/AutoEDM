@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Anatomia de uma sonda descartável: isolar, medir, registrar</text>
+
+<!-- 1 isolar -->
+<rect x="30" y="60" width="290" height="320" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="175" y="92" font-size="18" font-weight="bold" fill="#2563eb" text-anchor="middle">1. ISOLAR</text>
+<text x="46" y="124" font-size="13" fill="#1f2937">Trabalhe só em documento SEU,</text>
+<text x="46" y="143" font-size="13" fill="#1f2937">criado pela sonda, numa pasta</text>
+<text x="46" y="162" font-size="13" fill="#1f2937">de rascunho.</text>
+<text x="46" y="194" font-size="13" fill="#1f2937">Anote Documents.Count antes. Se</text>
+<text x="46" y="213" font-size="13" fill="#1f2937">há trabalho do usuário, avise e</text>
+<text x="46" y="232" font-size="13" fill="#1f2937">fique longe dele.</text>
+<text x="46" y="264" font-size="13" fill="#1f2937">DisplayAlerts = false; guarde o</text>
+<text x="46" y="283" font-size="13" fill="#1f2937">valor antigo e restaure no fim.</text>
+<text x="46" y="315" font-size="13" fill="#dc2626">Nunca: SaveCopyAs + Open + Close</text>
+<text x="46" y="334" font-size="13" fill="#dc2626">numa peça em edição no contexto.</text>
+<text x="46" y="362" font-size="13" fill="#1f2937">Só leitura primeiro; escrita depois.</text>
+
+<!-- 2 medir -->
+<rect x="335" y="60" width="290" height="320" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+<text x="480" y="92" font-size="18" font-weight="bold" fill="#ea580c" text-anchor="middle">2. MEDIR</text>
+<text x="351" y="124" font-size="13" fill="#1f2937">UMA pergunta por execução.</text>
+<text x="351" y="156" font-size="13" fill="#1f2937">Uma chamada COM por linha:</text>
+<text x="351" y="175" font-size="13" fill="#1f2937">doc, depois Models, depois</text>
+<text x="351" y="194" font-size="13" fill="#1f2937">Item(1), depois Body. Cada elo</text>
+<text x="351" y="213" font-size="13" fill="#1f2937">com nome no log.</text>
+<text x="351" y="245" font-size="13" fill="#1f2937">Releia o que você escreveu:</text>
+<text x="351" y="264" font-size="13" fill="#1f2937">Status (long), Volume, Radius,</text>
+<text x="351" y="283" font-size="13" fill="#1f2937">GetRange, contagem de faces.</text>
+<text x="351" y="315" font-size="13" fill="#1f2937">Compare com o esperado, em mm,</text>
+<text x="351" y="334" font-size="13" fill="#1f2937">convertendo com Mm() e Mm3().</text>
+<text x="351" y="362" font-size="13" fill="#1f2937">Um limiar por medida, não "ok".</text>
+
+<!-- 3 registrar -->
+<rect x="640" y="60" width="290" height="320" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+<text x="785" y="92" font-size="18" font-weight="bold" fill="#7c3aed" text-anchor="middle">3. REGISTRAR</text>
+<text x="656" y="124" font-size="13" fill="#1f2937">Log numerado: sonda-001.log,</text>
+<text x="656" y="143" font-size="13" fill="#1f2937">sonda-002.log... comparáveis.</text>
+<text x="656" y="175" font-size="13" fill="#1f2937">1ª linha: caminho COMPLETO do</text>
+<text x="656" y="194" font-size="13" fill="#1f2937">executável + data de gravação.</text>
+<text x="656" y="226" font-size="13" fill="#1f2937">Por passo: nome, OK ou ERRO,</text>
+<text x="656" y="245" font-size="13" fill="#1f2937">HRESULT em hex, mensagem base.</text>
+<text x="656" y="277" font-size="13" fill="#1f2937">Valor lido ao lado do esperado.</text>
+<text x="656" y="309" font-size="13" fill="#1f2937">No fim: Documents.Count igual ao</text>
+<text x="656" y="328" font-size="13" fill="#1f2937">do início e o que restou aberto.</text>
+<text x="656" y="362" font-size="13" fill="#1f2937">Erro? Leia até o PRIMEIRO.</text>
+
+<line x1="320" y1="220" x2="333" y2="220" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="625" y1="220" x2="638" y2="220" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<!-- laço -->
+<path d="M785 382 L785 430 L175 430 L175 384" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="480" y="422" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">o log responde uma dúvida e gera a pergunta da próxima sonda</text>
+
+<rect x="30" y="456" width="900" height="82" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="480" y="484" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Sonda não é produto</text>
+<text x="480" y="507" font-size="13" fill="#1f2937" text-anchor="middle">No repositório: tools/*Probe, fora do AutoEDM.sln e fora do pacote de distribuição.</text>
+<text x="480" y="526" font-size="13" fill="#1f2937" text-anchor="middle">Quando a pergunta é respondida, o que ficou provado vai para a receita; a sonda vira consulta.</text>
+</svg>

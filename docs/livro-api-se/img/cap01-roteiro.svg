@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" width="960" height="690" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+  <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="15" y="30" font-size="22" fill="#1f2937" text-anchor="start" font-weight="700">Roteiro de estudo do livro</text>
+<text x="15" y="52" font-size="14" fill="#1f2937" text-anchor="start">Pré-requisito: C# básico. Cada etapa termina com algo que roda no Solid Edge; siga na ordem.</text>
+<rect x="15" y="70" width="195" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="25" y="92" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Parte I</text>
+<text x="25" y="110" font-size="13" fill="#1f2937" text-anchor="start" font-weight="700">Fundamentos</text>
+<text x="25" y="130" font-size="13" fill="#1f2937" text-anchor="start">Ao fim: conecta no SE,</text>
+<text x="25" y="145" font-size="13" fill="#1f2937" text-anchor="start">lê o documento ativo e</text>
+<text x="25" y="160" font-size="13" fill="#1f2937" text-anchor="start">sabe descobrir a API.</text>
+<rect x="225" y="70" width="168" height="96" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="235" y="90" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 1 · O mapa mental</text>
+<text x="235" y="112" font-size="13" fill="#1f2937" text-anchor="start">quem é dono de quem;</text>
+<text x="235" y="129" font-size="13" fill="#1f2937" text-anchor="start">as 3 perguntas para</text>
+<text x="235" y="146" font-size="13" fill="#1f2937" text-anchor="start">achar qualquer objeto</text>
+<line x1="393" y1="118" x2="405" y2="118" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="405" y="70" width="168" height="96" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="415" y="90" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 2 · Hello SE</text>
+<text x="415" y="112" font-size="13" fill="#1f2937" text-anchor="start">programa que conecta,</text>
+<text x="415" y="129" font-size="13" fill="#1f2937" text-anchor="start">lê versão, documentos</text>
+<text x="415" y="146" font-size="13" fill="#1f2937" text-anchor="start">e documento ativo</text>
+<line x1="573" y1="118" x2="585" y2="118" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="585" y="70" width="168" height="96" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="595" y="90" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 3 · Regras do COM</text>
+<text x="595" y="112" font-size="13" fill="#1f2937" text-anchor="start">metros, base 1, [out],</text>
+<text x="595" y="129" font-size="13" fill="#1f2937" text-anchor="start">STA e message filter,</text>
+<text x="595" y="146" font-size="13" fill="#1f2937" text-anchor="start">vida dos objetos</text>
+<line x1="753" y1="118" x2="765" y2="118" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="765" y="70" width="168" height="96" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="775" y="90" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 4 · Descobrir a API</text>
+<text x="775" y="112" font-size="13" fill="#1f2937" text-anchor="start">typelib e apiq.py no</text>
+<text x="775" y="129" font-size="13" fill="#1f2937" text-anchor="start">lugar de adivinhar;</text>
+<text x="775" y="146" font-size="13" fill="#1f2937" text-anchor="start">ponte MCP ao vivo</text>
+<line x1="112" y1="166" x2="112" y2="182" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="15" y="182" width="195" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="25" y="204" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Parte II</text>
+<text x="25" y="222" font-size="13" fill="#1f2937" text-anchor="start" font-weight="700">Peça</text>
+<text x="25" y="242" font-size="13" fill="#1f2937" text-anchor="start">Ao fim: cria uma peça</text>
+<text x="25" y="257" font-size="13" fill="#1f2937" text-anchor="start">com esboço e recursos</text>
+<text x="25" y="272" font-size="13" fill="#1f2937" text-anchor="start">e confere o resultado.</text>
+<rect x="225" y="182" width="168" height="96" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="235" y="202" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 5 · Peça e esboço</text>
+<text x="235" y="224" font-size="13" fill="#1f2937" text-anchor="start">Documents.Add, planos,</text>
+<text x="235" y="241" font-size="13" fill="#1f2937" text-anchor="start">ProfileSets, Lines2d,</text>
+<text x="235" y="258" font-size="13" fill="#1f2937" text-anchor="start">síncrono x ordenado</text>
+<line x1="393" y1="230" x2="405" y2="230" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="405" y="182" width="168" height="96" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.6"/>
+<text x="415" y="202" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 6 · Recursos</text>
+<text x="415" y="224" font-size="13" fill="#1f2937" text-anchor="start">extrusão, furo, padrão,</text>
+<text x="415" y="241" font-size="13" fill="#1f2937" text-anchor="start">variáveis; checar o</text>
+<text x="415" y="258" font-size="13" fill="#1f2937" text-anchor="start">Status e medir o corpo</text>
+<line x1="112" y1="278" x2="112" y2="294" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="15" y="294" width="195" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="25" y="316" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Parte III</text>
+<text x="25" y="334" font-size="13" fill="#1f2937" text-anchor="start" font-weight="700">Geometria e Montagem</text>
+<text x="25" y="354" font-size="13" fill="#1f2937" text-anchor="start">Ao fim: lê faces e</text>
+<text x="25" y="369" font-size="13" fill="#1f2937" text-anchor="start">medidas; monta peças</text>
+<text x="25" y="384" font-size="13" fill="#1f2937" text-anchor="start">com relações que valem.</text>
+<rect x="225" y="294" width="168" height="96" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+<text x="235" y="314" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 7 · Geometria</text>
+<text x="235" y="336" font-size="13" fill="#1f2937" text-anchor="start">Body, Faces, Edges,</text>
+<text x="235" y="353" font-size="13" fill="#1f2937" text-anchor="start">Geometry, SelectSet,</text>
+<text x="235" y="370" font-size="13" fill="#1f2937" text-anchor="start">medir, propriedades</text>
+<line x1="393" y1="342" x2="405" y2="342" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="405" y="294" width="168" height="96" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.6"/>
+<text x="415" y="314" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 8 · Montagens</text>
+<text x="415" y="336" font-size="13" fill="#1f2937" text-anchor="start">Occurrences, posição,</text>
+<text x="415" y="353" font-size="13" fill="#1f2937" text-anchor="start">Relations3d que</text>
+<text x="415" y="370" font-size="13" fill="#1f2937" text-anchor="start">governam de verdade</text>
+<line x1="112" y1="390" x2="112" y2="406" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="15" y="406" width="195" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="25" y="428" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Parte IV</text>
+<text x="25" y="446" font-size="13" fill="#1f2937" text-anchor="start" font-weight="700">Desenho, dados e integração</text>
+<text x="25" y="466" font-size="13" fill="#1f2937" text-anchor="start">Ao fim: gera desenho</text>
+<text x="25" y="481" font-size="13" fill="#1f2937" text-anchor="start">com vista e cotas e</text>
+<text x="25" y="496" font-size="13" fill="#1f2937" text-anchor="start">põe um botão no SE.</text>
+<rect x="225" y="406" width="168" height="96" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.6"/>
+<text x="235" y="426" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 9 · Desenho</text>
+<text x="235" y="448" font-size="13" fill="#1f2937" text-anchor="start">Sheets, DrawingViews,</text>
+<text x="235" y="465" font-size="13" fill="#1f2937" text-anchor="start">cotas, PDF e</text>
+<text x="235" y="482" font-size="13" fill="#1f2937" text-anchor="start">propriedades de arquivo</text>
+<line x1="393" y1="454" x2="405" y2="454" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="405" y="406" width="168" height="96" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+<text x="415" y="426" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 10 · Add-ins</text>
+<text x="415" y="448" font-size="13" fill="#1f2937" text-anchor="start">eventos, ribbon XML,</text>
+<text x="415" y="465" font-size="13" fill="#1f2937" text-anchor="start">registro HKCU, botão</text>
+<text x="415" y="482" font-size="13" fill="#1f2937" text-anchor="start">dentro do SE</text>
+<line x1="112" y1="502" x2="112" y2="518" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="15" y="518" width="195" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="25" y="540" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Parte V</text>
+<text x="25" y="558" font-size="13" fill="#1f2937" text-anchor="start" font-weight="700">Prática</text>
+<text x="25" y="578" font-size="13" fill="#1f2937" text-anchor="start">Ao fim: diagnostica um</text>
+<text x="25" y="593" font-size="13" fill="#1f2937" text-anchor="start">erro de COM e fecha o</text>
+<text x="25" y="608" font-size="13" fill="#1f2937" text-anchor="start">projeto completo.</text>
+<rect x="225" y="518" width="168" height="96" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+<text x="235" y="538" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 11 · Erros</text>
+<text x="235" y="560" font-size="13" fill="#1f2937" text-anchor="start">HRESULT → causa →</text>
+<text x="235" y="577" font-size="13" fill="#1f2937" text-anchor="start">correção; instância</text>
+<text x="235" y="594" font-size="13" fill="#1f2937" text-anchor="start">errada; sondas</text>
+<line x1="393" y1="566" x2="405" y2="566" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="405" y="518" width="168" height="96" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.6"/>
+<text x="415" y="538" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Cap. 12 · Projeto</text>
+<text x="415" y="560" font-size="13" fill="#1f2937" text-anchor="start">do zero ao PDF em</text>
+<text x="415" y="577" font-size="13" fill="#1f2937" text-anchor="start">um programa só; depois</text>
+<text x="415" y="594" font-size="13" fill="#1f2937" text-anchor="start">vira botão de add-in</text>
+<line x1="573" y1="566" x2="585" y2="566" stroke="#6b7280" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="585" y="518" width="168" height="96" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="595" y="538" font-size="14" fill="#1f2937" text-anchor="start" font-weight="700">Apêndices · A-D</text>
+<text x="595" y="560" font-size="13" fill="#1f2937" text-anchor="start">glossário PT-EN,</text>
+<text x="595" y="577" font-size="13" fill="#1f2937" text-anchor="start">folha de cola, enums</text>
+<text x="595" y="594" font-size="13" fill="#1f2937" text-anchor="start">e onde aprender mais</text>
+<text x="15" y="638" font-size="13" fill="#6b7280" text-anchor="start">Atalho: se o objetivo for só LER um documento aberto, os Capítulos 1, 2, 3 e 7 bastam. Para um botão, acrescente o 10.</text>
+</svg>

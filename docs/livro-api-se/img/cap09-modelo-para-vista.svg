@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Do modelo à vista com cota: a sequência</text>
+
+<rect x="20" y="56" width="140" height="92" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="90" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">1  Criar</text>
+<text x="90" y="98" font-size="13" fill="#1f2937" text-anchor="middle">Documents.Add</text>
+<text x="90" y="116" font-size="13" fill="#1f2937" text-anchor="middle">("SolidEdge.</text>
+<text x="90" y="134" font-size="13" fill="#1f2937" text-anchor="middle">DraftDocument")</text>
+
+<rect x="182" y="56" width="140" height="92" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="252" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">2  Vincular</text>
+<text x="252" y="98" font-size="13" fill="#1f2937" text-anchor="middle">ModelLinks.Add</text>
+<text x="252" y="116" font-size="13" fill="#1f2937" text-anchor="middle">(caminho .par</text>
+<text x="252" y="134" font-size="13" fill="#1f2937" text-anchor="middle">SALVO)</text>
+
+<rect x="344" y="56" width="140" height="92" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="414" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">3  Vista</text>
+<text x="414" y="98" font-size="13" fill="#1f2937" text-anchor="middle">AddPartView(link,</text>
+<text x="414" y="116" font-size="13" fill="#1f2937" text-anchor="middle">4, escala, x, y,</text>
+<text x="414" y="134" font-size="13" fill="#1f2937" text-anchor="middle">0)</text>
+
+<rect x="506" y="56" width="140" height="92" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="576" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">4  Orientar</text>
+<text x="576" y="98" font-size="13" fill="#1f2937" text-anchor="middle">SetViewOrientation</text>
+<text x="576" y="116" font-size="13" fill="#1f2937" text-anchor="middle">Update()</text>
+<text x="576" y="134" font-size="13" fill="#1f2937" text-anchor="middle">SetOrigin(x, y)</text>
+
+<rect x="668" y="56" width="140" height="92" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2"/>
+<text x="738" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">5  Cotar</text>
+<text x="738" y="98" font-size="13" fill="#1f2937" text-anchor="middle">DVLines2d.Item(i)</text>
+<text x="738" y="116" font-size="13" fill="#1f2937" text-anchor="middle">.Reference →</text>
+<text x="738" y="134" font-size="13" fill="#1f2937" text-anchor="middle">AddLength(ref)</text>
+
+<rect x="830" y="56" width="110" height="92" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="885" y="78" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">6  Conferir</text>
+<text x="885" y="98" font-size="13" fill="#1f2937" text-anchor="middle">Value (m)</text>
+<text x="885" y="116" font-size="13" fill="#1f2937" text-anchor="middle">× 1000 vs o</text>
+<text x="885" y="134" font-size="13" fill="#1f2937" text-anchor="middle">3D</text>
+
+<line x1="160" y1="102" x2="180" y2="102" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="322" y1="102" x2="342" y2="102" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="484" y1="102" x2="504" y2="102" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="646" y1="102" x2="666" y2="102" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="808" y1="102" x2="828" y2="102" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<text x="30" y="190" font-size="16" font-weight="bold" fill="#1f2937">Resultado na folha (vista de topo de uma chapa extrudada em +Z)</text>
+
+<rect x="120" y="230" width="340" height="170" fill="#ffffff" stroke="#0891b2" stroke-width="3"/>
+<circle cx="290" cy="315" r="30" fill="#ffffff" stroke="#0891b2" stroke-width="3"/>
+<text x="290" y="320" font-size="13" fill="#1f2937" text-anchor="middle">furo</text>
+
+<line x1="120" y1="440" x2="460" y2="440" stroke="#1f2937" stroke-width="1.5" marker-start="url(#a)" marker-end="url(#a)"/>
+<line x1="120" y1="400" x2="120" y2="448" stroke="#6b7280" stroke-width="1"/>
+<line x1="460" y1="400" x2="460" y2="448" stroke="#6b7280" stroke-width="1"/>
+<text x="290" y="466" font-size="14" fill="#1f2937" text-anchor="middle">AddLength(dvLine.Reference): Value = L (m)</text>
+
+<text x="120" y="218" font-size="13" fill="#1f2937">SetViewOrientation(0,0,1, 1,0,0): X à direita, Y para cima</text>
+<text x="120" y="500" font-size="13" fill="#dc2626">TrackDistance = 0 nasce DENTRO do contorno: afaste (medido de k1, eixos absolutos da folha).</text>
+
+<rect x="520" y="210" width="410" height="210" rx="8" fill="#e5e7eb" stroke="#6b7280" stroke-width="2"/>
+<text x="535" y="236" font-size="15" font-weight="bold" fill="#1f2937">O que conferir em cada passo</text>
+<text x="535" y="262" font-size="13" fill="#1f2937">1  draft.Sheets.Count == 6</text>
+<text x="535" y="284" font-size="13" fill="#1f2937">2  link.FileName devolve o caminho</text>
+<text x="535" y="306" font-size="13" fill="#1f2937">3  DrawingViews.Count == 1</text>
+<text x="535" y="328" font-size="13" fill="#1f2937">4  DVLines2d.Count &gt; 0 depois do Update()</text>
+<text x="535" y="350" font-size="13" fill="#1f2937">5  Dimension criada (não é null)</text>
+<text x="535" y="372" font-size="13" fill="#1f2937">6  |Value×1000 − medida do 3D| ≤ 0,02 mm,</text>
+<text x="535" y="392" font-size="13" fill="#1f2937">    senão Delete(): a API não reclama.</text>
+</svg>

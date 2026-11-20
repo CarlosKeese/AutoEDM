@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<text x="30" y="34" font-size="22" font-weight="bold" fill="#1f2937">O laço de descoberta: introspecção, nunca adivinhação</text>
+<text x="30" y="58" font-size="14" fill="#1f2937">Cada passo só vale se o anterior não respondeu. Quase sempre a resposta está nos passos 2 e 3.</text>
+
+<g font-size="14" fill="#1f2937">
+<rect x="30" y="80" width="270" height="92" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="44" y="104" font-weight="bold">1  Pergunta</text>
+<text x="44" y="126" font-size="13">Que objeto? Que membro? Que unidade?</text>
+<text x="44" y="146" font-size="13">Escreva o nome que você "lembra"</text>
+<text x="44" y="162" font-size="13">como hipótese — não como código.</text>
+
+<rect x="345" y="80" width="270" height="92" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="359" y="104" font-weight="bold">2  Índice: apiq.py</text>
+<text x="359" y="126" font-size="13">find · members · sig · enum · value</text>
+<text x="359" y="146" font-size="13">existe? quantos parâmetros? valor?</text>
+<text x="359" y="162" font-size="13">Não está no índice = não existe.</text>
+
+<rect x="660" y="80" width="270" height="92" rx="8" fill="#dbeafe" stroke="#2563eb"/>
+<text x="674" y="104" font-weight="bold">3  Dump / interop (direção)</text>
+<text x="674" y="126" font-size="13">[in] [out] [in,out] [opt] por parâmetro</text>
+<text x="674" y="146" font-size="13">api.json ou reflexão do interop</text>
+<text x="674" y="162" font-size="13">da instalação (PowerShell).</text>
+
+<rect x="660" y="222" width="270" height="92" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="674" y="246" font-weight="bold">4  Objeto vivo (espião)</text>
+<text x="674" y="268" font-size="13">tipo REAL via IDispatch/ITypeInfo</text>
+<text x="674" y="288" font-size="13">se_com_ler · se_inspecionar_selecao</text>
+<text x="674" y="304" font-size="13">propriedades Geometry etc. são IDispatch</text>
+
+<rect x="345" y="222" width="270" height="92" rx="8" fill="#ede9fe" stroke="#7c3aed"/>
+<text x="359" y="246" font-weight="bold">5  Gravador da interface</text>
+<text x="359" y="268" font-size="13">faça À MÃO no SE; diff das coleções</text>
+<text x="359" y="288" font-size="13">se_gravador_iniciar / _gravar</text>
+<text x="359" y="304" font-size="13">antes de concluir "a API não faz"</text>
+
+<rect x="30" y="222" width="270" height="92" rx="8" fill="#ffedd5" stroke="#ea580c"/>
+<text x="44" y="246" font-weight="bold">6  Sonda descartável</text>
+<text x="44" y="268" font-size="13">peça nova, 1 pergunta por rodada,</text>
+<text x="44" y="288" font-size="13">log numerado, MEDIR o resultado</text>
+<text x="44" y="304" font-size="13">(Status OK não basta)</text>
+
+<rect x="30" y="364" width="900" height="80" rx="8" fill="#d1fae5" stroke="#059669"/>
+<text x="44" y="390" font-weight="bold">7  Registrar na memória</text>
+<text x="44" y="412" font-size="13">fato + selo (✅ medido / 📘 typelib / ⚠️ armadilha) + data + versão do SE + COMO foi confirmado. Guarde também o que foi REFUTADO.</text>
+<text x="44" y="432" font-size="13">Onde: references/*.md da skill, docs/MEMORIA_SOLID_EDGE_COM.md. O próximo você (ou o agente) começa no passo 2 já sabendo.</text>
+</g>
+
+<line x1="300" y1="126" x2="345" y2="126" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="615" y1="126" x2="660" y2="126" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="795" y1="172" x2="795" y2="222" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="660" y1="268" x2="615" y2="268" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="345" y1="268" x2="300" y2="268" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="165" y1="314" x2="165" y2="364" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+
+<path d="M 30 404 L 14 404 L 14 126 L 30 126" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="26" y="470" font-size="13" fill="#1f2937">volta ao passo 1 com a pergunta seguinte</text>
+
+<rect x="30" y="490" width="430" height="130" rx="8" fill="#fee2e2" stroke="#dc2626"/>
+<text x="44" y="516" font-size="16" font-weight="bold" fill="#dc2626">Atalhos que custam rodadas</text>
+<text x="44" y="542" font-size="13" fill="#1f2937">• tentar variações do nome até "ir" (HoleData.Diameter → ...)</text>
+<text x="44" y="562" font-size="13" fill="#1f2937">• ler a assinatura de um catálogo e não conferir no índice</text>
+<text x="44" y="582" font-size="13" fill="#1f2937">• concluir "o SE não faz" de um erro de marshaling</text>
+<text x="44" y="602" font-size="13" fill="#1f2937">• testar na peça do usuário em vez de numa peça nova</text>
+
+<rect x="490" y="490" width="440" height="130" rx="8" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="504" y="516" font-size="16" font-weight="bold" fill="#1f2937">Quando pular para qual passo</text>
+<text x="504" y="542" font-size="13" fill="#1f2937">Nome/aridade/valor de enum → 2.  Direção de parâmetro → 3.</text>
+<text x="504" y="562" font-size="13" fill="#1f2937">"Que tipo é isto?" (propriedade IDispatch) → 4.</text>
+<text x="504" y="582" font-size="13" fill="#1f2937">"A interface faz, a API não acha" → 5.</text>
+<text x="504" y="602" font-size="13" fill="#1f2937">String mágica ([in] BSTR) → tabelas de DATA da instalação.</text>
+</svg>

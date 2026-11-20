@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 830" width="960" height="830" font-family="Segoe UI, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs>
+<marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b7280"/></marker>
+</defs>
+<text x="30" y="34" font-size="20" font-weight="bold" fill="#1f2937">Fluxograma de diagnóstico: do erro à causa</text>
+
+<!-- coluna da esquerda: perguntas -->
+<rect x="30" y="56" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="86" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">0. Rodou "sem erro", mas nada mudou</text>
+<text x="195" y="108" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">na tela do Solid Edge?</text>
+<rect x="410" y="48" width="520" height="92" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="425" y="70" font-size="14" font-weight="bold" fill="#dc2626">Instância errada (seção 11.3)</text>
+<text x="425" y="91" font-size="13" fill="#1f2937">Application.Visible == False? Apareceu um PID novo de Edge.exe?</text>
+<text x="425" y="110" font-size="13" fill="#1f2937">Alguém usou Activator.CreateInstance e abriu um SE invisível.</text>
+<text x="425" y="129" font-size="13" fill="#1f2937">Conecte só por GetActiveObject e aborte se surgir PID novo.</text>
+<line x1="360" y1="94" x2="408" y2="94" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="86" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+
+<line x1="195" y1="132" x2="195" y2="164" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="154" font-size="13" fill="#1f2937">não</text>
+
+<rect x="30" y="166" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="198" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">1. Foi lançada uma exceção?</text>
+<text x="195" y="220" font-size="13" fill="#1f2937" text-anchor="middle">(o try/catch pegou alguma coisa)</text>
+<rect x="410" y="158" width="520" height="92" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+<text x="425" y="180" font-size="14" font-weight="bold" fill="#dc2626">NÃO: falha silenciosa (tabela 11.2.2)</text>
+<text x="425" y="201" font-size="13" fill="#1f2937">Add de feature não lança: leia Status como long (1216476310 = OK).</text>
+<text x="425" y="220" font-size="13" fill="#1f2937">Depois MEÇA: Volume, Radius, GetRange, contagem de faces.</text>
+<text x="425" y="239" font-size="13" fill="#1f2937">Zeros plausíveis? InvokeMember sem ParameterModifier.</text>
+<line x1="360" y1="204" x2="408" y2="204" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="196" font-size="13" fill="#1f2937" text-anchor="middle">não</text>
+
+<line x1="195" y1="242" x2="195" y2="274" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="264" font-size="13" fill="#1f2937">sim</text>
+
+<rect x="30" y="276" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="300" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">2. A mensagem veio do binder do C#?</text>
+<text x="195" y="321" font-size="13" fill="#1f2937" text-anchor="middle">RuntimeBinder, "Could not convert</text>
+<text x="195" y="339" font-size="13" fill="#1f2937" text-anchor="middle">argument N", erro CS (compilador)</text>
+<rect x="410" y="268" width="520" height="92" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="425" y="290" font-size="14" font-weight="bold" fill="#2563eb">SIM: a chamada nem saiu do seu processo</text>
+<text x="425" y="311" font-size="13" fill="#1f2937">0x80131500: o NOME não existe. Rode apiq.py members &lt;Tipo&gt;.</text>
+<text x="425" y="330" font-size="13" fill="#1f2937">E_INVALIDARG 0x80070057: object[] no lugar de array TIPADO,</text>
+<text x="425" y="349" font-size="13" fill="#1f2937">ou "ref null" onde o array tem de chegar alocado.</text>
+<line x1="360" y1="314" x2="408" y2="314" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="306" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+
+<line x1="195" y1="352" x2="195" y2="384" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="374" font-size="13" fill="#1f2937">não</text>
+
+<rect x="30" y="386" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="410" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">3. Transporte: RPC_E_*, CO_E_*,</text>
+<text x="195" y="430" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">0x80010114, MK_E_*, ou não volta?</text>
+<text x="195" y="450" font-size="13" fill="#1f2937" text-anchor="middle">(a chamada chegou ao SE ou ao proxy)</text>
+<rect x="410" y="378" width="520" height="92" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="425" y="400" font-size="14" font-weight="bold" fill="#2563eb">SIM: ocupado, desconectado ou travado</text>
+<text x="425" y="421" font-size="13" fill="#1f2937">CALL_REJECTED/RETRYLATER: filtro OLE + há um modal aberto?</text>
+<text x="425" y="440" font-size="13" fill="#1f2937">DISCONNECTED/0x80010114/OBJNOTCONNECTED: proxy morto, reabra via app.</text>
+<text x="425" y="459" font-size="13" fill="#1f2937">Sem retorno: modal ou GetActiveObject; MK_E_UNAVAILABLE: SE fechado.</text>
+<line x1="360" y1="424" x2="408" y2="424" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="416" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+
+<line x1="195" y1="462" x2="195" y2="494" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="484" font-size="13" fill="#1f2937">não</text>
+
+<rect x="30" y="496" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="526" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">4. Marshaling: DISP_E_* ou</text>
+<text x="195" y="548" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">E_NOINTERFACE?</text>
+<rect x="410" y="488" width="520" height="92" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="425" y="510" font-size="14" font-weight="bold" fill="#2563eb">SIM: o SE recebeu um VARIANT que não esperava</text>
+<text x="425" y="531" font-size="13" fill="#1f2937">TYPEMISMATCH: SAFEARRAY(IDispatch) com object[], ou null cru (DispatchWrapper).</text>
+<text x="425" y="550" font-size="13" fill="#1f2937">PARAMNOTOPTIONAL: o parâmetro não tem [opt]. BADINDEX/0x80040B50: nome traduzido.</text>
+<text x="425" y="569" font-size="13" fill="#1f2937">NOINTERFACE: objeto de tipo errado (Body, não Face) ou acesso dynamic via PIA.</text>
+<line x1="360" y1="534" x2="408" y2="534" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="526" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+
+<line x1="195" y1="572" x2="195" y2="604" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="594" font-size="13" fill="#1f2937">não</text>
+
+<rect x="30" y="606" width="330" height="76" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+<text x="195" y="636" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">5. E_FAIL 0x80004005 ou feature</text>
+<text x="195" y="658" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">com Status = igFeatureFailed?</text>
+<rect x="410" y="598" width="520" height="92" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+<text x="425" y="620" font-size="14" font-weight="bold" fill="#2563eb">SIM: o SE entendeu a chamada e recusou</text>
+<text x="425" y="641" font-size="13" fill="#1f2937">Modo errado (síncrono x ordenado)? Está mesmo em edição no contexto?</text>
+<text x="425" y="660" font-size="13" fill="#1f2937">Procure o PRIMEIRO erro do log: o resto costuma ser cascata.</text>
+<text x="425" y="679" font-size="13" fill="#1f2937">Feature falha fica na árvore: Delete() antes de tentar de novo.</text>
+<line x1="360" y1="644" x2="408" y2="644" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="384" y="636" font-size="13" fill="#1f2937" text-anchor="middle">sim</text>
+
+<line x1="195" y1="682" x2="195" y2="724" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<text x="208" y="708" font-size="13" fill="#1f2937">não</text>
+
+<rect x="30" y="726" width="900" height="76" rx="8" fill="#dcfce7" stroke="#059669" stroke-width="2"/>
+<text x="480" y="756" font-size="14" font-weight="bold" fill="#1f2937" text-anchor="middle">Nenhuma bateu? Monte uma sonda descartável (seção 11.7)</text>
+<text x="480" y="780" font-size="13" fill="#1f2937" text-anchor="middle">Documento seu, pasta de rascunho, uma pergunta por rodada, log numerado com HRESULT em hex.</text>
+</svg>
