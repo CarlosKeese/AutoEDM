@@ -1,5 +1,11 @@
 # Catálogo de API COM do Solid Edge
 
+> **Desatualizado (SE 2023, 4 typelibs).** A referência atual é o **SDK local** em `docs/sdk/`
+> (SE 2026, todas as typelibs, inclusive as embutidas, com descrição oficial, direção de cada
+> parâmetro, notas medidas e link da página da Siemens). Ele não vai para o git; gere com
+> `powershell -ExecutionPolicy Bypass -File tools\build-sdk.ps1` e consulte no terminal com
+> `python .claude/skills/solid-edge-com/scripts/apiq.py doc Tipo.Membro`.
+
 Referência de objetos, métodos, parâmetros e enums da API COM do Solid Edge 2023
 (`223.00.13.05`). **Para os PADRÕES e armadilhas** (out-params, late binding, sync×ordered,
 receitas de modelagem, erros→causa→fix), leia primeiro o

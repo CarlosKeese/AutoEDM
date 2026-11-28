@@ -1,0 +1,76 @@
+<#
+.SYNOPSIS
+  Gera o SDK local do Solid Edge: inventario do typelib (api.json) + docs/sdk/.
+
+.DESCRIPTION
+  1. Acha a pasta Program do Solid Edge instalado (ou use -ProgramDir).
+  2. Acha as type libraries EMBUTIDAS em .dll/.exe/.dcx (PropAuto.dll, SEScreenCapture.dll...),
+     varrendo HKCR\TypeLib pelas entradas que apontam para a instalacao.
+  3. Roda o ApiDump da skill (le os typelibs com REGKIND_NONE; nao precisa do SE aberto nem de licenca)
+     e grava .claude\skills\solid-edge-com\inventory\api.json.
+  4. Roda tools\build_sdk.py, que escreve docs\sdk\ (uma pagina por objeto, com descricao oficial,
+     assinatura com direcao, notas medidas e link da pagina da Siemens).
+  Nada disso vai para o git: e gerado por maquina e por versao do SE.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\build-sdk.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$ProgramDir,
+    [switch]$SkipDump
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$skill = Join-Path $root '.claude\skills\solid-edge-com'
+$inventory = Join-Path $skill 'inventory'
+$apiJson = Join-Path $inventory 'api.json'
+
+if (-not $SkipDump) {
+    if (-not $ProgramDir) {
+        $candidates = @()
+        foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Edge.exe') {
+            $p = (Get-ItemProperty $k -ErrorAction SilentlyContinue).'(default)'
+            if ($p) { $candidates += (Split-Path -Parent $p) }
+        }
+        $candidates += Get-ChildItem 'C:\Program Files\Siemens' -Directory -Filter 'Solid Edge*' -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'Program' }
+        $ProgramDir = $candidates | Where-Object { Test-Path (Join-Path $_ 'framewrk.tlb') } | Select-Object -First 1
+    }
+    if (-not $ProgramDir -or -not (Test-Path (Join-Path $ProgramDir 'framewrk.tlb'))) {
+        throw "Nao achei a pasta Program do Solid Edge. Passe -ProgramDir 'C:\Program Files\Siemens\Solid Edge 2026\Program'."
+    }
+    Write-Host "Solid Edge: $ProgramDir"
+
+    # typelibs embutidas: HKCR\TypeLib\{libid}\{versao}\{lcid}\win64 -> arquivo na instalacao que nao e .tlb
+    $installRoot = (Split-Path -Parent $ProgramDir).TrimEnd('\')
+    $embedded = New-Object System.Collections.Generic.SortedSet[string]([StringComparer]::OrdinalIgnoreCase)
+    Get-ChildItem 'Registry::HKEY_CLASSES_ROOT\TypeLib' -ErrorAction SilentlyContinue | ForEach-Object {
+        Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+            Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                foreach ($plat in 'win64', 'win32') {
+                    $v = (Get-ItemProperty (Join-Path $_.PSPath $plat) -ErrorAction SilentlyContinue).'(default)'
+                    if (-not $v) { continue }
+                    $file = ($v -replace '\\\d+$', '').Trim('"')
+                    if ($file.StartsWith($installRoot, [StringComparison]::OrdinalIgnoreCase) -and
+                        [IO.Path]::GetExtension($file) -ne '.tlb' -and (Test-Path $file)) {
+                        [void]$embedded.Add($file)
+                    }
+                }
+            }
+        }
+    }
+    Write-Host ("Typelibs embutidas: {0} ({1})" -f $embedded.Count, (($embedded | ForEach-Object { Split-Path -Leaf $_ }) -join ', '))
+
+    New-Item -ItemType Directory -Force $inventory | Out-Null
+    $dumpArgs = @('--dir', $ProgramDir, '--out', $apiJson, '--typelibs', (Join-Path $inventory 'typelibs.json'))
+    foreach ($f in $embedded) { $dumpArgs += @('--file', $f) }
+    & dotnet run -c Release --project (Join-Path $skill 'scripts\ApiDump') -- @dumpArgs
+    if ($LASTEXITCODE -ne 0) { throw "ApiDump falhou ($LASTEXITCODE)." }
+}
+
+$py = Get-Command python -ErrorAction SilentlyContinue
+if (-not $py) { $py = Get-Command py -ErrorAction Stop }
+& $py.Source -I (Join-Path $root 'tools\build_sdk.py') --db $apiJson --out (Join-Path $root 'docs\sdk')
+if ($LASTEXITCODE -ne 0) { throw "build_sdk.py falhou ($LASTEXITCODE)." }
+Write-Host "Pronto: docs\sdk\README.md"

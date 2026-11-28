@@ -57,3 +57,7 @@ __pycache__/
 
 ## Pacotes de distribuição gerados por tools/pack.ps1
 /dist/
+
+## SDK local gerado por maquina (tools/build-sdk.ps1): texto da Siemens, nao versionar
+docs/sdk/
+.claude/skills/solid-edge-com/inventory/

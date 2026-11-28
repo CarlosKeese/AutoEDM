@@ -1,5 +1,16 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-28 (2) — local SDK from the typelib; `apiq doc`
+
+The one-line descriptions of the Siemens SDK site are the typelib helpstrings: 38 112 of 51 732
+members (SE 2026) carry one, plus the enum-value descriptions. `scripts/apiq.py`: new `doc Tipo.Membro`
+= signature + official description + the measured notes of this skill that cite the member (qualified,
+or a backticked member in a paragraph that names the type) + link to the local SDK page and to the
+Siemens page. In AutoEDM, `tools/build-sdk.ps1` dumps every typelib (embedded ones found via
+`HKCR\TypeLib`) to `inventory/api.json` and `tools/build_sdk.py` writes `docs/sdk/` — one page per
+object/enum, ~3 700 pages; both are machine-generated and git-ignored (Siemens text, public repo).
+Not done on purpose: crawling the SDK site (`robots.txt` disallows it).
+
 ## 2026-11-28 — checked against the official SE 2023 SDK reference
 
 25 claims compared with the online SDK (enum values, signatures of `GetTransform`, `GetRange`,

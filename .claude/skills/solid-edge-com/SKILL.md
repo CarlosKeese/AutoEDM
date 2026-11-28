@@ -177,7 +177,13 @@ Each line is a failure that has actually happened. Follow the pointer for the lo
    python scripts/apiq.py sig "Face.GetRange"
    python scripts/apiq.py value 1216476310
    python scripts/apiq.py members HoleData | grep -i diameter
+   python scripts/apiq.py doc HoleData.BottomAngle   # + official description, measured notes, links
    ```
+   The official one-line descriptions on the Siemens SDK site are the typelib **helpstrings**:
+   ~74 % of members carry one, so `apiq sig`/`doc` with an `api.json` shows the same text offline.
+   In AutoEDM, `tools\build-sdk.ps1` dumps every typelib (embedded ones included) and writes a
+   browsable local SDK to `docs/sdk/` (one page per object, measured notes linked) — machine-generated,
+   not versioned.
    It runs with no setup: without an `api.json` it answers from the bundled `scripts/index/`
    (existence, param count, DISPID, return type, out-param flag); per-parameter names and
    direction need the `api.json` from ApiDump. The bundled index is **one build** (SE 2026) —

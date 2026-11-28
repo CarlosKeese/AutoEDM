@@ -48,7 +48,8 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 | Chaves do `config.json` | README, "Configuração" |
 | O que a API COM aceita ou recusa, com evidência | `docs/MEMORIA_SOLID_EDGE_COM.md` |
 | Cópia entre peças (Inter-Part): o que já falhou | `docs/INTER-PART.md` |
-| Descobrir API por introspecção | `docs/GUIA_SOLID_EDGE_COM.md`, `docs/INDEX.md`, `docs/api/` |
+| Referência da API (SDK local, SE 2026): objeto, membro, descrição oficial, notas medidas | `docs/sdk/` (gerar com `tools\build-sdk.ps1`) ou `apiq.py doc Tipo.Membro` |
+| Descobrir API por introspecção | `docs/GUIA_SOLID_EDGE_COM.md`, `docs/INDEX.md` |
 | Porta-molde | `docs/PLANO_MOLDE.md` |
 | "Criar Eletrodos" inteligente: diagnóstico, rota provada e decisões em aberto | `docs/PLANO_CRIAR_ELETRODOS.md` |
 | Validações pendentes no SE | `docs/PLANO_TESTE_SE.md` |

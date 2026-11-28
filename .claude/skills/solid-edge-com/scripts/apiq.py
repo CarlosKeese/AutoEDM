@@ -12,6 +12,8 @@ Comandos:
   apiq members <Tipo>               todos os membros de um tipo, com assinatura
   apiq find <regex>                 membros (qualquer tipo) cujo nome casa
   apiq sig <Tipo>.<Membro>          assinatura detalhada, com flags por parametro
+  apiq doc <Tipo>.<Membro>          sig + descricao oficial + notas medidas da skill + links
+                                    (pagina local em docs/sdk e pagina da Siemens)
   apiq enum <regex>                 enums cujo nome casa, com valores
   apiq const <regex>                constantes cujo nome casa (em qualquer enum)
   apiq value <numero>               quais constantes tem esse valor (busca reversa)
@@ -97,7 +99,7 @@ def main(argv):
     if handler is None:
         print(f"apiq: comando desconhecido: {command}", file=sys.stderr)
         return 2
-    if command in ("type", "members", "find", "sig", "enum", "const", "value") and not arg:
+    if command in ("type", "members", "find", "sig", "doc", "enum", "const", "value") and not arg:
         print(f"apiq: '{command}' precisa de um argumento.", file=sys.stderr)
         return 2
     return handler(arg) or 0
@@ -122,9 +124,89 @@ def same_value(candidate, target):
     return c == target or (c < 0 and c + 4294967296 == target) or (target < 0 and target + 4294967296 == c)
 
 
+SIEMENS_SDK = "https://docs.sw.siemens.com/documentation/external/PL20211001099989437/en-US/api/"
+SKILL_DIR = HERE.parent
+REPO_ROOT = HERE.parents[3] if len(HERE.parents) > 3 else HERE.parent
+NOTE_FILES = [SKILL_DIR / "SKILL.md", *sorted((SKILL_DIR / "references").glob("*.md")),
+              REPO_ROOT / "docs" / "MEMORIA_SOLID_EDGE_COM.md", REPO_ROOT / "docs" / "INTER-PART.md"]
+
+
+def measured_notes(type_name, member):
+    """Linhas da skill (e da MEMORIA do AutoEDM, se existir) que citam Tipo.Membro."""
+    # qualificado (Tipo.Membro) em qualquer linha, ou `Membro` em crase num paragrafo que cita o Tipo
+    qualified = re.compile(rf"\b{re.escape(type_name)}\.{re.escape(member)}\b")
+    bare = re.compile(rf"`{re.escape(member)}`")
+    type_here = re.compile(rf"\b{re.escape(type_name)}\.|`{re.escape(type_name)}`")
+    skip = re.compile(r"apiq(\.py)?\b")
+    found = []
+    for src in NOTE_FILES:
+        if not src.is_file():
+            continue
+        try:
+            shown = src.relative_to(REPO_ROOT).as_posix()
+        except ValueError:
+            shown = src.as_posix()
+        section, block = "", []
+
+        def flush():
+            has_type = any(type_here.search(l) for _, l in block)
+            for n, l in block:
+                if not skip.search(l) and (qualified.search(l) or (has_type and bare.search(l))):
+                    found.append((shown, n, section, re.sub(r"\s+", " ", l.strip())[:200]))
+            block.clear()
+
+        for n, line in enumerate(src.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if line.startswith("#") or not line.strip():
+                flush()
+                if line.startswith("#"):
+                    section = line.lstrip("#").strip()
+            else:
+                block.append((n, line))
+        flush()
+    return found
+
+
 class Backend:
     def __init__(self, opts):
         self.opts = opts
+
+    def lookup(self, type_rx, member_rx):
+        """[(lib, tipo, membro)] - cada backend sabe achar."""
+        raise NotImplementedError
+
+    def cmd_doc(self, arg):
+        """Assinatura + descricao oficial + notas medidas + onde ler mais."""
+        type_part, _, member_part = arg.rpartition(".")
+        if not type_part:
+            print("apiq: 'doc' quer Tipo.Membro (ex.: doc HoleData.BottomAngle)", file=sys.stderr)
+            return 2
+        self.cmd_sig(arg)
+        if self.opts["json"]:
+            return
+        type_rx = re.compile(f"^(?:{type_part})$", re.I)
+        member_rx = re.compile(f"^(?:{member_part})$", re.I)
+        seen = set()
+        for lib, t, m in self.lookup(type_rx, member_rx):
+            if (t, m) in seen:
+                continue
+            seen.add((t, m))
+            print(f"\n== {t}.{m}")
+            notes = measured_notes(t, m)
+            if notes:
+                print("  notas medidas (prevalecem sobre a descricao oficial):")
+                for f, n, sec, snip in notes[:15]:
+                    print(f"    {f}:{n}  [{sec}]\n      {snip}")
+                if len(notes) > 15:
+                    print(f"    ... e mais {len(notes) - 15}")
+            else:
+                print("  notas medidas: nenhuma - comportamento ainda nao medido no projeto")
+            page = REPO_ROOT / "docs" / "sdk" / lib / f"{t}.md"
+            if page.is_file():
+                print(f"  SDK local   : {page.relative_to(REPO_ROOT).as_posix()}#{m.lower()}")
+            if not t.startswith("_"):
+                print(f"  SDK oficial : {SIEMENS_SDK}{lib}~{t}~{m}.html  (2023 online: Remarks, parametros, exemplo)")
+        if not seen:
+            print("(nada encontrado)")
 
     def lib_ok(self, *names):
         rx = self.opts["lib"]
@@ -164,6 +246,10 @@ class JsonBackend(Backend):
         super().__init__(opts)
         with open(path, encoding="utf-8-sig") as f:
             self.db = json.load(f)
+
+    def lookup(self, type_rx, member_rx):
+        return [(lib.get("name"), t["name"], m["name"]) for lib, t in self.types() if type_rx.search(t["name"])
+                for m in (t.get("members") or []) + (t.get("vars") or []) if member_rx.search(m["name"])]
 
     def types(self):
         for lib in self.db.get("typelibs", []):
@@ -352,6 +438,10 @@ class IndexBackend(Backend):
     def __init__(self, folder, opts):
         super().__init__(opts)
         self.folder = folder
+
+    def lookup(self, type_rx, member_rx):
+        return [(m["lib"], m["type"], m["member"]) for m in self.members()
+                if type_rx.search(m["type"]) and member_rx.search(m["member"])]
 
     def rows(self, name, columns):
         with open(self.folder / name, encoding="utf-8") as f:

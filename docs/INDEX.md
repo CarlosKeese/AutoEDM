@@ -31,7 +31,8 @@ Documentação completa e atualizada sobre o desenvolvimento de integrações co
 
 | Documento | Descrição |
 |---|---|
-| [`docs/api/README.md`](./api/README.md) | Catálogo de API COM gerado a partir do dump da type library. |
+| `docs/sdk/README.md` (gerado, fora do git) | **SDK local do SE 2026**: uma página por objeto/enum de todas as typelibs (inclusive as embutidas), com a descrição oficial que a Siemens embute no typelib, assinatura com direção de cada parâmetro e DISPID, as notas medidas da skill (📝) e o link da página da Siemens. Gerar: `powershell -ExecutionPolicy Bypass -File tools\build-sdk.ps1`. Terminal: `apiq.py doc Tipo.Membro`. |
+| [`docs/api/README.md`](./api/README.md) | Catálogo antigo (SE 2023, 4 typelibs), substituído pelo SDK local. |
 | [`docs/api/SolidEdgeFramework.md`](./api/SolidEdgeFramework.md) | Tipos da type library `SolidEdgeFramework` (Application, Documents, add-ins, eventos, etc.). |
 | [`docs/api/SolidEdgePart.md`](./api/SolidEdgePart.md) | Tipos da type library `SolidEdgePart` (PartDocument, Models, Constructions, features, etc.). |
 | [`docs/api/SolidEdgeGeometry.md`](./api/SolidEdgeGeometry.md) | **Body / Face / Edge / Vertex / Loop / Shell** + enums de query topológica (`igQueryCylinder`…). Onde vivem `GetRange`, `GetRGBAVals`, `GetPointData`. Gerado por reflexão do interop (o dump não pega a lib de geometria). |
