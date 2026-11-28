@@ -28,8 +28,16 @@ often *silent wrong results* rather than exceptions. Introspect first, then call
 
 ## What is actually on the machine
 
-The Siemens SDK docs need a WebKey login and the `SESDK.chm` is usually absent. That does
-**not** mean the API is undiscoverable — the opposite:
+The `SESDK.chm` is usually absent. The Siemens SDK reference is **public online, no login**
+(checked 2026-11-28, SE 2023 SDK), but the portal page is a JavaScript shell: the topics live in
+frames under `docs.sw.siemens.com/documentation/external/PL20211001099989437/en-US/api/`, one
+page per member, named `<Library>~<Object>~<Member>.html` (e.g.
+`SolidEdgePart~HoleData~BottomAngle.html`, `SolidEdgeConstants~FeatureStatusConstants.html`;
+the table of contents is `webtoc.html`, ~45 000 entries). It gives VB signatures, parameter
+descriptions and enum values — a third source after the typelib dump and the live object, and
+the loser when they disagree. It does **not** document units per property, `[in]`/`[out]`
+direction, or any of the marshaling traps below. Either way the API is far from
+undiscoverable — the opposite:
 
 - **Type libraries are installed.** 33 `.tlb` in the SE `Program` folder, plus **11 more
   embedded** in `.dll`/`.exe`/`.ocx`/`.dcx` (so a `*.tlb`-only sweep misses `PropAuto.dll`,
@@ -56,6 +64,9 @@ Each line is a failure that has actually happened. Follow the pointer for the lo
 - **Angles have NO single rule** — `Occurrence.GetTransform` returns radians (π/2 measured
   exactly); `HoleData.ThreadTaperAngle` is radians; `BottomAngle`/`CountersinkAngle`/chamfer
   angles are degrees (`118`, not `2.06`) — **in the same object**. Check the *property*.
+  The SDK's "Units of Measure" topic says every internal angle is a radian; the degree
+  properties are a measured exception the docs do not mention (the `BottomAngle` page gives
+  no unit). Do not "fix" them back to radians from the manual.
 - **Collections are 1-based.** And `igQueryAll` is **1**, not 0.
 
 **Variables**
@@ -258,14 +269,14 @@ the date and how it was confirmed. Three habits keep these files trustworthy:
   again.
 
 **This skill exists in TWO copies that must stay identical.** The SOURCE is
-`U:\Code\AutoEDM\.claude\skills\solid-edge-com` — it is versioned in the AutoEDM git repo, which is how
+`E:\Code\AutoEDM\.claude\skills\solid-edge-com` — it is versioned in the AutoEDM git repo, which is how
 the skill is distributed. `%USERPROFILE%\.claude\skills\solid-edge-com` is a local MIRROR so the skill
-works outside AutoEDM and when the network drive U: is offline (that is why it is a copy, not a link).
+works outside AutoEDM (that is why it is a copy, not a link).
 Every edit — reference files, `SKILL.md`, `CHANGELOG.md`, scripts — goes into the source first and
 then into the mirror, in the same turn; commit in AutoEDM only when the user asks. Check before
 finishing (empty output = in sync):
 
 ```
 diff -rq --strip-trailing-cr -x bin -x obj -x OLD -x '*.skill' -x '*.bak' \
-  /c/Users/carlos.keese/.claude/skills/solid-edge-com /u/Code/AutoEDM/.claude/skills/solid-edge-com
+  "$USERPROFILE/.claude/skills/solid-edge-com" /e/Code/AutoEDM/.claude/skills/solid-edge-com
 ```

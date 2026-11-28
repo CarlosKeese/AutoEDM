@@ -116,6 +116,14 @@ public int HandleInComingCall(int t, IntPtr h, int tick, IntPtr info) => SERVERC
 Register with `CoRegisterMessageFilter` on the **same STA thread** that talks to SE;
 revoke with `null` at the end.
 
+**This deliberately differs from the Siemens sample.** The SDK topic "Handling 'Application is
+Busy' and 'Call was Rejected By Callee' errors" (SE 2023 SDK, checked 2026-11-28) retries **only**
+`SERVERCALL_RETRYLATER`, returns 99 ms with **no** timeout, and labels the HRESULTs the other way
+round (it calls `RPC_E_CALL_REJECTED 0x80010001` "Application is busy" and
+`RPC_E_SERVERCALL_RETRYLATER 0x8001010A` "Call was rejected by callee"). Copying that sample gives
+you a filter that ignores rejections and can spin forever behind a modal. Its other advice — STA
+thread, register before the first COM call, `Marshal.GetActiveObject` to attach — matches this file.
+
 **Honesty about the validation:** across six measured runs the filter registered and
 revoked correctly but the counters all ended at **zero** — SE was idle, no modal, calls
 short. So the retry path itself was **never exercised** here. Keep the filter (a long

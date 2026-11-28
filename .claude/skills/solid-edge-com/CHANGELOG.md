@@ -1,5 +1,16 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-28 — checked against the official SE 2023 SDK reference
+
+25 claims compared with the online SDK (enum values, signatures of `GetTransform`, `GetRange`,
+`GetPointData`, `Edge.GetFaces`, `HoleDataCollection.Add` — `IgnoreSavedDefaultValues` is the 21st
+parameter, `Variables.Add`, `Undo`/`UndoTransactionCount`, `SaveAsFlatDXFEx`, `ReorderOccurrence`,
+`ModelingMode`; units; connecting; message filter): 22 agree. `SKILL.md`: the docs no longer need a
+WebKey login — where they live and what they do not cover; angles: the docs say all internal angles
+are radians, the degree properties stay a measured exception. `references/connecting.md`: our filter
+deliberately differs from the Siemens sample (that one retries only RETRYLATER, unbounded, and swaps
+the HRESULT labels). `SKILL.md`: mirror-sync paths updated (source is now `E:\Code\AutoEDM`).
+
 ## 2026-11-20 — enum integer type corrected
 
 `SKILL.md`, `references/com-rules.md`, `references/errors.md`: the claim that `igFeatureOK` (1216476310) "exceeds
