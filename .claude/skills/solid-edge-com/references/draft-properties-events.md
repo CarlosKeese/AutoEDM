@@ -445,9 +445,22 @@ like one bead in the front view). Contact band 5–30 mm wide (the two legs of a
 wider (the foot of a box) = `WeldAllAround = true`. Re-read `DVLines2d` after `view.Update()` + `DoIdle()` —
 right after `AddAssemblyView` long outline lines were missing and the nearest-edge test failed.
 
+**Assembly drawing (articulated spider, SE 2026, 2026-11-29)**
+- Views: `DrawingViews.AddAssemblyView(link, orient, scale, x, y, 0)` per view with orient
+  igFrontView = 4, igTopView = 1, igRightView = 2, iso = 9. `AddByFold` from an assembly view came out
+  mirrored/inverted — create each orthographic view directly instead.
+- Details: `DrawingViews.AddByDetailEnvelope(parentView, cx, cy, r, scale, x, y)` (sheet metres).
+- Parts list lives on the DOCUMENT: `doc.PartsLists.Add(view, "", 1, 1)`; `sheet.PartsLists` →
+  DISP_E_UNKNOWNNAME.
+- Captions: `view.CaptionDefinitionTextPrimary = "..."; view.DisplayCaption = true`. Centre marks:
+  `view.RetrieveCenterLinesCenterMarks(true)`. Notes: `sheet.TextBoxes.Add(x, y, 0).Text = "..."`.
+- Detail views of an assembly exposed **0 `DVCircles2d`** — no attached dimensions possible there; the
+  measurements went into notes. Dimension the parts' own drafts if real dims are needed.
+
 **PDF of the working sheet only**: `SaveCopyAs(pdf)` prints the background sheets too (5 pages). Set
 `Application.SetGlobalParameter(172 = seApplicationGlobalDraftSaveAsPDFSheetOptions, 0 = ActiveSheet)`
-around the export and restore the user's value (`GetGlobalParameter(172, ref old)`).
+around the export and restore the user's value (`GetGlobalParameter(172, ref old)`). **Read the old value
+FIRST** — on 2026-11-29 it was set to 0 without reading it, and the user's setting was lost.
 
 **PowerShell pitfalls met here**: `[math]::Max(0, [math]::Min(1, t))` picks the INTEGER overload and rounds
 `t` to 0/1 — write `0.0`/`1.0`; variables are case-insensitive (`$h` overwrote the sheet height `$H`); `SP`

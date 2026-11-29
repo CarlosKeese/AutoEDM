@@ -1,5 +1,19 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-29 — articulated joints, assembly drawing, animation movie
+
+`references/assembly-relations.md`: `AxialRelation3d.FixedRotate` is born True (rigid joint, snaps the angle) —
+set False + `PutTransform` for a hinge; animating an assembly by `PutTransform` per frame and recording with the
+View movie recorder (empty codec → E_UNEXPECTED; WMV codec list; SAFEARRAY out from PowerShell).
+`references/draft-properties-events.md`: assembly views per orientation (AddByFold inverted), detail envelope,
+`doc.PartsLists`, captions/centre marks, no DVCircles2d in assembly details; read param 172 before changing it.
+`scripts/examples/spider-walk-movie.ps1`: the working walk + recording script. Native Animation (Motion/DDM)
+environment by API from the ROT (`Ddmseapi.DDMSEAddin`): joint displacement expressions in RADIANS (the `d` suffix is
+ignored), relative to the assembled pose, start smooth with `STEP` (a non-zero `MAX(...)` start hung `Simulate`);
+`scripts/examples/ddm-motion/` (C#). Physics in Motion: gravity (mm units) verified, contact needs OCCURRENCES and one
+set, friction gave no traction, `AddSpring` E_POINTER (torsion springs must be attached to a joint: ribbon
++ Motion browser pick; `Stiffness` writable by API afterwards), crashes on re-entering the environment after API changes.
+
 ## 2026-11-16 — sharp concave corners, neck with holes, message filter (T5)
 
 `references/modeling-recipes.md`: `Edge.GetFaces` needs a typed `Face[0]` placeholder; concavity by outward normals
