@@ -321,6 +321,8 @@ BridgeServer                          thread de fundo DENTRO do Edge.exe
 SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 ```
 
+**Versão do protocolo MCP (2026-11-29):** o servidor fala as **duas eras** do MCP, em `src/AutoEDM.Mcp/McpProtocol.cs` (o `Program.cs` é só o laço de stdio). Revisão **2026-07-28**, sem handshake: cada pedido traz `_meta["io.modelcontextprotocol/protocolVersion"]` e `["io.modelcontextprotocol/clientCapabilities"]` (faltou um = `-32602`; versão desconhecida = `-32022` com `data.supported`), há `server/discover`, todo resultado leva `resultType: "complete"` e `_meta["io.modelcontextprotocol/serverInfo"]`, `tools/list` e `server/discover` levam `ttlMs = 3600000` e `cacheScope = "public"` (catálogo fixo enquanto o processo vive), ferramenta desconhecida é erro JSON-RPC `-32602` e `ping` não existe mais (`-32601`). **Revisões antigas** (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05): `initialize` ecoa a versão pedida se for uma delas, senão oferece 2025-11-25; daí em diante `tools/list`, `tools/call` e `ping` funcionam sem `_meta`, como antes. Pedido sem `_meta` e sem `initialize` anterior é recusado com `-32602` listando as versões. Anotações: `readOnlyHint = !Writes` e `openWorldHint = false` (a outra ponta é a SE local). Não usados de propósito: tarefas, MRTR (`input_required`), elicitação, `subscriptions/listen` — a confirmação de escrita é a chave da ribbon, não o cliente.
+
 **Por que dois processos:** o add-in é obrigatoriamente `net472` (a SE hospeda .NET Framework in-process) e um servidor MCP precisa de .NET 8+. O contrato e o catálogo moram no `Core`, que multitargeta os dois — escritos uma vez, sem duas cópias divergindo.
 
 | Parâmetro | Valor | Onde |
@@ -443,7 +445,8 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 ## 2.5 Testar a ponte sem CAD
 
 - **Sem SE nenhuma:** `tests/AutoEDM.Core.Tests/McpBridgeTests.cs` sobe servidor e cliente num pipe real, com nome único por teste e um marshaler falso no lugar da SE — cobre ida e volta, reconexão, segundo hospedeiro recusado e versão de contrato incompatível.
-- **Servidor sozinho:** como é stdio linha a linha, dá para alimentar `initialize` / `tools/list` / `tools/call` por stdin. Sem a SE, a chamada devolve o texto que ensina a ligar a ponte.
+- **Protocolo sem processo:** `McpProtocolTests` exercita `McpProtocol` com uma ponte falsa — as duas eras (`server/discover`, `_meta`, `-32022`, cache; `initialize` + `ping`), erros JSON-RPC e notificações.
+- **Servidor sozinho:** como é stdio linha a linha, dá para alimentar por stdin `server/discover` / `tools/list` / `tools/call` com `_meta` (revisão 2026-07-28) ou `initialize` seguido dos mesmos sem `_meta` (revisões antigas). Sem a SE, a chamada devolve o texto que ensina a ligar a ponte.
 - **À unha:** `NamedPipeClientStream(".", "AutoEDM.Bridge.v1", PipeDirection.InOut)`, escrever uma linha `{"id":1,"tool":"se_status","args":"{}","v":1}` e ler uma linha de resposta. O `v` tem de ser **1**.
 - **Num piscar:** o botão "Status da ponte" mostra se está no ar, o nome do pipe, a versão do contrato, o modo, quantos pedidos foram atendidos e a última ferramenta pedida.
 
