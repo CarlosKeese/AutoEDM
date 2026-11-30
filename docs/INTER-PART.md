@@ -244,3 +244,19 @@ O eletrodo nasce nos **eixos da montagem**. A matriz de cada fonte é a pose da 
 Validação pela sonda `tools/ElectrodeCopyProbe --real`: duas ocorrências com poses diferentes, uma delas virada como a 14973.102, com 24 vértices conferidos na montagem e erro 0,0000 mm.
 
 **Cuidado:** nunca rode `SaveCopyAs` + `Documents.Open` + `Close` em volta de uma peça que está em edição em contexto. Isso apagou da memória o corpo do EE01 e o trabalho não salvo (2026-10-19).
+
+## 9. Rodada 4 (2026-11-30): dentro da edição em contexto de verdade
+
+O fato 1 da tabela "Não existe verbo COM para entrar em edição in-place" caiu: selecionar a ocorrência +
+`Application.StartCommand(57872)` entra; `StartCommand(40013)` sai (`docs/MEMORIA_SOLID_EDGE_COM.md` §3).
+Com isso deu para repetir a cópia no estado que faltava. Montagem descartável: fonte 40×30×20 mm em
+(50, 20, 0) mm girada 30° em Z, alvo 10×10×10 mm na origem. Ativo = `B7_alvo.par`, `Type=1`,
+`InPlaceActivated=True`. Sonda externa (PowerShell 5.1, `Face[]` do interop).
+
+| Chamada no alvo em contexto | Resultado |
+|---|---|
+| `CopySurfaces.Add(6, Face[])`, faces de `PartDocument.Body` da fonte | **`E_FAIL`**, `Constructions.Count = 0` |
+| `Occurrence.Body` da fonte | **`E_FAIL`** ao ler |
+
+Conclusão: o E_FAIL das rodadas 1–2 não vinha de estar fora de contexto. O que funcionava "nas mãos do
+desenhista" (§1) é o comando nativo, não o `Add`. A rota do arquivo (§8) continua sendo a única pela API.

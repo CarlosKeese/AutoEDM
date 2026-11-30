@@ -196,8 +196,11 @@ peça com `InPlaceActivated = True` (título "B6_alvo.par … em B6_teste.asm").
 `StartCommand(40013)` = `PartFileCloseandReturn`. Descoberto gravando
 `ISEApplicationEvents.BeforeCommandRun`/`AfterCommandRun` (fora do processo, com bomba de mensagens)
 enquanto o Carlos clicava "Editar": entrar = 57872; sair = 45000 (seleção) → 40552 (fora do typelib) →
-40013. **Próximo teste:** refazer o `CopySurfaces.Add` inter-part (§4) DENTRO deste estado — a causa
-do E_FAIL era justamente nunca estar em contexto.
+40013. **Testado em seguida (mesmo dia):** com a peça-alvo de verdade em contexto, o `CopySurfaces.Add`
+inter-part (§4) continua dando **E_FAIL** — `Face[]` tipado das 6 faces de `PartDocument.Body` de outra
+ocorrência; `Occurrence.Body` também dá E_FAIL; nada criado. Estar em contexto NÃO era o que faltava; a rota
+continua sendo a do arquivo (`CopyConstructions.Add`, `docs/INTER-PART.md` §8). Nesse estado `Documents` só
+lista a montagem; a peça vem de `ActiveDocument`.
 
 Arquivo afetado: [`EditInPlaceScope.cs`](../src/AutoEDM.Core/Assembly/EditInPlaceScope.cs)
 (o comentário das linhas 11-14 está incorreto).

@@ -7,7 +7,8 @@ edit" — select the occurrence and `Application.StartCommand(57872)` (`Assembly
 enters it; `StartCommand(40013)` (`PartFileCloseandReturn`) leaves. Verified through the AutoEDM bridge on SE 2023
 with no click (`InPlaceActivated` true/false, window title). `references/draft-properties-events.md`:
 `BeforeCommandRun`/`AfterCommandRun` tested out of process — recording the command ID of a manual click is how a
-UI-only gesture becomes a replayable `StartCommand`.
+UI-only gesture becomes a replayable `StartCommand`. Then measured: inter-part `CopySurfaces.Add` still gives
+`E_FAIL` with the target part really in context, so the in-place state was not the missing piece.
 
 ## 2026-11-29 — articulated joints, assembly drawing, animation movie
 

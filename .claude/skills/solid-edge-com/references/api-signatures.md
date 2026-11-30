@@ -95,9 +95,13 @@ Verify every numeric value against the dump for your own version before trusting
   ("Close and Return"; `SheetMetalFileCloseandReturn` and `AssemblyFileCloseandReturn` share 40013).
   Found by recording `ISEApplicationEvents.BeforeCommandRun` while the user clicked Edit (enter
   57872; exit 45000 select → 40552 not in the typelib → 40013), then replayed with no click, SE 2023
-  (223.00.13.05), empty test part, through the AutoEDM bridge. Not yet tried: a part with geometry,
-  the inter-part copy inside this state, and whether `StartCommand` is fully synchronous (the next
-  bridge call already saw `InPlaceActivated == True`).
+  (223.00.13.05), empty test part, through the AutoEDM bridge. Also works with a part that has geometry;
+  the next call already sees `InPlaceActivated == True`. In this state `Documents` lists only the
+  assembly — the part is reachable through `ActiveDocument`.
+  **Being in context does NOT unlock inter-part copy** (measured 2026-11-30, out of process, target
+  part really in context): `CopySurfaces.Add(6, Face[] typed)` with the faces of ANOTHER occurrence's
+  `PartDocument.Body` → `E_FAIL`, nothing created; `Occurrence.Body` → `E_FAIL`. Use the file route
+  (`CopyConstructions.Add`, below).
 - **Inter-Part Copy via COM is effectively blocked** (confirmed over ~11 runs). Because you
   can't get truly in-place, `Constructions.CopySurfaces.Add` behaves as **intra-part**
   (copies the part's own faces) and returns `E_FAIL` when fed another part's faces;
