@@ -61,3 +61,6 @@ __pycache__/
 ## SDK local gerado por maquina (tools/build-sdk.ps1): texto da Siemens, nao versionar
 docs/sdk/
 .claude/skills/solid-edge-com/inventory/
+
+# Apresentações internas (diretoria): ficam só na máquina
+docs/apresentacao/
