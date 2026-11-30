@@ -62,7 +62,7 @@ public sealed class McpProtocol
     private readonly Action<string>? _note;
 
     /// <summary>Versão combinada no <c>initialize</c>; null enquanto ninguém fez o handshake antigo.</summary>
-    private string? _legacyVersion;
+    private volatile string? _legacyVersion;
 
     /// <summary>Eras já anunciadas por <see cref="_note"/> (uma linha por era, não por pedido).</summary>
     private readonly HashSet<string> _announced = new();
@@ -79,7 +79,8 @@ public sealed class McpProtocol
 
     private void Announce(string era, string version, JsonNode? clientInfo)
     {
-        if (_note is null || !_announced.Add(era)) return;
+        // Trava: com o McpDispatcher, chamada de ferramenta e tools/list rodam em threads diferentes.
+        lock (_announced) if (_note is null || !_announced.Add(era)) return;
         string client = clientInfo is JsonObject ci
             ? $"{AsString(ci["name"]) ?? "?"} {AsString(ci["version"]) ?? ""}".Trim()
             : "(sem clientInfo)";
@@ -104,8 +105,8 @@ public sealed class McpProtocol
         string method = obj["method"] is JsonValue mv && mv.TryGetValue(out string? m) && m is not null ? m : "";
         JsonNode? id = obj["id"];
 
-        // Sem "id" é NOTIFICAÇÃO: o protocolo proíbe responder. O laço é sequencial, então um
-        // notifications/cancelled sempre chega depois de o pedido já ter sido respondido.
+        // Sem "id" é NOTIFICAÇÃO: o protocolo proíbe responder. O notifications/cancelled de
+        // verdade é tratado antes, no McpDispatcher (fila e resposta descartada).
         if (id is null)
         {
             if (method == "notifications/cancelled")

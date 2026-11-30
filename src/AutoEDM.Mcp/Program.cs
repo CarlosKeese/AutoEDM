@@ -1,6 +1,4 @@
 ﻿using System.Text;
-using System.Text.Json.Nodes;
-using AutoEDM.Mcp;
 
 namespace AutoEDM.Mcp.Server;
 
@@ -57,20 +55,26 @@ internal static class Program
 
         var stdin = new StreamReader(Console.OpenStandardInput(), utf8);
         var protocol = new McpProtocol(Bridge.Call, Note);
+        // O stdin é lido sempre, mesmo com uma ferramenta rodando na SE: cancelamento, progresso
+        // e tools/list não esperam a ferramenta (plano B2, McpDispatcher).
+        var dispatcher = new McpDispatcher(protocol, json =>
+        {
+            _protocol.WriteLine(json);
+            _protocol.Flush();
+        });
 
         try
         {
             while (true)
             {
                 string? line = stdin.ReadLine();
-                if (line is null) return 0;          // o cliente fechou: fim normal
+                if (line is null)                    // o cliente fechou: atende a fila e sai
+                {
+                    dispatcher.Complete();
+                    return 0;
+                }
                 if (line.Length == 0) continue;
-
-                JsonNode? response = protocol.Handle(line);
-                if (response is null) continue;      // notificação ou resposta: não se responde
-
-                _protocol.WriteLine(response.ToJsonString());
-                _protocol.Flush();
+                dispatcher.Post(line);
             }
         }
         catch (Exception ex)

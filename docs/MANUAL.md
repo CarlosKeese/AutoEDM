@@ -1,4 +1,4 @@
-﻿# AutoEDM — Manual de funcionamento
+# AutoEDM — Manual de funcionamento
 
 > **O que é:** o manual único do projeto — a camada COM, as duas APIs (Core e MCP), a skill `solid-edge-com` e as 27 funcionalidades entregues, com as regras de negócio e seus valores exatos.
 > **Para quem:** quem vai manter ou estender o AutoEDM (pessoa ou agente), e quem precisa saber *por que* um número é aquele antes de mudá-lo.
@@ -333,7 +333,7 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 | Timeout de conexão | 3.000 ms | `BridgeClient.cs:26` |
 | Diagnóstico do cliente | 1 linha por era por processo (cliente, versão, revisão MCP) no stderr e em `%LOCALAPPDATA%\AutoEDM\logs\mcp-servidor.log` | `Program.cs` (`Note`) |
 | Pipe de teste | variável `AUTOEDM_BRIDGE_PIPE` troca o pipe (e desliga o arquivo acima) — usada pelo `McpProcessTests` | `Program.cs` |
-| Timeout de uma operação na SE | 300.000 ms (enquanto isso o servidor não lê o stdin: um `notifications/cancelled` só é visto depois) | `McpBridgeHost.cs:32` |
+| Timeout de uma operação na SE | 300.000 ms. O servidor continua lendo o stdin enquanto isso (`McpDispatcher`, 2026-11-30): `tools/list`/`ping` respondem na hora; `tools/call` entra numa fila atendida em ordem; `notifications/cancelled` tira da fila a chamada que ainda não chegou à SE, ou descarta a resposta da que já está rodando (a operação na SE não é interrompida); com `_meta.progressToken`, `notifications/progress` a cada 5 s | `McpBridgeHost.cs:32`, `AutoEDM.Mcp/McpDispatcher.cs` |
 
 **Serialização:** a thread do pipe fica **bloqueada** até a SE responder. É o desejado — nenhum agente consegue pedir duas modelagens ao mesmo tempo.
 

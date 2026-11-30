@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using AutoEDM.Mcp;
+using AutoEDM.Mcp.Server;
+using Xunit;
+
+namespace AutoEDM.Core.Tests
+{
+    /// <summary>
+    /// PLANO_TESTE_MCP B2: o stdin é lido enquanto a ferramenta roda. A "SE" é um delegate que
+    /// fica preso num portão até o teste soltar.
+    /// </summary>
+    public class McpDispatcherTests : IDisposable
+    {
+        private readonly ManualResetEventSlim _gate = new(false);
+        private readonly ManualResetEventSlim _entered = new(false);
+        private readonly ConcurrentQueue<string> _calls = new();
+        private readonly BlockingCollection<JsonObject> _sent = new();
+        private readonly McpDispatcher _d;
+
+        public McpDispatcherTests()
+        {
+            var p = new McpProtocol((tool, args) =>
+            {
+                _calls.Enqueue(tool);
+                _entered.Set();
+                _gate.Wait(TimeSpan.FromSeconds(10));
+                return new BridgeResponse { Ok = true, Text = "ok:" + tool };
+            });
+            _d = new McpDispatcher(p, json => _sent.Add((JsonObject)JsonNode.Parse(json)!), TimeSpan.FromMilliseconds(40));
+        }
+
+        public void Dispose()
+        {
+            _gate.Set();
+            _d.Complete();
+        }
+
+        private const string Meta =
+            "\"" + McpProtocol.MetaProtocolVersion + "\":\"" + McpProtocol.ModernVersion + "\",\"" +
+            McpProtocol.MetaClientCapabilities + "\":{}";
+
+        private static string Call(int id, string extraMeta = "") =>
+            "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"se_status\"," +
+            "\"arguments\":{},\"_meta\":{" + Meta + extraMeta + "}}}";
+
+        private static string Cancel(int id) =>
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":" + id + "}}";
+
+        private JsonObject Next() =>
+            _sent.TryTake(out JsonObject m, TimeSpan.FromSeconds(5)) ? m : throw new TimeoutException("nada enviado");
+
+        private List<JsonObject> Drain()
+        {
+            _gate.Set();
+            _d.Complete();
+            return _sent.ToList();
+        }
+
+        private static bool IsResponse(JsonObject m, int id) => m["id"]?.GetValue<int>() == id;
+
+        [Fact]
+        public void Tools_list_responde_com_ferramenta_presa_na_SE()
+        {
+            _d.Post(Call(1));
+            Assert.True(_entered.Wait(TimeSpan.FromSeconds(5)));
+
+            _d.Post("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{\"_meta\":{" + Meta + "}}}");
+            JsonObject list = Next();
+            Assert.True(IsResponse(list, 2));
+            Assert.NotNull(list["result"]?["tools"]);
+
+            List<JsonObject> rest = Drain();
+            Assert.Contains(rest, m => IsResponse(m, 1));
+        }
+
+        [Fact]
+        public void Cancelada_na_fila_nunca_chega_a_SE()
+        {
+            _d.Post(Call(1));
+            Assert.True(_entered.Wait(TimeSpan.FromSeconds(5)));
+            _d.Post(Call(2));
+            _d.Post(Cancel(2));
+
+            List<JsonObject> sent = Drain();
+            Assert.Single(_calls);                                  // só a 1ª foi à SE
+            Assert.Contains(sent, m => IsResponse(m, 1));
+            Assert.DoesNotContain(sent, m => IsResponse(m, 2));
+        }
+
+        [Fact]
+        public void Cancelada_em_andamento_nao_tem_resposta()
+        {
+            _d.Post(Call(1));
+            Assert.True(_entered.Wait(TimeSpan.FromSeconds(5)));
+            _d.Post(Cancel(1));
+
+            List<JsonObject> sent = Drain();
+            Assert.Single(_calls);
+            Assert.DoesNotContain(sent, m => IsResponse(m, 1));
+        }
+
+        [Fact]
+        public void Progresso_enquanto_espera_e_nada_depois_da_resposta()
+        {
+            _d.Post(Call(1, ",\"progressToken\":\"tk\""));
+            Assert.True(_entered.Wait(TimeSpan.FromSeconds(5)));
+            JsonObject first = Next();
+            Assert.Equal("notifications/progress", first["method"]?.GetValue<string>());
+            Assert.Equal("tk", first["params"]?["progressToken"]?.GetValue<string>());
+
+            Drain();
+            Thread.Sleep(150);                                      // um tique a mais não pode sair
+            List<JsonObject> sent = _sent.ToList();
+
+            int resp = sent.FindIndex(m => IsResponse(m, 1));
+            Assert.True(resp >= 0);
+            Assert.Equal(resp, sent.Count - 1);                     // a resposta é a última mensagem
+            var progress = new[] { first }.Concat(sent.Take(resp))
+                .Select(m => m["params"]!["progress"]!.GetValue<int>()).ToList();
+            Assert.True(progress.Zip(progress.Skip(1), (a, b) => b > a).All(x => x), "progress tem de crescer");
+        }
+
+        [Fact]
+        public void Sem_token_nao_ha_progresso()
+        {
+            _d.Post(Call(1));
+            Assert.True(_entered.Wait(TimeSpan.FromSeconds(5)));
+            Thread.Sleep(150);
+            List<JsonObject> sent = Drain();
+            Assert.Single(sent);
+            Assert.True(IsResponse(sent[0], 1));
+        }
+    }
+}

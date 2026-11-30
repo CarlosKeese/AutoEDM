@@ -66,7 +66,7 @@ namespace AutoEDM.Core.Tests
                 "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{" + Meta + "}}",
                 // ponte fora do ar: o BridgeClient falha e o Core pode logar — nada disso pode ir ao stdout
                 "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"se_status\"," + Meta + "}}",
-                "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":3}}",   // sem resposta
+                "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":99}}",  // id não pendente: sem resposta, sem efeito
                 "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}",
                 "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",                               // sem resposta
                 "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\"}",
@@ -83,15 +83,16 @@ namespace AutoEDM.Core.Tests
                 Assert.Equal("2.0", (string)msg["jsonrpc"]!);
                 ids.Add(msg["id"]?.ToJsonString() ?? "null");
             }
-            Assert.Equal(new[] { "1", "2", "3", "4", "5", "6", "null" }, ids);
+            // O stdin é lido em paralelo com a ponte (McpDispatcher): a ordem entre respostas não é fixa.
+            Assert.Equal(new[] { "1", "2", "3", "4", "5", "6", "null" }, ids.OrderBy(s => s == "null" ? "~" : s, StringComparer.Ordinal));
 
             // Ponte fora do ar = resultado com isError e texto acionável, não erro de protocolo.
-            JsonNode call = JsonNode.Parse(stdout[2])!["result"]!;
+            JsonNode call = JsonNode.Parse(stdout[ids.IndexOf("3")])!["result"]!;
             Assert.True((bool)call["isError"]!);
             Assert.Equal("complete", (string)call["resultType"]!);
             Assert.False(string.IsNullOrWhiteSpace((string)call["content"]![0]!["text"]!));
 
-            Assert.Equal(-32700, (int)JsonNode.Parse(stdout[6])!["error"]!["code"]!);
+            Assert.Equal(-32700, (int)JsonNode.Parse(stdout[ids.IndexOf("null")])!["error"]!["code"]!);
         }
 
         [Fact]

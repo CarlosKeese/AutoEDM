@@ -19,11 +19,11 @@ admite mensagem única). Conferido também por processo real (stdio) com a ponte
 | # | Ponto | Spec | Hoje |
 |---|---|---|---|
 | D1 | `arguments` que não é objeto | argumento inválido = resultado com `isError: true` | ✅ corrigido (2026-11-30): `isError` nas duas eras, sem chamar a ponte |
-| D2 | Cancelamento | servidor SHOULD parar o trabalho | laço sequencial: durante uma chamada (até 300 s) o stdin não é lido |
-| D3 | Progresso | `notifications/progress` quando o pedido traz `_meta.progressToken` | não enviado |
+| D2 | Cancelamento | servidor SHOULD parar o trabalho | ✅ (B2): stdin lido sempre; cancelada na fila não chega à SE, em andamento tem a resposta descartada (a operação na SE não para no meio) |
+| D3 | Progresso | `notifications/progress` quando o pedido traz `_meta.progressToken` | ✅ (B2): a cada 5 s enquanto a SE trabalha, nenhum depois da resposta |
 | D4 | `clientInfo` / `logLevel` em `_meta` | clientInfo SHOULD vir em todo pedido | `clientInfo` registrado (B1): Claude Code 2.1.332 usa a era nova; `logLevel` ignorado |
 | D5 | Anotações | dicas não confiáveis, opcionais | só `readOnlyHint`/`openWorldHint`; escrita sem `destructiveHint` = cliente supõe destrutiva |
-| D6 | `structuredContent` / `outputSchema` | opcionais; com estruturado, repetir o JSON em texto | tudo em texto formatado |
+| D6 | `structuredContent` / `outputSchema` | opcionais; com estruturado, repetir o JSON em texto | tudo em texto formatado — mantido (B5) |
 | D7 | `title` da ferramenta | opcional | ausente |
 
 Não confirmado no schema: os subcampos de `annotations` na revisão nova (o `schema.ts` não foi lido na íntegra).
@@ -32,7 +32,7 @@ Não confirmado no schema: os subcampos de `annotations` na revisão nova (o `sc
 
 - **Catálogo:** 48 ferramentas, `tools/list` = 62 KB (~14 mil tokens: 23 mil caracteres de descrição, 26 mil de
   schema). No Claude Code as ferramentas MCP são adiadas e achadas por busca: o que mais conta é a descrição levar
-  à ferramenta certa. Maiores: `se_malha_para_solido` 1.534, `se_porta_molde` 937, `se_modelar` 914.
+  à ferramenta certa. Maiores: `se_converter_malha` (ex-`se_malha_para_solido`) 1.534, `se_porta_molde` 937, `se_modelar` 914.
 - **Escrita automática:** com `McpAutoWrite` a ponte sobe já em escrita; para o cliente, a única distinção entre
   ler e escrever passa a ser a anotação (D5).
 - **Peça em contexto:** Open/Close/SaveCopyAs com peça em edição em contexto já apagou o corpo do EE01.
@@ -59,18 +59,18 @@ Situação: ✅ feito · 🔶 parcial · ⏳ pendente.
 | # | Teste | Decide | Situação |
 |---|---|---|---|
 | B1 | Registrar no stderr a era e o `clientInfo` do 1º pedido; ler no log do Claude Code | se cache/`resultType` têm efeito | ✅ `McpProtocol.Announce` (2 testes) → `%LOCALAPPDATA%\AutoEDM\logs\mcp-servidor.log`. Medido em 2026-11-30: **Claude Code 2.1.332 fala a era NOVA (2026-07-28, sem handshake)** — `resultType`, `_meta` e as dicas de cache estão em uso; a era antiga fica só para outros clientes |
-| B2 | Ferramenta longa + cancelar (Esc); medir quando o pedido seguinte é atendido | ler o stdin em thread própria + progresso (D2, D3) | ⏳ |
+| B2 | Ferramenta longa + cancelar (Esc); medir quando o pedido seguinte é atendido | ler o stdin em thread própria + progresso (D2, D3) | ✅ 2026-11-30: `McpDispatcher` (5 testes com "SE" presa num portão + teste de processo ajustado: a resposta não tem mais ordem fixa). Falta o olho ao vivo depois do deploy do MCP: Esc numa ferramenta longa e ver no log do Claude Code se o pedido traz `progressToken` |
 | B3 | Montagem de teste com peça em edição em contexto: `se_fechar_documento`/`se_abrir_documento` na peça têm de RECUSAR. Antes, achar no dump/`apiq` a propriedade COM que indica a edição em contexto (regra de ouro) | trava no código | ✅ `InPlaceGuard` (13 testes); validado ao vivo em 2026-11-30: com B3_alvo.par em contexto (`InPlaceActivated = true` no ativo), `se_fechar_documento`, `se_abrir_documento` e `se_com_chamar` `Close`/`SaveCopyAs` recusados, nada alterado |
 | B6 | Verbo confiável para ENTRAR em contexto: não há método no typelib nem `DoVerb` em ocorrência. Gravar o ID do comando do botão "Editar" com `ApplicationEvents.BeforeCommandRun(id)` (dispid 10) e repetir com `Application.StartCommand(id)` (dispid 79) depois de selecionar a ocorrência | testes de contexto sem clique do usuário; recurso de edição em contexto pelo agente | ✅ 2026-11-30: entrar = `StartCommand(57872)` (`AssemblyEditActivateembeddedorlinkedobject`) com a ocorrência selecionada; sair = `StartCommand(40013)` (`PartFileCloseandReturn`). Validado pela ponte, sem clique. Em seguida, inter-part `CopySurfaces.Add` dentro desse estado: **E_FAIL** (`docs/INTER-PART.md` §9). Sem ganho para a cópia, uma ferramenta `se_editar_em_contexto` fica sem motivo por ora |
 | B7 | `SaveAs`/`SaveCopyAs` pelo `se_com_chamar` para pasta que não existe abre aviso modal na SE e a ponte só volta no timeout (300 s). Visto em 2026-11-30 | recusar antes, conferindo a pasta (como o `File.Exists` do abrir) | ✅ `SavePathGuard` (13 testes): caminho completo, nome válido, pasta existente. Vale depois do deploy do add-in |
 | B4 | 10 pedidos típicos ("medir espessura", "eletrodo da cavidade", "DXF da chapa"…): a busca acha a ferramenta certa na 1ª? | quais descrições reescrever | 🔶 2026-11-30, pelo `ToolSearch` do Claude Code (1º resultado): **9/12 certos** (espessura, eletrodo, DXF da chapa, lista de corte, O'ring, WEDM, malha→sólido, GAP, porta-molde). Erros: "mudar para modelagem síncrona" e "ver a tela do solid edge screenshot" → `se_malha_para_solido` (o NOME casa "para" e "solid"); "canais de refrigeração do molde" → `se_porta_molde_plano`. Causas: nome ASCII não casa palavra acentuada (refrigeração ≠ refrigeracao), e `se_captura` não dizia "tela"/"captura"/"screenshot". Corrigidas as descrições de `se_captura`, `se_refrigeracao` e `se_refrigeracao_plano`; **refazer as 12 buscas depois do deploy do MCP**. Regra: a descrição abre com a palavra que o usuário fala, com acento e sinônimo comum. **Depois do deploy (mesmo dia):** com as descrições novas no ar, "screenshot" e "canais de refrigeração do molde" continuaram errando — o **nome pesa mais que a descrição**: "molde" casa `se_porta_molde_plano`, "solid" casa `se_malha_para_solido`, e "refrigeração" acentuada não casa `se_refrigeracao` (sem acento, "refrigeracao" acha). Medido com 1 resultado; a busca padrão devolve 5. `se_malha_para_solido` renomeada para **`se_converter_malha`** (pedido do Carlos). **Depois do 2º deploy:** "converter malha STL em sólido" acha `se_converter_malha` na 1ª e a malha não rouba mais buscas; as vagas seguem erradas no 1º lugar ("mudar para modelagem síncrona" → `se_exportar_perfis_wedm`; "ver a tela… screenshot" → `se_abrir_documento`). O ranking do `ToolSearch` não é controlável fino pela descrição; o agente refina a busca. Encerrado: nome com a palavra do usuário, descrição abrindo com ela |
-| B5 | Piloto de `structuredContent` em `se_status` e `se_medir_selecao` | adotar ou não (D6) | ⏳ |
+| B5 | Piloto de `structuredContent` em `se_status` e `se_medir_selecao` | adotar ou não (D6) | ✅ decidido sem piloto (2026-11-30): **não adotar por ora**. Quem lê é o modelo, e a spec manda repetir o JSON no texto: nada muda para ele. O `outputSchema` entra no catálogo, que já está no orçamento do A2 (o schema pesa mais que as descrições), e o piloto exigiria mexer no add-in. Rever se aparecer um cliente programático (script, outro app) consumindo a ponte |
 
 ### C — skill `solid-edge-com`
 
 | # | Teste | Situação |
 |---|---|---|
-| C1 | `apiq doc` em cada membro COM citado em `MEMORIA_SOLID_EDGE_COM.md` e no `SeToolRunner`: membro que não existe na typelib é assinatura inventada | ⏳ |
+| C1 | `apiq doc` em cada membro COM citado em `MEMORIA_SOLID_EDGE_COM.md` e no `SeToolRunner`: membro que não existe na typelib é assinatura inventada | ✅ 2026-11-30, em todo o `src/` (não só o `SeToolRunner`): identificador que só aparece depois de `.`, fora do índice da typelib (`scripts/index/members.txt`), dos nomes públicos do .NET e do nosso código. Achados: (1) `ProbingFaceColorReader` sondava `FaceColor`/`DiffuseColor`/`StyleTables`, que não existem — classe sem uso, removida (o leitor de verdade é o `FaceStyleColorReader`); (2) "`PartDocument.Body`" na MEMORIA, no `INTER-PART.md` e na skill — `PartDocument` não tem `Body`; era `Models.Item(1).Body`, corrigido. O resto era namespace, tipo do interop ou nome de enum. Na MEMORIA, `Tipo.Membro` conferido contra o tipo: só sobra `Diffuse{Red,Green,Blue}` (abreviação, existe) |
 | C2 | `SKILL.md` aponta a fonte para `E:\Code\AutoEDM`; nesta máquina é `U:` (afeta o `diff` de sincronização) | ✅ a fonte é "`.claude\skills\solid-edge-com` no checkout do AutoEDM" e o `diff` a acha por `git rev-parse --show-toplevel` (vale em E: e U:) |
 | C3 | Seção curta "dirigir a SE pela ponte AutoEDM": `se_status` primeiro, ambiente, `se_captura`, limites de A4/B3 | ✅ `SKILL.md` "Driving SE through the AutoEDM bridge (MCP)": status, ambiente, olhos e mãos, `Face[]` fora do processo, as três recusas, timeout = aviso modal, contexto sem clique |
 
