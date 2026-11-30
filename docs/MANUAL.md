@@ -352,9 +352,9 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 **Trava do destino de gravação (2026-11-30, `Mcp/SavePathGuard.cs`):** `se_com_chamar` com membro `SaveAs*` ou `SaveCopyAs*` e 1º argumento texto confere o destino antes: caminho completo, nome de arquivo válido e **pasta existente**. Para uma pasta que não existe, a SE abre o aviso modal "Caminho não encontrado" e a ponte só volta no timeout (300 s), com o CAD parado até alguém clicar OK.
 
-## 2.3 Referência das 38 ferramentas
+## 2.3 Referência das 48 ferramentas
 
-19 de leitura, 19 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
+24 de leitura, 24 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
 
 > **Criar eletrodos inteligente (2026-11-12).** `se_criar_eletrodos` (e o botão) agora: em PEÇA cria a montagem `<código>_EDM.asm` (origem na face de fechamento e no centro da peça); acha a queima em todas as peças — rosa "17 - EROS. CAVIDADES" (Ra 1,6), cores de Ra e roxo "16" que a fresa não faz (Ra 3,2); divide por aresta compartilhada, une o que cabe num perfil de cobre e dobra geometria idêntica; com `confirmar` constrói cada eletrodo como SÓLIDO (prisma sobre a pegada − corpo da peça até o plano exato de fechamento, e um pescoço RETO de 1 mm: a seção da ponta no fechamento extrudada na vertical) mais faixa, bloco e fixação. Argumentos: `confirmar`, `margemMm` (1), `unir` (true), `folgaUniaoMm` (5), `roxoNaoFresavel` (true). Só AVISA quando o eletrodo não é fresável; dividir, corte a fio, GAP e pintura ainda não estão no fluxo. Estado, rota e regras: `docs/PLANO_CRIAR_ELETRODOS.md`.
 
@@ -411,6 +411,8 @@ Cada primitiva (`kind` e `heightMm` obrigatórios): `kind` `"caixa"`/`"cilindro"
 
 **`se_exportar_perfis_wedm`** — peça síncrona **já salva**. Grava um `.igs` por altura Z ao lado da peça. **Escreve em disco, não altera o modelo.**
 
+**`se_dxf_cnc`** — o botão DXF CNC (seção 4.5f). Peça/chapa ativa, ou montagem com ocorrências selecionadas. Grava um `.dxf` por chapa em `CORTES CNC` ao lado do documento. **Escreve em disco, não altera o modelo.**
+
 ### 2.3.1 Os botões da ribbon e a troca de ambiente
 
 Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a borda muda: onde o botão abre janela ou pergunta Sim/Não, a ferramenta recebe a resposta como argumento. Nada abre diálogo. Fonte: `Mcp/SeToolRunner.Buttons.cs`.
@@ -425,6 +427,7 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 | `se_lista_modificacoes` | Lista de modificações | montagem | não | — (só a varredura; o .xlsx fica na janela) |
 | `se_ficha` | Ficha (spec-sheet) | montagem | arquivos | — |
 | `se_desenho_dobra` | Des. 2D › Chaparia | chapa (`.psm`) salva | sim (desenho novo; padrão plano se faltar) | — |
+| `se_dxf_cnc` | DXF CNC | peça/chapa salva, ou montagem salva + ocorrências | arquivos | — |
 | `se_criar_base` | Criar Base | peça **síncrona** | sim | `apenasPlanejar`, `material`, `blank` (nº da lista), `afastamentoMm`, `alturaMm`, `fixacao`, `faixa` |
 | `se_unir_superficies` | Unir superfícies | peça **síncrona** | sim | — |
 | `se_aplicar_gap` | Aplicar GAP | peça **ordenada** | sim | `ra` — omitido = o Ra gravado na peça |
@@ -524,6 +527,8 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 | 14 | Alojamento de anel | Molde | peça | **ORDENADO** |
 | 18 | Curvas das superfícies | WEDM | peça | **SÍNCRONO** |
 | 17 | Exportar perfis (IGES) | WEDM | peça | **SÍNCRONO** |
+| 30 | Des. 2D | Desenho | peça ou chapa | qualquer |
+| 36 | DXF CNC | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
 | 28 | Malha → sólido | Eng. Reversa | peça (com corpo de malha) | qualquer — cria peça nova **ordenada** |
 | 19 / 21 / 22 / 23 / 20 | Ligar ponte / Status / Liberar escrita / Somente leitura / Desligar | MCP | — | — |
 
@@ -839,6 +844,28 @@ O botão abre a escolha **Torno / Chaparia (dobra)** com a opção do documento 
 | Conferência | cliques alinhados (mesma altura / mesma abscissa), depois linha ↔ ponto final; aceita só \|valor − esperado\| ≤ 0,02 mm **e** a linha de cota no alvo e no eixo certo | `PickOrder`, `DimWriter` |
 
 Chapa dobrada modelada como peça comum (`.par`, sem recurso de chapa) não planifica — refazer como `.psm`.
+
+## 4.5f DXF CNC — id 36 (peça, chapa ou montagem)
+
+DXF de corte para fresadora de chapa plástica com canais de encaixe — trazido da revisão PVC/PC do SaltSpray
+(2026-11-24), onde gerou os 29 arquivos de `4- CORTES CNC`. Código: `Drawing/PlateCncDxfExporter.cs` (COM) e
+`Drawing/PlateCncDxf.cs` (regras puras, cobertas por `PlateCncDxfTests`). Só lê o modelo.
+
+| Passo | Regra / valor | Onde |
+|---|---|---|
+| Quais peças | peça/chapa ativa = ela, quantidade 1; montagem = arquivos das ocorrências selecionadas (subconjunto selecionado = todas as peças dele), quantidade = ocorrências na montagem inteira, filho × pai em cada nível | `ExportActive`, `CountOccurrences` |
+| É chapa? | espessura = menor lado da caixa; recusa se espessura > largura / 3 ou se não há face plana nas duas pontas da espessura | `Analyze` |
+| Canal | face plana paralela entre as duas extremas; abre para o lado da normal (`Face.GetNormal` no meio do parâmetro); profundidade medida dessa face | `Analyze` |
+| Parede de canal | laço do fundo entra no canal se alguma aresta é coberta por face lateral que **sobe** do fundo para a abertura; furo passante no fundo desce e fica fora (sem isso, o anel de 4 mm da 201.01 virava um rebaixo de 618 × 504) | `PlateCncDxf.IsGrooveWall` |
+| Contorno | todos os laços da face **inteira**, a do lado oposto aos canais — do lado dos canais a face sai partida em tiras quando o canal atravessa a peça | `Analyze` |
+| Vista | pelo lado dos canais (maioria); x = maior lado, y = normal × x; origem no canto mínimo | `Entities` |
+| Entidades | reta = LINE; 3 amostras sobre um círculo = ARC (anti-horário) ou CIRCLE; senão polilinha de 24 segmentos | `PlateCncDxf.FromSamples` |
+| Arquivo | R12 (AC1009), mm; camadas `CORTE` e `CANAL_PROF_<d>MM` (`CANAL_VERSO_PROF_` para canal do outro lado); nome `código - MATERIAL - esp mm - N pc.dxf`, `PC` → `POLICARBONATO`; pasta `CORTES CNC` ao lado do documento ativo | `PlateCncDxf.Write`, `FileName` |
+| Conferência | contorno do DXF contra a caixa da peça (±0,05 mm); diferença aparece no relatório | `Write` |
+
+Por que não `SaveAsFlatDXFEx`: com canais de profundidade parcial ele exporta uma tira só (301.03: 204 × 133 em
+vez de 204 × 300) ou, do lado inteiro, mistura furo passante e parede de canal nas camadas `UP_FEATURES`/
+`DOWN_FEATURES` e acrescenta linhas de centro — a fresa cortaria o que era para rebaixar.
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 

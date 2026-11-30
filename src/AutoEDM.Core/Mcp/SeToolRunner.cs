@@ -50,6 +50,7 @@ namespace AutoEDM.Mcp
                 { "se_coordenadas",          new Requirement(DocKind.Assembly, ModelingEnv.Any) },
                 { "se_curvas_superficies",   new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_exportar_perfis_wedm", new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
+                { "se_dxf_cnc",              new Requirement(DocKind.Any,      ModelingEnv.Any) },   // peça, chapa ou montagem com seleção
                 { "se_planos",               new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_reconhecer_malha",     new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_converter_malha",    new Requirement(DocKind.Part,     ModelingEnv.Any) },
@@ -203,6 +204,7 @@ namespace AutoEDM.Mcp
                 case "se_coordenadas": return Coordinates(app, doc);
                 case "se_curvas_superficies": return SurfaceRimCurves(doc, captured);
                 case "se_exportar_perfis_wedm": return ExportWedm(doc, captured);
+                case "se_dxf_cnc": return DxfCnc(doc);
                 case "se_reconhecer_malha": return RecognizeMesh(doc, argsJson);
                 case "se_converter_malha": return MeshToSolid(app, doc, argsJson);
                 default:
@@ -945,6 +947,28 @@ namespace AutoEDM.Mcp
             foreach (WedmLevelFile f in r.Files) sb.AppendLine("  " + Describe(f));
             if (r.Read != null) sb.AppendLine($"\nCurvas lidas: {DescribeRead(r.Read)}");
             sb.AppendLine("\nDetalhe por curva no log ('se_log').");
+            return sb.ToString();
+        }
+
+        private static string DxfCnc(dynamic doc)
+        {
+            AutoEDM.Drawing.PlateCncDxfResult r = AutoEDM.Drawing.PlateCncDxfExporter.ExportActive((object)doc);
+            var sb = new StringBuilder();
+            if (!r.Ok) sb.AppendLine("Nenhum DXF gravado: " + r.Message);
+            else
+            {
+                sb.AppendLine($"{r.Files.Count} DXF gravado(s) em {r.Folder}");
+                foreach (AutoEDM.Drawing.PlateCncFile f in r.Files)
+                    sb.AppendLine($"  {System.IO.Path.GetFileName(f.Path)} — contorno {f.OutlineLengthMm:0.##} x {f.OutlineWidthMm:0.##} mm " +
+                                  $"({(f.OutlineMatches ? "confere com o 3D" : "DIFERE do 3D")}), {f.CutEntities} de corte, " +
+                                  $"{f.GrooveEntities} de canal{(f.GrooveLayers.Count > 0 ? " em " + string.Join(", ", f.GrooveLayers) : "")}" +
+                                  (f.Replaced ? " (substituído)" : ""));
+            }
+            if (r.Skipped.Count > 0)
+            {
+                sb.AppendLine("Ficaram de fora:");
+                foreach (string s in r.Skipped) sb.AppendLine("  " + s);
+            }
             return sb.ToString();
         }
 

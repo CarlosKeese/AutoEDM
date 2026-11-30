@@ -306,6 +306,20 @@ namespace AutoEDM.Mcp
                     "coordenadas da própria peça — retas e arcos exatos, B-splines com polos e nós originais, prontos para o " +
                     "Pitágoras. Rode 'se_curvas_superficies' antes se as curvas ainda não existirem."
             },
+            new ToolSpec
+            {
+                Name = "se_dxf_cnc",
+                Writes = true,
+                InputSchemaJson = NoArgs,
+                Description =
+                    "Botão 'DXF CNC'. GRAVA ARQUIVOS .dxf (não altera o modelo). PEÇA/CHAPA ativa: um DXF; MONTAGEM ativa: as " +
+                    "peças das ocorrências SELECIONADAS (subconjunto selecionado = todas as peças dele), com a quantidade " +
+                    "contada na montagem inteira. Pasta 'CORTES CNC' ao lado do documento, nome 'código - MATERIAL - esp mm - " +
+                    "N pc.dxf'. DXF R12 em mm gerado dos laços do modelo — camada CORTE = contorno e recortes passantes; " +
+                    "CANAL_PROF_<d>MM = cada canal de encaixe/rebaixo de profundidade parcial, fechado, visto pelo lado dos " +
+                    "canais. Peça que não é chapa plana é pulada e relatada. O contorno de cada arquivo é conferido contra a " +
+                    "caixa da peça."
+            },
 
             // ------------------------------------------ ambiente de modelagem (modo ESCRITA)
             new ToolSpec

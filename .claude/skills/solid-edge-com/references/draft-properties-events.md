@@ -488,3 +488,38 @@ is an alias of `Set-ItemProperty`; Windows PowerShell 5.1 reads a script without
 `ApplyMaterial(doc, name)` raises "value out of range" when the name is not in the ACTIVE library (the PanFlight
 library has INOX 304/310/420, no 316). Writing `Properties("MechanicalModeling").Item("Material").Value` as text works
 (`Properties.Save()` + `doc.Save()`), but the density stays the old material's.
+
+# Plastic plates with partial-depth grooves: CNC DXF and part drawings (SE 2023 v223, 2026-11-24)
+
+Measured revising the SaltSpray PVC/PC plates (29 parts, 10 with snap-fit grooves/rebates). Every DXF outline
+was checked against the 3D range and every dimension against the model.
+
+**`SaveAsFlatDXFEx` is unusable for 2.5D plates with blind features.**
+- From the grooved side, a groove that runs edge to edge splits the planar face into strips: the "largest face"
+  is ONE strip and the DXF is that strip (301.03: 204 x 133 instead of 204 x 300). From the full side the export
+  is complete but its layers mean nothing for a router: the through window and a groove wall both came in
+  `UP_FEATURES`, plus `DOWN_CENTERLINES` lines, and the extents were 0.325 mm larger than the part (301.01).
+- What works: write the R12 DXF from the model. `CORTE` = every loop of the full extreme planar face (outline +
+  through cuts). `CANAL_PROF_<d>MM` = the loops of each intermediate parallel planar face (groove floor) whose
+  edges are covered by a side face that RISES from the floor toward the opening; through-hole loops inside the
+  floor go DOWN and are left out (they are already in `CORTE`). Using only the floor's OUTER loop is wrong for
+  ring grooves: 201.01 would have been pocketed over 618 x 504 instead of a 4 mm ring.
+- Opening side = sign of the floor's normal along the thickness axis: `Face.GetParamRange` + `Face.GetNormal(1,
+  ref uv, ref n)` from C# `dynamic` works. In Windows PowerShell the `Plane` object from `Face.Geometry` exposes no
+  `GetNormal` ("não contém um método") — call it on the Face.
+- Edges sampled with `GetParamExtents` + `GetPointAtParam`; three samples on a circle → emit ARC/CIRCLE (CCW in a
+  right-handed view frame x = length, y = n × x), otherwise LINEs.
+
+**Part drawing of a grooved plate**
+- View from the groove side: `SetViewOrientation(n, lengthAxis)`; groove edges are then visible lines.
+- A groove through the edge splits the outline edges: the opposite edges of an overall dimension must OVERLAP,
+  otherwise `AddDistanceBetweenObjects` returns another distance (141/274 for a 204 width). Thickness in the
+  fold view: the two horizontals T·scale apart with the largest x overlap (tabs and notches break them).
+- Groove positions: baseline dims from the left/bottom edge to each distinct straight floor-edge coordinate,
+  verified to 0.02 mm; depth goes in a note (one value per part here).
+
+**Other facts from the same run**
+- `AssemblyDocument.Save()` on an assembly loaded only in context (701.asm under 700.asm) → `E_FAIL`;
+  `Documents.Open(path).Save()` on the same file works.
+- PanFlight Part custom property "Espessura do Material" is linked: writing it → `E_ACCESSDENIED`.
+- A draft script without `DisplayAlerts = false` hung > 10 min after `SaveAs` + PDF, on the draft `Close`.

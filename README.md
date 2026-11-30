@@ -127,6 +127,7 @@ A aba **AutoEDM** tem sete grupos. A coluna **Ambiente** é levada a sério: cad
 |---|---|---|
 | **Des. 2D** | qualquer | Pergunta que desenho criar, já marcando o do documento ativo. **Torno** (PEÇA torneada): vista lateral como no torno, cotas pela cor das faces, tolerâncias e GD&T. **Chaparia (dobra)** (CHAPA `.psm`): planificada deitada com comprimento, largura e a posição de cada dobra a partir da ponta, tabela de dobras (sequência, raio, ângulo, sentido Up/Down), peça dobrada na vista que mostra as dobras de perfil e na lateral, isométrica e a escala no carimbo; sem padrão plano, ele é criado. Toda cota é conferida contra o 3D. O desenho fica aberto, sem salvar. |
 | **Desenho de processo** | qualquer | Peças `_CDU`/`_CDT` vinculadas à original numa montagem em `02 - PROCESSO`. |
+| **DXF CNC** | qualquer | DXF de corte para fresadora de chapa plástica (PVC, policarbonato) com canais de encaixe. Peça ou chapa aberta = 1 arquivo; na montagem, as peças selecionadas (subconjunto = todas as dele), com a quantidade da montagem inteira. Pasta `CORTES CNC`, nome `código - MATERIAL - esp mm - N pc.dxf`. Camada `CORTE` = contorno e passantes; `CANAL_PROF_<d>MM` = cada canal/rebaixo fechado, visto pelo lado dos canais. Gerado dos laços do modelo, não da exportação plana da SE. Não altera o modelo. |
 
 ### WEDM — documento de peça
 
@@ -214,9 +215,9 @@ pipe a cada chamada: se a SE fechar e voltar, a próxima ferramenta reconecta se
 | **Somente leitura** | Revoga a escrita na hora; as ferramentas de leitura seguem funcionando. |
 | **Desligar ponte** | Derruba o pipe. O agente passa a receber a instrução de pedir a você para religar. |
 
-O catálogo tem 32 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
+O catálogo tem 48 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
 `se_medir_selecao`, `se_analisar_z`, `se_coordenadas`, `se_planos`, `se_reconhecer_malha` e
-`se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies` e `se_exportar_perfis_wedm`. Além
+`se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies`, `se_exportar_perfis_wedm` e `se_dxf_cnc`. Além
 delas, cada botão da ribbon tem a sua ferramenta (`se_criar_eletrodos`, `se_criar_base`,
 `se_aplicar_gap`, `se_alojamento_oring`...), com as perguntas das janelas viradas em argumentos,
 e `se_trocar_ambiente` alterna a peça entre síncrono e ordenado. Só os botões do grupo MCP ficam
@@ -525,6 +526,7 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Eng. Reversa: malha → sólido | ✅ **5 de 6 malhas reais exatas (2026-10-10)** — plano, cilindro, cone, toro e esfera reconhecidos; faixas Z + correções por revolução/extrusão; conferido por desvio geométrico. 🚧 concordância orgânica (forma livre) ainda diverge |
 | Des. 2D › Torno (peça torneada pelas cores) | 🚧 construído, validado pela sonda externa; falta o botão real |
 | Des. 2D › Chaparia (planificada, posição das dobras, tabela de dobras) | 🚧 construído (2026-11-12); a receita foi validada no SE por script em três chapas reais do SaltSpray (502.02, 501.02, 502.01) — falta o botão real |
+| DXF CNC de chapa plástica com canais (camadas CORTE / CANAL_PROF) | 🚧 receita validada no SE por script em 29 chapas reais do SaltSpray (2026-11-24, contorno conferido contra o 3D em todas); botão e `se_dxf_cnc` construídos — falta o 1º clique no botão real |
 | Orquestrador completo ("gerar todos os eletrodos") | 📋 planejado |
 
 Legenda: ✅ funcionando · 🚧 em andamento · 📋 planejado.

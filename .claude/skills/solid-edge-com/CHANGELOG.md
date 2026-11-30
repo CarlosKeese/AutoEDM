@@ -52,6 +52,13 @@ are radians, the degree properties stay a measured exception. `references/connec
 deliberately differs from the Siemens sample (that one retries only RETRYLATER, unbounded, and swaps
 the HRESULT labels). `SKILL.md`: mirror-sync paths updated (source is now `E:\Code\AutoEDM`).
 
+## 2026-11-24 — CNC DXF from the model for grooved plastic plates
+
+`references/draft-properties-events.md`: `SaveAsFlatDXFEx` splits a grooved face into strips and mixes through
+cuts with groove walls in its layers; write the DXF from face loops instead (CORTE / CANAL_PROF by "wall rises
+toward the opening"); overlapping-edge rule for dimensions on grooved plates; in-context assembly `Save()` E_FAIL;
+linked "Espessura do Material".
+
 ## 2026-11-23 — Properties.Item crash in FWKAUTO
 
 `references/draft-properties-events.md` + `SKILL.md`: `Properties.Item(0)` or a missing set dereferences NULL in

@@ -56,6 +56,7 @@ namespace AutoEDM.AddIn
         // ids 6, 8, 9, 13, 15 e 24 (Inspecionar, gravador, sondas de rosca, inter-part e malha) foram
         // aposentados em 2026-11-09: viraram ferramentas MCP (se_inspecionar_selecao, se_gravador_*, se_sonda_*).
         private const int CmdAlivioExtratores = 35;  // MOLDE: alívio nos furos de extrator que abrem na face clicada (PEÇA ordenada)
+        private const int CmdDxfCnc = 36;            // DESENHO: DXF de corte CNC de chapa plástica, canais em camada própria
 
         public ElectrodeRibbon() : base()
         {
@@ -101,6 +102,7 @@ namespace AutoEDM.AddIn
                 case CmdDesenhoProcesso: DesenhoProcesso(); break;
                 case CmdPortaMolde: PortaMolde(); break;
                 case CmdAlivioExtratores: AlivioExtratores(); break;
+                case CmdDxfCnc: DxfCnc(); break;
             }
         }
 
@@ -1098,6 +1100,54 @@ namespace AutoEDM.AddIn
             });
         }
 
+        /// <summary>
+        /// Botão "DXF CNC" do grupo Desenho (revisão PVC/PC do SaltSpray, 2026-11-24): DXF de corte para a
+        /// fresadora, gerado dos laços do modelo — CORTE (contorno + passantes) e CANAL_PROF_&lt;d&gt;MM (canais
+        /// de encaixe e rebaixos), visto pelo lado dos canais. Peça aberta = 1 arquivo; montagem = as peças
+        /// selecionadas, com a quantidade da montagem inteira. Não altera o modelo.
+        /// </summary>
+        private void DxfCnc()
+        {
+            const string title = "AutoEDM — DXF CNC";
+            Run(CmdDxfCnc, (connector, doc, p) =>
+            {
+                Drawing.PlateCncDxfResult r = Drawing.PlateCncDxfExporter.ExportActive((object)doc);
+                var sb = new System.Text.StringBuilder();
+                if (!r.Ok)
+                {
+                    sb.AppendLine(r.Message);
+                    foreach (string s in r.Skipped) sb.AppendLine("   " + s);
+                    MessageBox.Show(sb.ToString(), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                sb.AppendLine($"{r.Files.Count} DXF gravado(s) em:");
+                sb.AppendLine(r.Folder);
+                sb.AppendLine();
+                bool attention = r.Skipped.Count > 0;
+                foreach (Drawing.PlateCncFile f in r.Files)
+                {
+                    string canais = f.GrooveLayers.Count == 0 ? "sem canais" : string.Join(", ", f.GrooveLayers);
+                    string check = f.OutlineMatches ? "" : $"  — ATENÇÃO: contorno {f.OutlineLengthMm:0.##} x {f.OutlineWidthMm:0.##} difere do 3D";
+                    if (!f.OutlineMatches) attention = true;
+                    sb.AppendLine($"   {System.IO.Path.GetFileName(f.Path)}  —  {canais}{(f.Replaced ? " (substituído)" : "")}{check}");
+                }
+                if (r.Skipped.Count > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("Ficaram de fora:");
+                    foreach (string s in r.Skipped) sb.AppendLine("   " + s);
+                }
+                sb.AppendLine();
+                sb.AppendLine("Camadas: CORTE = contorno e recortes passantes; CANAL_PROF_<d>MM = canal/rebaixo a usinar com profundidade d, visto pelo lado dos canais.");
+                sb.AppendLine();
+                sb.Append("Abrir a pasta?");
+                if (MessageBox.Show(sb.ToString(), title, MessageBoxButtons.YesNo,
+                        attention ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.Yes)
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{r.Files[0].Path}\"");
+            });
+        }
+
         /// <summary>Folha de dados (spec-sheet) por eletrodo (.txt + .csv). Somente leitura.</summary>
         private void GerarSpecSheet()
         {
@@ -1688,6 +1738,9 @@ namespace AutoEDM.AddIn
                 // Desenho 2D: só LÊ a peça e cria um DOCUMENTO NOVO (.dft). Não cria recurso na peça,
                 // então qualquer ambiente serve.
                 { CmdDesenho2D,           new CommandSpec("DES. 2D",DocKind.PartOrSheetMetal, ModelingEnv.Any) },
+                // DXF CNC: só LÊ a geometria e grava .dxf. Peça/chapa aberta ou peças selecionadas na
+                // montagem — o tipo é conferido no próprio comando.
+                { CmdDxfCnc,              new CommandSpec("DXF CNC (chapa plástica com canais)", DocKind.Any, ModelingEnv.Any) },
                 // WEDM: só LÊ as curvas e grava .igs. Síncrono porque é onde o Carlos prepara os perfis.
                 { CmdExportarPerfisWedm,  new CommandSpec("EXPORTAR PERFIS WEDM (IGES por Z)", DocKind.Part, ModelingEnv.Synchronous) },
                 // Cria curva derivada a partir das arestas das superfícies: mesmo ambiente do
