@@ -849,7 +849,7 @@ Chapa dobrada modelada como peça comum (`.par`, sem recurso de chapa) não plan
 
 DXF de corte para fresadora de chapa plástica com canais de encaixe — trazido da revisão PVC/PC do SaltSpray
 (2026-11-24), onde gerou os 29 arquivos de `4- CORTES CNC`. Código: `Drawing/PlateCncDxfExporter.cs` (COM) e
-`Drawing/PlateCncDxf.cs` (regras puras, cobertas por `PlateCncDxfTests`). Só lê o modelo.
+`Drawing/PlateCncDxf.cs` (regras puras, cobertas por `PlateCncDxfTests`). Só lê o modelo. Botão validado no SE em 2026-11-30.
 
 | Passo | Regra / valor | Onde |
 |---|---|---|

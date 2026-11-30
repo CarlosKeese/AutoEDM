@@ -526,7 +526,7 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Eng. Reversa: malha → sólido | ✅ **5 de 6 malhas reais exatas (2026-10-10)** — plano, cilindro, cone, toro e esfera reconhecidos; faixas Z + correções por revolução/extrusão; conferido por desvio geométrico. 🚧 concordância orgânica (forma livre) ainda diverge |
 | Des. 2D › Torno (peça torneada pelas cores) | 🚧 construído, validado pela sonda externa; falta o botão real |
 | Des. 2D › Chaparia (planificada, posição das dobras, tabela de dobras) | 🚧 construído (2026-11-12); a receita foi validada no SE por script em três chapas reais do SaltSpray (502.02, 501.02, 502.01) — falta o botão real |
-| DXF CNC de chapa plástica com canais (camadas CORTE / CANAL_PROF) | 🚧 receita validada no SE por script em 29 chapas reais do SaltSpray (2026-11-24, contorno conferido contra o 3D em todas); botão e `se_dxf_cnc` construídos — falta o 1º clique no botão real |
+| DXF CNC de chapa plástica com canais (camadas CORTE / CANAL_PROF) | ✅ botão validado no SE (2026-11-30); receita conferida antes por script em 29 chapas reais do SaltSpray (2026-11-24, contorno contra o 3D em todas) |
 | Orquestrador completo ("gerar todos os eletrodos") | 📋 planejado |
 
 Legenda: ✅ funcionando · 🚧 em andamento · 📋 planejado.
