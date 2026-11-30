@@ -182,7 +182,6 @@ namespace AutoEDM.Assembly
                         else coll.ReorderOccurrence(occs[want], occs[order[pos - 1]], After);
                         current.Remove(want);
                         current.Insert(pos, want);
-                        r.Moves++;
                     }
                     catch (Exception ex)
                     {
@@ -200,6 +199,9 @@ namespace AutoEDM.Assembly
                     r.After = now;
                     return r;
                 }
+                // Mesma conta do plano (posições que mudaram), não o nº de chamadas de reordenar:
+                // no 1º teste o plano disse 6 e a execução 4 para a mesma montagem (2026-11-30).
+                r.Moves = r.Before.Where((n, k) => n != r.After[k]).Count();
                 r.Ok = true;
             }
             catch (Exception ex) { r.Error = ex.GetBaseException().Message; }

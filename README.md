@@ -520,11 +520,12 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Alívio de extratores (furos da face, guia pela convenção) | ✅ validado no SE (2026-11-09, MD-15428) — grupos num recurso só, presos aos furos |
 | Aplicar GAP (offset + cor + nome da feature) | 🚧 corrigido, aguardando confirmação final no SE |
 | Duplicar eletrodo p/ o próximo Ra | 🚧 construído, aguardando validação no SE |
-| Copiar superfícies (Inter-Part Copy) | 🚧 só funciona em edição em contexto (in-place) |
+| Copiar superfícies (Inter-Part Copy) | 🚧 pela API só a rota do arquivo (`CopyConstructions`), já usada no Criar eletrodo (manual); a cópia direta (`CopySurfaces.Add`) dá E_FAIL mesmo em edição em contexto (medido em 2026-11-30) |
 | Rosca física no furo M6 | 🚧 sonda de diagnóstico pronta; receita definitiva em aberto |
 | Ponte MCP (Claude Code dirige a Solid Edge) | ✅ **validada no SE em 2026-09-18** — 1º run com o CAD aberto: leitura, planos, árvore e modelagem por primitivas sobre COM real. **2026-11-10:** ferramentas de autonomia (captura de tela, documentos, seleção, leitura e chamada livres da API COM) testadas contra o SE vivo; falta o 1º run pela ponte |
 | Eng. Reversa: malha → sólido | ✅ **5 de 6 malhas reais exatas (2026-10-10)** — plano, cilindro, cone, toro e esfera reconhecidos; faixas Z + correções por revolução/extrusão; conferido por desvio geométrico. 🚧 concordância orgânica (forma livre) ainda diverge |
-| Des. 2D › Torno (peça torneada pelas cores) | 🚧 construído, validado pela sonda externa; falta o botão real |
+| Ordenar PathFinder (ordem natural pelo código: .99 < .100 < .1000) | ✅ validado no SE em 2026-11-30 (montagem de teste, árvore lida de volta) |
+| Des. 2D › Torno (peça torneada pelas cores) | ✅ validado no SE (botão em 2026-10-19; de novo em 2026-11-30 num pino escalonado de teste) |
 | Des. 2D › Chaparia (planificada, posição das dobras, tabela de dobras) | 🚧 construído (2026-11-12); a receita foi validada no SE por script em três chapas reais do SaltSpray (502.02, 501.02, 502.01) — falta o botão real |
 | DXF CNC de chapa plástica com canais (camadas CORTE / CANAL_PROF) | ✅ botão validado no SE (2026-11-30); receita conferida antes por script em 29 chapas reais do SaltSpray (2026-11-24, contorno contra o 3D em todas) |
 | Orquestrador completo ("gerar todos os eletrodos") | 📋 planejado |
