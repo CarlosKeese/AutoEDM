@@ -81,7 +81,7 @@ Esta é a parte que importa.
 | **`Face.GetReferenceKey` → `Occurrence.CreateTopologyReference`** | `MEMORIA_SOLID_EDGE_COM.md:236-238` chama de **"a alternativa mais promissora ao Inter-Part Copy"**. `grep` no `src/`: **zero ocorrências**. Escrito, priorizado, abandonado sem uma execução |
 | **`CreateReference2(Object: IDispatch, Entity)`** | Irmão do único método que funcionou. A diferença (`Occurrence*` tipado vs `IDispatch` genérico) é exatamente o que costuma resolver `E_NOINTERFACE`. Nunca chamado |
 | **Reaproveitar as 124 `Reference` que `CreateReference` criou** | Foram alimentadas só em `IPC.Add`/`Add2`/`CopySurfaces`. Nunca em `CopyConstructions`, `AddCopiedPart` ou `CreateTopologyReference` |
-| **Faces de `Occurrence.Body`** | As 124 faces sempre saíram de `PartDocument.Body` — espaço da **peça** (`FaceSelector.cs:38,334,380`). `Occurrence.Body` (espaço da **montagem**) existe no dump e nunca foi usado. Para uma API "inter-part dentro da montagem", é a variante mais barata que sobrou |
+| **Faces de `Occurrence.Body`** | As 124 faces sempre saíram de `PartDocument.Models.Item(1).Body` — espaço da **peça** (`FaceSelector.cs:38,334,380`). `Occurrence.Body` (espaço da **montagem**) existe no dump e nunca foi usado. Para uma API "inter-part dentro da montagem", é a variante mais barata que sobrou |
 | **`Constructions.CopyConstructions.Add(FileName, …, CopyColors)`** | A coleção existe (`AutoEDM 008.log:40`) e **nunca foi chamada**. É a única rota que lê de **arquivo** — dispensa in-place por construção — e a única com `CopyColors` |
 | **`Models.AddCopiedPart` / `AddCopiedPartEx`** | Assinaturas capturadas ao vivo em `AutoEDM 008.log:31,37`. Nunca chamadas. Recomendadas em `recomendacoes_arquitetura.md:43-49` |
 | **`Models.AddBodyByTag(tag)`** | Se a tag do Parasolid valer na **sessão** e não só no documento, atravessa documentos sem arquivo nenhum. Teste de 5 linhas |
@@ -197,7 +197,7 @@ A sonda (`InterPartProbe`, botão "Sonda inter-part") cobre 1 a 5 numa rodada.
 1. **Estado** — `ActiveDocument.Type` + `InPlaceActivated` na peça **e** na montagem.
 2. **`CopyConstructions` por arquivo**, em ordenado e em síncrono, com histograma
    de cores depois (é ele que prova o `CopyColors`).
-3. **Faces de `Occurrence.Body`** contra o controle de `PartDocument.Body`. Erro
+3. **Faces de `Occurrence.Body`** contra o controle de `PartDocument.Models.Item(1).Body`. Erro
    **diferente** é a pista que interessa.
 4. **`GetReferenceKey` → `CreateTopologyReference`.**
 5. **`CreateReference2`** e **`AddBodyByTag`.**
@@ -255,7 +255,7 @@ Com isso deu para repetir a cópia no estado que faltava. Montagem descartável:
 
 | Chamada no alvo em contexto | Resultado |
 |---|---|
-| `CopySurfaces.Add(6, Face[])`, faces de `PartDocument.Body` da fonte | **`E_FAIL`**, `Constructions.Count = 0` |
+| `CopySurfaces.Add(6, Face[])`, faces de `PartDocument.Models.Item(1).Body` da fonte | **`E_FAIL`**, `Constructions.Count = 0` |
 | `Occurrence.Body` da fonte | **`E_FAIL`** ao ler |
 
 Conclusão: o E_FAIL das rodadas 1–2 não vinha de estar fora de contexto. O que funcionava "nas mãos do

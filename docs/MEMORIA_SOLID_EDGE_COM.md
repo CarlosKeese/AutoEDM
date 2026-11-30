@@ -197,7 +197,7 @@ peça com `InPlaceActivated = True` (título "B6_alvo.par … em B6_teste.asm").
 `ISEApplicationEvents.BeforeCommandRun`/`AfterCommandRun` (fora do processo, com bomba de mensagens)
 enquanto o Carlos clicava "Editar": entrar = 57872; sair = 45000 (seleção) → 40552 (fora do typelib) →
 40013. **Testado em seguida (mesmo dia):** com a peça-alvo de verdade em contexto, o `CopySurfaces.Add`
-inter-part (§4) continua dando **E_FAIL** — `Face[]` tipado das 6 faces de `PartDocument.Body` de outra
+inter-part (§4) continua dando **E_FAIL** — `Face[]` tipado das 6 faces de `PartDocument.Models.Item(1).Body` de outra
 ocorrência; `Occurrence.Body` também dá E_FAIL; nada criado. Estar em contexto NÃO era o que faltava; a rota
 continua sendo a do arquivo (`CopyConstructions.Add`, `docs/INTER-PART.md` §8). Nesse estado `Documents` só
 lista a montagem; a peça vem de `ActiveDocument`.

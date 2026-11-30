@@ -100,7 +100,7 @@ Verify every numeric value against the dump for your own version before trusting
   assembly — the part is reachable through `ActiveDocument`.
   **Being in context does NOT unlock inter-part copy** (measured 2026-11-30, out of process, target
   part really in context): `CopySurfaces.Add(6, Face[] typed)` with the faces of ANOTHER occurrence's
-  `PartDocument.Body` → `E_FAIL`, nothing created; `Occurrence.Body` → `E_FAIL`. Use the file route
+  `PartDocument.Models.Item(1).Body` → `E_FAIL`, nothing created; `Occurrence.Body` → `E_FAIL`. Use the file route
   (`CopyConstructions.Add`, below).
 - **Inter-Part Copy via COM is effectively blocked** (confirmed over ~11 runs). Because you
   can't get truly in-place, `Constructions.CopySurfaces.Add` behaves as **intra-part**

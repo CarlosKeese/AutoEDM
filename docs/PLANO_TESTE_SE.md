@@ -193,7 +193,7 @@ Envie os arquivos `.txt` para análise.
 Assim que os Testes A e B passarem, fixamos:
 
 1. `FaceSelector.ForcedFaceQueryType`
-2. `ProbingFaceColorReader` → leitor direto simplificado
+2. ~~`ProbingFaceColorReader`~~ → leitor direto: feito (`FaceStyleColorReader`; o sondador saiu no C1, 2026-11-30)
 
 Assim que o Teste C passar, destravamos:
 

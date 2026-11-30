@@ -9,7 +9,7 @@ namespace AutoEDM.Selection
     /// exact COM property path for a per-face color differs between Solid Edge
     /// versions and between "Face Style" vs "Face Color Override" workflows. When
     /// you validate against a real SE 2023/2026 install, lock the working path
-    /// into <see cref="ProbingFaceColorReader"/> (or write a dedicated reader).
+    /// into a dedicated reader (today: <see cref="FaceStyleColorReader"/>).
     /// </summary>
     public interface IFaceColorReader
     {
