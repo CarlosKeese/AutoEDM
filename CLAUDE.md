@@ -53,6 +53,7 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 | Porta-molde | `docs/PLANO_MOLDE.md` |
 | "Criar Eletrodos" inteligente: diagnóstico, rota provada e decisões em aberto | `docs/PLANO_CRIAR_ELETRODOS.md` |
 | Validações pendentes no SE | `docs/PLANO_TESTE_SE.md` |
+| Servidor MCP x spec 2026-07-28, testes de otimização do MCP e da skill | `docs/PLANO_TESTE_MCP.md` |
 
 Desatualizados (não confiar sem conferir): `docs/PROJECT.md` (roadmap de julho/2026) e a seção in-place de
 `docs/COM_INTEGRATION.md` (`Occurrence.Activate = true` foi refutado).

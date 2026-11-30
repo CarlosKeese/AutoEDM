@@ -1,0 +1,76 @@
+# Plano de testes — servidor MCP e skill (2026-11-30)
+
+Avaliação do servidor depois da revisão **2026-07-28** do MCP (`src/AutoEDM.Mcp/McpProtocol.cs`, commit `158851c`)
+e testes propostos para otimizar o servidor e a skill `solid-edge-com`. Arquitetura e travas: `docs/MANUAL.md` §2.2.
+
+## 1. Conferência com a spec publicada
+
+Fonte: modelcontextprotocol.io/specification/2026-07-28 (basic, versioning, stdio, tools, caching, changelog).
+
+**Conforme:** `_meta` obrigatório por pedido (`io.modelcontextprotocol/protocolVersion` e `.../clientCapabilities`,
+faltou = `-32602`); `server/discover` com `supportedVersions`, `capabilities`, `instructions`; `resultType: "complete"`
+em todo resultado; `serverInfo` em `result._meta["io.modelcontextprotocol/serverInfo"]`; `ttlMs` ≥ 0 e
+`cacheScope` `public`; `-32022` com `data.supported` / `data.requested`; `ping`, `initialize` e `logging/setLevel`
+fora da era nova; servidor de duas eras é permitido ("MAY implement both"); lote JSON-RPC recusado (a spec só
+admite mensagem única). Conferido também por processo real (stdio) com a ponte viva.
+
+**Desvios e lacunas:**
+
+| # | Ponto | Spec | Hoje |
+|---|---|---|---|
+| D1 | `arguments` que não é objeto | argumento inválido = resultado com `isError: true` | erro JSON-RPC `-32602` |
+| D2 | Cancelamento | servidor SHOULD parar o trabalho | laço sequencial: durante uma chamada (até 300 s) o stdin não é lido |
+| D3 | Progresso | `notifications/progress` quando o pedido traz `_meta.progressToken` | não enviado |
+| D4 | `clientInfo` / `logLevel` em `_meta` | clientInfo SHOULD vir em todo pedido | `clientInfo` registrado (B1): Claude Code 2.1.332 usa a era nova; `logLevel` ignorado |
+| D5 | Anotações | dicas não confiáveis, opcionais | só `readOnlyHint`/`openWorldHint`; escrita sem `destructiveHint` = cliente supõe destrutiva |
+| D6 | `structuredContent` / `outputSchema` | opcionais; com estruturado, repetir o JSON em texto | tudo em texto formatado |
+| D7 | `title` da ferramenta | opcional | ausente |
+
+Não confirmado no schema: os subcampos de `annotations` na revisão nova (o `schema.ts` não foi lido na íntegra).
+
+## 2. O que a experiência acrescenta
+
+- **Catálogo:** 48 ferramentas, `tools/list` = 62 KB (~14 mil tokens: 23 mil caracteres de descrição, 26 mil de
+  schema). No Claude Code as ferramentas MCP são adiadas e achadas por busca: o que mais conta é a descrição levar
+  à ferramenta certa. Maiores: `se_malha_para_solido` 1.534, `se_porta_molde` 937, `se_modelar` 914.
+- **Escrita automática:** com `McpAutoWrite` a ponte sobe já em escrita; para o cliente, a única distinção entre
+  ler e escrever passa a ser a anotação (D5).
+- **Peça em contexto:** Open/Close/SaveCopyAs com peça em edição em contexto já apagou o corpo do EE01.
+  `se_abrir_documento` / `se_fechar_documento` só avisam na descrição; o código não recusa (B3).
+- **FWKAUTO:** `PropertySets.Item(0)` ou conjunto inexistente desreferencia nulo no FWKAUTO.DLL (+0x7dc57).
+  Coberto pelo A4.
+- **Testar antes do deploy:** PowerShell 5.1 + `GetActiveObject` + `SeToolRunner` carregado de fora.
+
+## 3. Testes
+
+Situação: ✅ feito · 🔶 parcial · ⏳ pendente.
+
+### A — automáticos (sem SE)
+
+| # | Teste | Situação |
+|---|---|---|
+| A1 | Processo real: subir o `AutoEDM.Mcp.exe`, mandar as duas eras pelo stdin, conferir que o stdout só tem JSON de uma linha (log do Core não vaza) | ✅ `McpProcessTests` (2 casos: duas eras + notificações + ponte fora do ar + JSON inválido; `tools/list` em ASCII numa linha). Pipe sorteado por `AUTOEDM_BRIDGE_PIPE`: não toca a SE aberta |
+| A2 | Orçamento do catálogo: descrição ≤ ~1.200 caracteres e total ≤ ~15 mil tokens | ⏳ |
+| A3 | Nome no padrão da spec (1–128, `A-Za-z0-9_-.`), `inputSchema` objeto, sem parâmetro → `additionalProperties: false` (hoje passa; trava regressão) | ⏳ |
+| A4 | `PropertySets.Item` com índice fora de 1..Count ou nome inexistente é recusado antes da SE, em `se_com_ler`, `se_com_chamar` (membro `Item`), `{"ref": …}` e `se_selecionar` | ✅ `ComPath.SafeItem`, `ComPathTests` (7 casos); validado ao vivo em 2026-11-30 numa peça nova não salva (`Item(0)`, `[99]`, nome inexistente recusados; `MechanicalModeling` e `SummaryInformation` achados; 0 APPCRASH, 0 dump) |
+
+### B — ao vivo na SE (pela ponte, peça de teste descartável, limpar no fim)
+
+| # | Teste | Decide | Situação |
+|---|---|---|---|
+| B1 | Registrar no stderr a era e o `clientInfo` do 1º pedido; ler no log do Claude Code | se cache/`resultType` têm efeito | ✅ `McpProtocol.Announce` (2 testes) → `%LOCALAPPDATA%\AutoEDM\logs\mcp-servidor.log`. Medido em 2026-11-30: **Claude Code 2.1.332 fala a era NOVA (2026-07-28, sem handshake)** — `resultType`, `_meta` e as dicas de cache estão em uso; a era antiga fica só para outros clientes |
+| B2 | Ferramenta longa + cancelar (Esc); medir quando o pedido seguinte é atendido | ler o stdin em thread própria + progresso (D2, D3) | ⏳ |
+| B3 | Montagem de teste com peça em edição em contexto: `se_fechar_documento`/`se_abrir_documento` na peça têm de RECUSAR. Antes, achar no dump/`apiq` a propriedade COM que indica a edição em contexto (regra de ouro) | trava no código | ✅ `InPlaceGuard` (13 testes); validado ao vivo em 2026-11-30: com B3_alvo.par em contexto (`InPlaceActivated = true` no ativo), `se_fechar_documento`, `se_abrir_documento` e `se_com_chamar` `Close`/`SaveCopyAs` recusados, nada alterado |
+| B6 | Verbo confiável para ENTRAR em contexto: não há método no typelib nem `DoVerb` em ocorrência. Gravar o ID do comando do botão "Editar" com `ApplicationEvents.BeforeCommandRun(id)` (dispid 10) e repetir com `Application.StartCommand(id)` (dispid 79) depois de selecionar a ocorrência | testes de contexto sem clique do usuário; recurso de edição em contexto pelo agente | ⏳ |
+| B4 | 10 pedidos típicos ("medir espessura", "eletrodo da cavidade", "DXF da chapa"…): a busca acha a ferramenta certa na 1ª? | quais descrições reescrever | ⏳ |
+| B5 | Piloto de `structuredContent` em `se_status` e `se_medir_selecao` | adotar ou não (D6) | ⏳ |
+
+### C — skill `solid-edge-com`
+
+| # | Teste | Situação |
+|---|---|---|
+| C1 | `apiq doc` em cada membro COM citado em `MEMORIA_SOLID_EDGE_COM.md` e no `SeToolRunner`: membro que não existe na typelib é assinatura inventada | ⏳ |
+| C2 | `SKILL.md` aponta a fonte para `E:\Code\AutoEDM`; nesta máquina é `U:` (afeta o `diff` de sincronização) | ⏳ |
+| C3 | Seção curta "dirigir a SE pela ponte AutoEDM": `se_status` primeiro, ambiente, `se_captura`, limites de A4/B3 | ⏳ |
+
+Ordem sugerida: segurança (A4 ✅, B3) → A1, B1 → B2, B4, B5 → C.

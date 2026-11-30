@@ -331,7 +331,9 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 | Versão do contrato | `1` — divergência é **recusada** com explicação | `BridgeProtocol.cs:34` |
 | Enquadramento | uma linha de JSON compacto por mensagem; texto multilinha viaja escapado | `BridgeProtocol.cs:36-45` |
 | Timeout de conexão | 3.000 ms | `BridgeClient.cs:26` |
-| Timeout de uma operação na SE | 120.000 ms | `McpBridgeHost.cs:29` |
+| Diagnóstico do cliente | 1 linha por era por processo (cliente, versão, revisão MCP) no stderr e em `%LOCALAPPDATA%\AutoEDM\logs\mcp-servidor.log` | `Program.cs` (`Note`) |
+| Pipe de teste | variável `AUTOEDM_BRIDGE_PIPE` troca o pipe (e desliga o arquivo acima) — usada pelo `McpProcessTests` | `Program.cs` |
+| Timeout de uma operação na SE | 300.000 ms (enquanto isso o servidor não lê o stdin: um `notifications/cancelled` só é visto depois) | `McpBridgeHost.cs:32` |
 
 **Serialização:** a thread do pipe fica **bloqueada** até a SE responder. É o desejado — nenhum agente consegue pedir duas modelagens ao mesmo tempo.
 
@@ -345,6 +347,8 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 2. **Nasce sempre em SOMENTE-LEITURA.** "Liberar escrita" pede confirmação, e o modo **volta a somente-leitura** quando a ponte é desligada ou a SE fecha.
 
 **Nenhuma ferramenta MCP alcança essa chave** — ela é só da ribbon. Um teste garante que *toda* ferramenta de escrita seja recusada em modo leitura, e que a recusa diga o que fazer.
+
+**Trava da edição em contexto (2026-11-30, `Mcp/InPlaceGuard.cs`):** enquanto o documento ativo ou qualquer aberto tiver `InPlaceActivated` (ou, na montagem, `ModelingInAssembly`) verdadeiro, `se_abrir_documento`, `se_fechar_documento` e `se_com_chamar` com membro `Open*`, `Close`, `SaveAs*` ou `SaveCopyAs*` são **recusados** — foi um SaveCopyAs + Open + Close de outro documento, com o EE01 em contexto, que apagou o corpo dele (2026-10-19). Ler continua liberado. Validado ao vivo com uma peça de teste editada em contexto.
 
 ## 2.3 Referência das 38 ferramentas
 
@@ -369,7 +373,7 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 | `se_documentos` | nada | — | documentos abertos: nome, tipo, caminho, alterado/não salvo, qual é o ativo |
 | `se_ativar_documento` | documento aberto | `nome` (nome, caminho ou índice) | troca o documento ativo (`Activate`) e confere se trocou |
 | `se_selecionar` | documento | `ocorrencias` (nome ou índice), `caminhos` (caminho COM), `limpar` (**true**) | monta o `SelectSet` sem clique do usuário; sem argumentos, limpa |
-| `se_com_ler` | nada | `caminho`, `profundidade` 0–2, `assinaturas` [nomes] | **leitura livre da API COM**: anda um caminho (`doc.Models.Item(1).Body.Faces(1).Count`) e devolve o valor, ou o tipo COM + identificador `$N`; com `profundidade`, propriedades e métodos; com `assinaturas`, os parâmetros reais do método. Só lê propriedade (e `Item`) — nenhum método é executado |
+| `se_com_ler` | nada | `caminho`, `profundidade` 0–2, `assinaturas` [nomes] | **leitura livre da API COM**: anda um caminho (`doc.Models.Item(1).Body.Faces(1).Count`) e devolve o valor, ou o tipo COM + identificador `$N`; com `profundidade`, propriedades e métodos; com `assinaturas`, os parâmetros reais do método. Só lê propriedade (e `Item`) — nenhum método é executado. **Trava do FWKAUTO (2026-11-30):** `Item` num `PropertySets` (`doc.Properties`), aqui e no `se_com_chamar`, nunca repassa a chave à SE — índice só em 1..Count, nome procurado percorrendo 1..Count por `Name`; `Item(0)`, fora da faixa ou conjunto inexistente é recusado com a lista dos que existem (`ComPath.SafeItem`), porque na SE isso desreferencia nulo no FWKAUTO.DLL |
 | `se_log` | nada | `linhas` int 1–2000, **padrão 200** | as últimas N linhas do log desta sessão da SE, e o caminho do arquivo |
 | `se_reconhecer_malha` | **peça** | ver abaixo | abre pela **identificação** (furos/pinos, raios, chanfros/cones, faces inclinadas, agrupados pela medida) e lista planos, cilindros, cones, toros e esferas ajustados sobre os triângulos, cada um com o **RMS do próprio ajuste**; a área que sobra como "livre" |
 | `se_malha_para_solido` | **peça** com corpo de malha | `corpo`, `construir`, `arredondarMm` (0,01; 0 desliga), `toleranciaCilindroMm` (0,005 — suba para malha de scanner), `direcao` (`auto`/`X`/`Y`/`Z`); **lote:** `corpos` (lista) ou `todos`, `montagem` (com `construir`: salva as peças e monta), `pasta` | identificação + direção de extrusão escolhida + plano 2,5D (níveis, contornos, correções de fronteira, volumes, **previsão do erro de forma**, avisos). Com `construir: true` (**exige escrita liberada**) cria a peça nova e devolve volume e **desvio geométrico** nos dois sentidos, com o veredito "exato" ou não |
