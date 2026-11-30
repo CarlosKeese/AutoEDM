@@ -189,6 +189,16 @@ Consequência: falta a API/gesto que realmente faz `ModelingInAssembly=True`. Ca
 `SelectSet` (interativo); ativar o `OccurrenceDocument` do eletrodo como janela de edição.
 `AssemblyDocument.EditAssembly`/`EditAssemblyWithOptions` editam a **montagem**, não a peça.
 
+**✅ ROTA ACHADA (2026-11-30, SE 2023 223.00.13.05, pela ponte, peça de teste vazia):** o gesto é um
+**comando**, não um método. Selecionar a ocorrência (`se_selecionar` / `SelectSet.Add`) e
+`Application.StartCommand(57872)` = `AssemblyEditActivateembeddedorlinkedobject` → o ativo vira a
+peça com `InPlaceActivated = True` (título "B6_alvo.par … em B6_teste.asm"). Sair:
+`StartCommand(40013)` = `PartFileCloseandReturn`. Descoberto gravando
+`ISEApplicationEvents.BeforeCommandRun`/`AfterCommandRun` (fora do processo, com bomba de mensagens)
+enquanto o Carlos clicava "Editar": entrar = 57872; sair = 45000 (seleção) → 40552 (fora do typelib) →
+40013. **Próximo teste:** refazer o `CopySurfaces.Add` inter-part (§4) DENTRO deste estado — a causa
+do E_FAIL era justamente nunca estar em contexto.
+
 Arquivo afetado: [`EditInPlaceScope.cs`](../src/AutoEDM.Core/Assembly/EditInPlaceScope.cs)
 (o comentário das linhas 11-14 está incorreto).
 

@@ -1,5 +1,14 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-30 — in-place edit by API; command recorder
+
+`references/api-signatures.md`: CORRECTED the claim "there is no reliable COM verb to enter part in-place
+edit" — select the occurrence and `Application.StartCommand(57872)` (`AssemblyEditActivateembeddedorlinkedobject`)
+enters it; `StartCommand(40013)` (`PartFileCloseandReturn`) leaves. Verified through the AutoEDM bridge on SE 2023
+with no click (`InPlaceActivated` true/false, window title). `references/draft-properties-events.md`:
+`BeforeCommandRun`/`AfterCommandRun` tested out of process — recording the command ID of a manual click is how a
+UI-only gesture becomes a replayable `StartCommand`.
+
 ## 2026-11-29 — articulated joints, assembly drawing, animation movie
 
 `references/assembly-relations.md`: `AxialRelation3d.FixedRotate` is born True (rigid joint, snaps the angle) —

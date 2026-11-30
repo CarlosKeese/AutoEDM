@@ -86,7 +86,18 @@ Verify every numeric value against the dump for your own version before trusting
   activates the occurrence (large-assembly memory management); it does **not** enter
   part-edit-in-place. The authoritative signals are `AssemblyDocument.ModelingInAssembly`
   and `.InPlaceActivated` (bool getters) — read them, never assume. `EditAssembly()` edits
-  the assembly, not a part. There is no reliable COM verb to enter part in-place edit.
+  the assembly, not a part. ~~There is no reliable COM verb to enter part in-place edit.~~
+  **Corrected 2026-11-30 — there is one, it is a COMMAND, not a method:** select the occurrence
+  (`SelectSet.Add(occurrence)`), then `Application.StartCommand(57872)` =
+  `AssemblyEditActivateembeddedorlinkedobject` (the OLE name is why nobody searched for it as
+  "edit"). The active document becomes the part, `InPlaceActivated == True`, and the window title
+  reads "part.par … em assembly.asm". Leave with `StartCommand(40013)` = `PartFileCloseandReturn`
+  ("Close and Return"; `SheetMetalFileCloseandReturn` and `AssemblyFileCloseandReturn` share 40013).
+  Found by recording `ISEApplicationEvents.BeforeCommandRun` while the user clicked Edit (enter
+  57872; exit 45000 select → 40552 not in the typelib → 40013), then replayed with no click, SE 2023
+  (223.00.13.05), empty test part, through the AutoEDM bridge. Not yet tried: a part with geometry,
+  the inter-part copy inside this state, and whether `StartCommand` is fully synchronous (the next
+  bridge call already saw `InPlaceActivated == True`).
 - **Inter-Part Copy via COM is effectively blocked** (confirmed over ~11 runs). Because you
   can't get truly in-place, `Constructions.CopySurfaces.Add` behaves as **intra-part**
   (copies the part's own faces) and returns `E_FAIL` when fed another part's faces;

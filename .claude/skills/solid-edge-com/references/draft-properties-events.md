@@ -315,8 +315,16 @@ parameters and will need their own marshaling care. Not tested.
 Each coclass exposes two event interfaces (`DISE…` and `ISE…`); `tlbimp` generates the
 `_Event` + `_SinkHelper` + `_EventProvider` trio for each, plus one delegate per event.
 
-⚠️ **Only `ApplicationEvents.AfterNewDocumentOpen` was tested.** The other 15 events on
-that interface and the other 44 coclasses are typelib reading.
+⚠️ **Only `ApplicationEvents.AfterNewDocumentOpen`, `BeforeCommandRun` and `AfterCommandRun` were
+tested.** The other 13 events on that interface and the other 44 coclasses are typelib reading.
+
+**Command recorder (2026-11-30, SE 2023, out of process):** `BeforeCommandRun`/`AfterCommandRun`
+deliver the `int` command ID of every ribbon/menu action — the way to turn "the user clicked X" into a
+`StartCommand(id)` you can replay. Same recipe as above (typed delegates by reflection + a
+`PeekMessage` pump), here as C# inside `Add-Type` in **powershell.exe 5.1** (STA by default; pwsh 7
+would need `-STA` care). Look the IDs up with `apiq value <id>`; some (e.g. 40552) are not in any
+typelib enum. The idle select tool (45000 in every environment) fires between commands — ignore it.
+First result: Edit-in-place is `57872` → `references/api-signatures.md` ("In-place editing").
 
 ---
 
