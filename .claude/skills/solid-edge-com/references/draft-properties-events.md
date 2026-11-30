@@ -81,6 +81,15 @@ install because the property is called `"Título"`. Full table and the
 language-independent patterns are in **`localization.md`** — read that before writing any
 property code.
 
+**A bad key can crash inside SE instead of returning an error (SE 2023 v223, 2026-11-23).**
+`Properties.Item(0)` (the collection is 1-based), or `Item("<set>")` on a document that lacks
+that set (a document just created from a template, an `OccurrenceDocument` proxy), dereferences
+NULL in `FWKAUTO.DLL+0x7dc57` (`CDPropertySets::IPropertySetsAutoImp`). Out of process, COM
+swallows the access violation: the caller gets `RPC_E_SERVERFAULT` (0x80010105) and SE stays
+up, but Windows logs an Edge.exe APPCRASH and writes a dump to `%LOCALAPPDATA%\CrashDumps`.
+In process there is no such net. Read `Count`, loop `1..Count` and match `Name`; never blind
+`Item(name)` on a document you did not open yourself. If it happens anyway, save and restart SE.
+
 For your own data use the `Custom` set, where you own the name:
 
 ```csharp

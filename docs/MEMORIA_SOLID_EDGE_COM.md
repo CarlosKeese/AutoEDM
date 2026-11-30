@@ -284,6 +284,7 @@ tipo do array **não** são a causa.
 | `InvalidCastException` no `IPC.Add(occ)` | binder dinâmico não coage o COM | chamar via **`InvokeMember`** (marshaling robusto) |
 | `cParams=0` num método real | é **coleção-propriedade** | `.Add(...)` na coleção |
 | Enum errado entre versões | valores são por versão | ler o valor **no dump** desta versão |
+| `RPC_E_SERVERFAULT` (0x80010105) em `doc.Properties.Item(...)`, de fora do processo; o Windows registra APPCRASH do Edge.exe em `FWKAUTO.DLL+0x7dc57` (0xc0000005), mas o SE continua aberto | `PropertySets.Item` com índice 0 ou com conjunto que o documento não tem desreferencia nulo em vez de devolver erro (visto em doc recém-criado do template e em `OccurrenceDocument`). Evidência: 3 dumps, 2026-10-19/10-27/11-13, RTTI `CDPropertySets::IPropertySetsAutoImp` | `Count` e laço 1..Count comparando `Name`; nunca `Item(0)`; depois do erro, salvar e reiniciar o SE |
 | `AccessViolation` no dump tipado | walk de ITypeInfo crasha na lib Assembly | dump grava **parcial** via StreamWriter AutoFlush; não é bug do fluxo |
 
 ---

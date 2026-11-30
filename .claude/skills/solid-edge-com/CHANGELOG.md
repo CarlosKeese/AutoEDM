@@ -52,6 +52,12 @@ are radians, the degree properties stay a measured exception. `references/connec
 deliberately differs from the Siemens sample (that one retries only RETRYLATER, unbounded, and swaps
 the HRESULT labels). `SKILL.md`: mirror-sync paths updated (source is now `E:\Code\AutoEDM`).
 
+## 2026-11-23 — Properties.Item crash in FWKAUTO
+
+`references/draft-properties-events.md` + `SKILL.md`: `Properties.Item(0)` or a missing set dereferences NULL in
+`FWKAUTO.DLL+0x7dc57`; out of process it is `RPC_E_SERVERFAULT` and an APPCRASH in the event log, SE survives.
+Found from three WER dumps (RTTI of the faulting vtable) matched to the probe scripts that caused them.
+
 ## 2026-11-20 — enum integer type corrected
 
 `SKILL.md`, `references/com-rules.md`, `references/errors.md`: the claim that `igFeatureOK` (1216476310) "exceeds

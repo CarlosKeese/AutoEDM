@@ -136,6 +136,10 @@ Each line is a failure that has actually happened. Follow the pointer for the lo
   files** are localized too (the hole database sheet is "Rosqueado", not "Threaded").
   Enumerate and match a list of aliases, or key off a number instead of a name.
   → `references/localization.md`
+- **`Properties.Item` with a bad key can crash SE itself** (index 0, or a set the document
+  lacks): NULL dereference in `FWKAUTO.DLL`, seen out of process as `RPC_E_SERVERFAULT` plus
+  an Edge.exe APPCRASH in the event log. Loop `1..Count` and match `Name`.
+  → `references/draft-properties-events.md`
 
 **Environment discipline**
 - **Never set `ModelingMode` on the user's document — declare the environment instead.**
