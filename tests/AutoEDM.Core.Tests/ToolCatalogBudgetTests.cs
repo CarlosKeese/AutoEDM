@@ -25,7 +25,7 @@ namespace AutoEDM.Core.Tests
         /// <summary>Exceções conhecidas, com o tamanho de hoje como teto (só podem encolher).</summary>
         private static readonly Dictionary<string, int> Oversized = new Dictionary<string, int>
         {
-            { "se_malha_para_solido", 1534 },
+            { "se_converter_malha", 1534 },
         };
 
         /// <summary>

@@ -152,7 +152,7 @@ direções a menos de 0,05° de X/Y/Z viram o eixo exato. O relatório abre por 
 agrupada pela medida**: furos/pinos, raios, chanfros/cones e faces inclinadas (com o ângulo contra a
 vertical e a horizontal) — 24 chanfros iguais são uma linha.
 
-**Construção** ("Malha → sólido" / `se_malha_para_solido`), sempre numa **peça nova ordenada, não
+**Construção** ("Malha → sólido" / `se_converter_malha`), sempre numa **peça nova ordenada, não
 salva** — a peça da malha não é tocada:
 
 0. **direção de extrusão**: Z por padrão; se a **previsão** do sólido contra a malha (feita antes de
@@ -216,7 +216,7 @@ pipe a cada chamada: se a SE fechar e voltar, a próxima ferramenta reconecta se
 
 O catálogo tem 32 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
 `se_medir_selecao`, `se_analisar_z`, `se_coordenadas`, `se_planos`, `se_reconhecer_malha` e
-`se_log` — e `se_malha_para_solido`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies` e `se_exportar_perfis_wedm`. Além
+`se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies` e `se_exportar_perfis_wedm`. Além
 delas, cada botão da ribbon tem a sua ferramenta (`se_criar_eletrodos`, `se_criar_base`,
 `se_aplicar_gap`, `se_alojamento_oring`...), com as perguntas das janelas viradas em argumentos,
 e `se_trocar_ambiente` alterna a peça entre síncrono e ordenado. Só os botões do grupo MCP ficam

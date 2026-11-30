@@ -214,7 +214,7 @@ namespace AutoEDM.Mcp
 
             new ToolSpec
             {
-                Name = "se_malha_para_solido",
+                Name = "se_converter_malha",
                 InputSchemaJson =
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"corpo\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Índice do corpo de malha na peça (padrão 1).\"}," +

@@ -52,7 +52,7 @@ namespace AutoEDM.Mcp
                 { "se_exportar_perfis_wedm", new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_planos",               new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_reconhecer_malha",     new Requirement(DocKind.Part,     ModelingEnv.Any) },
-                { "se_malha_para_solido",    new Requirement(DocKind.Part,     ModelingEnv.Any) },
+                { "se_converter_malha",    new Requirement(DocKind.Part,     ModelingEnv.Any) },
 
                 // --- os botões da ribbon, um a um: a MESMA tabela Specs do ElectrodeRibbon ---
                 { "se_trocar_ambiente",       new Requirement(DocKind.Part,     ModelingEnv.Any) },
@@ -204,7 +204,7 @@ namespace AutoEDM.Mcp
                 case "se_curvas_superficies": return SurfaceRimCurves(doc, captured);
                 case "se_exportar_perfis_wedm": return ExportWedm(doc, captured);
                 case "se_reconhecer_malha": return RecognizeMesh(doc, argsJson);
-                case "se_malha_para_solido": return MeshToSolid(app, doc, argsJson);
+                case "se_converter_malha": return MeshToSolid(app, doc, argsJson);
                 default:
                     string button = DispatchButton(spec.Name, app, doc, argsJson, captured);
                     if (button != null) return button;
