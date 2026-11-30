@@ -71,7 +71,7 @@ Situação: ✅ feito · 🔶 parcial · ⏳ pendente.
 | # | Teste | Situação |
 |---|---|---|
 | C1 | `apiq doc` em cada membro COM citado em `MEMORIA_SOLID_EDGE_COM.md` e no `SeToolRunner`: membro que não existe na typelib é assinatura inventada | ⏳ |
-| C2 | `SKILL.md` aponta a fonte para `E:\Code\AutoEDM`; nesta máquina é `U:` (afeta o `diff` de sincronização) | ⏳ |
-| C3 | Seção curta "dirigir a SE pela ponte AutoEDM": `se_status` primeiro, ambiente, `se_captura`, limites de A4/B3 | ⏳ |
+| C2 | `SKILL.md` aponta a fonte para `E:\Code\AutoEDM`; nesta máquina é `U:` (afeta o `diff` de sincronização) | ✅ a fonte é "`.claude\skills\solid-edge-com` no checkout do AutoEDM" e o `diff` a acha por `git rev-parse --show-toplevel` (vale em E: e U:) |
+| C3 | Seção curta "dirigir a SE pela ponte AutoEDM": `se_status` primeiro, ambiente, `se_captura`, limites de A4/B3 | ✅ `SKILL.md` "Driving SE through the AutoEDM bridge (MCP)": status, ambiente, olhos e mãos, `Face[]` fora do processo, as três recusas, timeout = aviso modal, contexto sem clique |
 
 Ordem sugerida: segurança (A4 ✅, B3) → A1, B1 → B2, B4, B5 → C.

@@ -259,6 +259,25 @@ steps 1, 5 and 6 still apply — they are about not corrupting the user's work.)
    `Documents.Count` first; if the user has something open, say so and stop rather than
    risk it. Save and restore `Application.DisplayAlerts` around the run.
 
+## Driving SE through the AutoEDM bridge (MCP)
+
+- **`se_status` first:** active document, type, modeling environment, write mode. Writing tools
+  need the user's "Liberar escrita"; no agent can flip it.
+- **Environment is a separate step.** `se_trocar_ambiente` rebuilds the body and drops the
+  selection: switch first, select after, never mid-operation.
+- **Eyes and hands:** `se_captura` (screen), `se_selecionar` (build the selection), `se_com_ler` /
+  `se_com_chamar` (any COM path; results come back as `$N`; lengths in meters). A typed array such
+  as `Face[]` cannot be passed through the bridge: run that call out of process (PowerShell 5.1,
+  `GetActiveObject`, the shipped interop loaded with `Assembly.LoadFrom`).
+- **Refused before reaching SE:** Open/Close/SaveAs/SaveCopyAs while any document is in in-place
+  edit; `PropertySets.Item` with an index or name that is not there (FWKAUTO crash); SaveAs to a
+  folder that does not exist (modal dialog).
+- **A call that times out (300 s) is almost always a modal dialog in SE.** Ask the user to look,
+  then read `se_log` before repeating the call.
+- **In-place edit without a click:** select the occurrence, `StartCommand(57872)`; leave with
+  `StartCommand(40013)` → `references/api-signatures.md`. Only in documents you created, or with
+  the user's consent.
+
 ## Reporting findings back
 
 When a run confirms or refutes something, record it in the matching reference file with
@@ -275,14 +294,15 @@ the date and how it was confirmed. Three habits keep these files trustworthy:
   again.
 
 **This skill exists in TWO copies that must stay identical.** The SOURCE is
-`E:\Code\AutoEDM\.claude\skills\solid-edge-com` — it is versioned in the AutoEDM git repo, which is how
-the skill is distributed. `%USERPROFILE%\.claude\skills\solid-edge-com` is a local MIRROR so the skill
+`.claude\skills\solid-edge-com` inside the AutoEDM checkout — it is versioned in the AutoEDM git repo,
+which is how the skill is distributed. The checkout's drive differs per machine (`E:\Code\AutoEDM`,
+`U:\Code\AutoEDM`), so the check below finds it through git instead of naming a drive. `%USERPROFILE%\.claude\skills\solid-edge-com` is a local MIRROR so the skill
 works outside AutoEDM (that is why it is a copy, not a link).
 Every edit — reference files, `SKILL.md`, `CHANGELOG.md`, scripts — goes into the source first and
 then into the mirror, in the same turn; commit in AutoEDM only when the user asks. Check before
-finishing (empty output = in sync):
+finishing (empty output = in sync; run it from inside the AutoEDM checkout, in Git Bash):
 
 ```
 diff -rq --strip-trailing-cr -x bin -x obj -x OLD -x '*.skill' -x '*.bak' \
-  "$USERPROFILE/.claude/skills/solid-edge-com" /e/Code/AutoEDM/.claude/skills/solid-edge-com
+  "$USERPROFILE/.claude/skills/solid-edge-com" "$(git rev-parse --show-toplevel)/.claude/skills/solid-edge-com"
 ```

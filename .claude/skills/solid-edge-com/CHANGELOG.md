@@ -1,5 +1,11 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-11-30 — bridge section; drive-independent sync check
+
+`SKILL.md`: new section "Driving SE through the AutoEDM bridge (MCP)" (status first, environment as a separate
+step, what the bridge refuses, timeout = modal dialog, typed arrays out of process). The mirror-sync `diff` finds the
+source through `git rev-parse --show-toplevel` instead of a fixed `E:`/`U:` drive.
+
 ## 2026-11-30 — in-place edit by API; command recorder
 
 `references/api-signatures.md`: CORRECTED the claim "there is no reliable COM verb to enter part in-place
