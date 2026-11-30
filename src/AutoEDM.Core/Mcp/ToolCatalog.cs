@@ -414,7 +414,7 @@ namespace AutoEDM.Mcp
                 Writes = false,
                 InputSchemaJson = CoolingArgs,
                 Description =
-                    "SÓ LEITURA. Plano da refrigeração na PEÇA ativa: lê as linhas retas do(s) esboço(s) 3D (da seleção, ou de " +
+                    "SÓ LEITURA. Plano da refrigeração (canais/furos de refrigeração da placa do molde) na PEÇA ativa: lê as linhas retas do(s) esboço(s) 3D (da seleção, ou de " +
                     "todos), prolonga até a face os trechos que acabam em cantos dentro da placa (medido na peça), acha as bocas (chaves 'L1:I' = início da linha 1, 'L1:F' = fim), junta linhas colineares " +
                     "numa passada só e lista os furos que 'se_refrigeracao' criaria — entrada, profundidade, ponta/fundo, " +
                     "roscas — e os problemas. Mostra também as roscas de tubo da base de furos. Nada é alterado."
@@ -425,7 +425,7 @@ namespace AutoEDM.Mcp
                 Writes = true,
                 InputSchemaJson = CoolingArgs,
                 Description =
-                    "Botão 'Refrigeração' (grupo Molde). PEÇA em modelagem ORDENADA. Cria os canais a partir das linhas do esboço " +
+                    "Botão 'Refrigeração' (grupo Molde): fura os canais de refrigeração da placa do molde. PEÇA em modelagem ORDENADA. Cria os canais a partir das linhas do esboço " +
                     "3D: um FURO do Ø escolhido por passada de broca, no plano normal à linha na ponta de entrada (fica preso à " +
                     "linha), com sobrefuro e ponta de broca nos cruzamentos; e um furo roscado de tubo coaxial em cada ponta " +
                     "marcada como engate/tampão. Rode 'se_refrigeracao_plano' antes e mostre o plano ao usuário. Não salva."
@@ -671,7 +671,7 @@ namespace AutoEDM.Mcp
                     "\"ajustar\":{\"type\":\"boolean\",\"description\":\"true = enquadra o modelo inteiro antes (View.Fit) — MUDA o zoom que o usuário deixou e deixa o documento marcado como ALTERADO (Dirty). Padrão false.\"}}," +
                     "\"additionalProperties\":false}",
                 Description =
-                    "OLHOS: devolve uma IMAGEM da janela ativa da Solid Edge (peça ou montagem), como o usuário a está vendo — " +
+                    "OLHOS — captura de tela (screenshot): devolve uma IMAGEM da janela ativa da Solid Edge (peça ou montagem), como o usuário a está vendo — " +
                     "cores, o que está oculto, o que está selecionado/realçado. Use para conferir o resultado de uma operação " +
                     "em vez de confiar só no 'deu certo', e para entender um modelo antes de mexer. Não altera o modelo " +
                     "(com 'ajustar' muda só o zoom). Desenho (.dft) ainda não é coberto."
