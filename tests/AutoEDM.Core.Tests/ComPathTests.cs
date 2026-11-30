@@ -88,6 +88,66 @@ namespace AutoEDM.Core.Tests
             Assert.Contains("devolveu vazio", ex.Message);
         }
 
+        // ------------------------------------------------- trava do FWKAUTO (PropertySets.Item)
+
+        public sealed class FakeSet
+        {
+            public string Name { get; set; }
+        }
+
+        /// <summary>Imita o PropertySets da SE: qualquer Item que não seja um índice 1..Count
+        /// "derruba" o FWKAUTO (aqui, marca Crashed).</summary>
+        public sealed class FakePropertySets
+        {
+            private readonly FakeSet[] _sets =
+            {
+                new FakeSet { Name = "SummaryInformation" }, new FakeSet { Name = "ProjectInformation" }, new FakeSet { Name = "Custom" }
+            };
+            public bool Crashed { get; private set; }
+            public int Count => _sets.Length;
+            public FakeSet Item(object key)
+            {
+                if (key is int i && i >= 1 && i <= _sets.Length) return _sets[i - 1];
+                Crashed = true;
+                return null;
+            }
+        }
+
+        private static object Guarded(FakePropertySets ps, string path) =>
+            ComPath.Evaluate(_ => new { Properties = ps }, path, readOnly: true, guardedItem: o => o is FakePropertySets);
+
+        [Theory]
+        [InlineData("x.Properties.Item(0)", "fora de 1..3")]
+        [InlineData("x.Properties[4]", "fora de 1..3")]
+        [InlineData("x.Properties.Item(-1)", "fora de 1..3")]
+        [InlineData("x.Properties.Item('MechanicalModeling')", "Existem 3: SummaryInformation, ProjectInformation, Custom")]
+        [InlineData("x.Properties.Item(1, 2)", "exatamente uma chave")]
+        public void PropertySetsItem_BadKey_IsRefusedBeforeReachingSolidEdge(string path, string expected)
+        {
+            var ps = new FakePropertySets();
+            var ex = Assert.Throws<InvalidOperationException>(() => Guarded(ps, path));
+            Assert.Contains(expected, ex.Message);
+            Assert.False(ps.Crashed);
+        }
+
+        [Fact]
+        public void PropertySetsItem_ValidIndexOrExistingName_Works_WithoutPassingTheName()
+        {
+            var ps = new FakePropertySets();
+            Assert.Equal("ProjectInformation", Guarded(ps, "x.Properties.Item(2).Name"));
+            Assert.Equal("Custom", Guarded(ps, "x.Properties['custom'].Name"));   // nome sem diferenciar maiúsculas
+            Assert.False(ps.Crashed);
+        }
+
+        [Fact]
+        public void PropertySetsItem_WithoutGuard_WouldCrash()
+        {
+            // Prova que o falso imita o perigo: sem a trava, o nome chega ao Item e "derruba".
+            var ps = new FakePropertySets();
+            ComPath.Evaluate(_ => new { Properties = ps }, "x.Properties.Item('Custom')", readOnly: true);
+            Assert.True(ps.Crashed);
+        }
+
         [Fact]
         public void GroupOccurrences_CollapsesRepeatsIntoRanges()
         {

@@ -709,8 +709,8 @@ namespace AutoEDM.Mcp
                     "\"required\":[\"arquivo\"],\"additionalProperties\":false}",
                 Description =
                     "Abre um arquivo na Solid Edge e o deixa ativo (se já estiver aberto, só ativa). Os avisos da SE ficam " +
-                    "desligados durante a abertura, para uma caixa de diálogo não travar a chamada. CUIDADO: não abra à parte " +
-                    "uma peça que está sendo editada EM CONTEXTO numa montagem — abrir/fechar nessa situação já apagou o corpo " +
+                    "desligados durante a abertura, para uma caixa de diálogo não travar a chamada. RECUSA enquanto qualquer " +
+                    "documento estiver em edição EM CONTEXTO numa montagem — abrir/fechar nessa situação já apagou o corpo " +
                     "de um eletrodo."
             },
             new ToolSpec
@@ -726,7 +726,7 @@ namespace AutoEDM.Mcp
                 Description =
                     "Fecha um documento aberto. Documento com alterações não salvas só fecha com 'salvar' ou 'descartar' " +
                     "explícito — sem um dos dois a ferramenta recusa, para nunca perder trabalho por omissão. Use para " +
-                    "limpar as peças de teste que você mesmo criou. Mesma cautela do 'se_abrir_documento' com peça em contexto."
+                    "limpar as peças de teste que você mesmo criou. Recusa, como o 'se_abrir_documento', enquanto houver peça em contexto."
             },
             new ToolSpec
             {

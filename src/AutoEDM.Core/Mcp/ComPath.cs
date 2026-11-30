@@ -126,7 +126,9 @@ namespace AutoEDM.Mcp
         /// <see cref="InvalidOperationException"/> dizendo QUAL passo falhou e até onde chegou.
         /// </summary>
         /// <param name="readOnly">true = só leitura de propriedade (+ <c>Item</c>).</param>
-        public static object Evaluate(Func<string, object> root, string path, bool readOnly)
+        /// <param name="guardedItem">Diz se o <c>Item</c> deste objeto tem de passar por
+        /// <see cref="SafeItem"/> (em produção: o objeto é um <c>PropertySets</c>). null = nenhum.</param>
+        public static object Evaluate(Func<string, object> root, string path, bool readOnly, Func<object, bool> guardedItem = null)
         {
             List<ComPathSegment> segs = Parse(path);
             object current = root(segs[0].Name);
@@ -139,7 +141,12 @@ namespace AutoEDM.Mcp
                 ComPathSegment seg = segs[k];
                 if (current == null)
                     throw new InvalidOperationException($"'{walked}' devolveu vazio; não dá para ler '{seg}' a partir dele.");
-                try { current = Step(current, seg, readOnly); }
+                try
+                {
+                    current = IsItem(seg.Name) && guardedItem != null && guardedItem(current)
+                        ? SafeItem(current, seg.Args ?? new object[0])
+                        : Step(current, seg, readOnly);
+                }
                 catch (Exception ex)
                 {
                     Exception b = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex.GetBaseException();
@@ -154,7 +161,58 @@ namespace AutoEDM.Mcp
             return current;
         }
 
-        private static bool IsItem(string name) => string.Equals(name, "Item", StringComparison.OrdinalIgnoreCase);
+        public static bool IsItem(string name) => string.Equals(name, "Item", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// <c>Item</c> sem derrubar a Solid Edge. Em <c>PropertySets</c> (<c>doc.Properties</c>),
+        /// <c>Item(0)</c>, índice fora da faixa ou o nome de um conjunto que não existe (documento
+        /// novo, proxy de ocorrência) desreferenciam nulo dentro do FWKAUTO.DLL (+0x7dc57): o
+        /// chamador recebe RPC_E_SERVERFAULT e o Windows registra um APPCRASH. Por isso nunca se
+        /// repassa a chave: índice só em 1..Count; nome procurado percorrendo 1..Count e comparando
+        /// <c>Name</c>. Chave que não existe vira erro com a lista do que existe.
+        /// </summary>
+        public static object SafeItem(object collection, object[] args)
+        {
+            if (args == null || args.Length != 1)
+                throw new InvalidOperationException("Item aqui aceita exatamente uma chave: um índice (1..Count) ou um nome.");
+
+            int count = Convert.ToInt32(Get(collection, "Count"), CultureInfo.InvariantCulture);
+            object key = args[0];
+
+            if (key is string name)
+            {
+                var names = new List<string>();
+                for (int i = 1; i <= count; i++)
+                {
+                    object item = ItemAt(collection, i);
+                    string n = Convert.ToString(Get(item, "Name"), CultureInfo.InvariantCulture);
+                    if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return item;
+                    names.Add(n);
+                }
+                throw new InvalidOperationException(
+                    $"não há '{name}' aqui (chamar Item com nome inexistente derruba o FWKAUTO da Solid Edge, por isso foi " +
+                    $"barrado antes). Existem {count}: {string.Join(", ", names)}.");
+            }
+
+            if (key is int || key is short || key is long || key is double)
+            {
+                double d = Convert.ToDouble(key, CultureInfo.InvariantCulture);
+                if (d != Math.Floor(d) || d < 1 || d > count)
+                    throw new InvalidOperationException(
+                        $"índice {Convert.ToString(key, CultureInfo.InvariantCulture)} fora de 1..{count} (Item(0) ou fora da faixa " +
+                        "derruba o FWKAUTO da Solid Edge, por isso foi barrado antes).");
+                return ItemAt(collection, (int)d);
+            }
+
+            throw new InvalidOperationException("a chave de Item tem de ser um índice inteiro ou um nome entre aspas.");
+        }
+
+        private static object Get(object target, string name) =>
+            target.GetType().InvokeMember(name, BindingFlags.GetProperty, null, target, new object[0], CultureInfo.InvariantCulture);
+
+        private static object ItemAt(object collection, int index) =>
+            collection.GetType().InvokeMember("Item", BindingFlags.InvokeMethod | BindingFlags.GetProperty, null, collection,
+                new object[] { index }, CultureInfo.InvariantCulture);
 
         private static object Step(object target, ComPathSegment seg, bool readOnly)
         {

@@ -133,6 +133,8 @@ namespace AutoEDM.Mcp
             string file = ReadString(argsJson, "arquivo");
             if (string.IsNullOrWhiteSpace(file)) return "RECUSADO: faltou 'arquivo' (caminho completo).";
             if (!File.Exists(file)) return $"RECUSADO: o arquivo não existe: {file}";
+            string inPlace = InPlaceGuard.FindInPlaceDocument((object)app);
+            if (inPlace != null) return InPlaceGuard.Refusal(inPlace, "Abrir documento");
 
             dynamic already = FindDocument(app, file, out string _);
             if (already != null)
@@ -159,6 +161,8 @@ namespace AutoEDM.Mcp
         {
             dynamic d = FindDocument(app, ReadString(argsJson, "nome"), out string problem);
             if (d == null) return "RECUSADO: " + problem;
+            string inPlace = InPlaceGuard.FindInPlaceDocument((object)app);
+            if (inPlace != null) return InPlaceGuard.Refusal(inPlace, "Fechar documento");
 
             bool save = ReadBool(argsJson, "salvar", false);
             bool discard = ReadBool(argsJson, "descartar", false);
@@ -274,7 +278,7 @@ namespace AutoEDM.Mcp
             {
                 try
                 {
-                    object target = ComPath.Evaluate(name => ResolveRoot(app, name), path, readOnly: true);
+                    object target = ComPath.Evaluate(name => ResolveRoot(app, name), path, readOnly: true, guardedItem: IsPropertySets);
                     if (target == null || !System.Runtime.InteropServices.Marshal.IsComObject(target))
                     { failures.Add($"'{path}': não é um objeto COM selecionável"); continue; }
                     ss.Add(target);
@@ -327,6 +331,11 @@ namespace AutoEDM.Mcp
                 "(janela ativa), docs (Documents) ou um identificador $N devolvido por uma chamada anterior.");
         }
 
+        /// <summary>O <c>Item</c> deste objeto precisa da trava do FWKAUTO (<see cref="ComPath.SafeItem"/>)?
+        /// Pelo tipo COM real, não pelo texto do caminho: o objeto pode chegar por um $N.</summary>
+        private static bool IsPropertySets(object o) =>
+            string.Equals(ComDiagnostics.TypeNameOf(o), "PropertySets", StringComparison.Ordinal);
+
         /// <summary>Anda um caminho de LEITURA. Caminho malformado ou passo que falha volta como
         /// texto para o agente (com o passo que falhou), sem rastro de pilha no log — errar um
         /// nome de propriedade faz parte de explorar a API, não é defeito do add-in.</summary>
@@ -336,7 +345,7 @@ namespace AutoEDM.Mcp
             failure = null;
             try
             {
-                value = ComPath.Evaluate(name => ResolveRoot(app, name), path, readOnly: true);
+                value = ComPath.Evaluate(name => ResolveRoot(app, name), path, readOnly: true, guardedItem: IsPropertySets);
                 return true;
             }
             catch (Exception ex) when (ex is FormatException || ex is InvalidOperationException)
@@ -418,6 +427,11 @@ namespace AutoEDM.Mcp
 
             if (!TryEvaluate(app, path, out object target, out string failure)) return failure;
             if (target == null) return $"RECUSADO: '{path}' devolveu vazio — não há objeto onde chamar '{member}'.";
+            if (!set && InPlaceGuard.IsRiskyMember(member))
+            {
+                string inPlace = InPlaceGuard.FindInPlaceDocument((object)app);
+                if (inPlace != null) return InPlaceGuard.Refusal(inPlace, $"Chamar '{member}'");
+            }
 
             List<int> byRef;
             object[] args;
@@ -429,23 +443,30 @@ namespace AutoEDM.Mcp
             object result;
             try
             {
-                if (set)
+                if (!set && ComPath.IsItem(member) && IsPropertySets(target))
+                {
+                    try { result = ComPath.SafeItem(target, args); }
+                    catch (InvalidOperationException ex) { return $"RECUSADO: {path}.Item — {ex.Message}"; }
+                }
+                else if (set)
                 {
                     if (args.Length != 1) return "RECUSADO: com \"definir\": true passe exatamente um valor em 'args'.";
                     target.GetType().InvokeMember(member, BindingFlags.SetProperty, null, target, args, CultureInfo.InvariantCulture);
                     return $"{path}.{member} definido.";
                 }
-
-                ParameterModifier[] mods = null;
-                if (byRef.Count > 0)
+                else
                 {
-                    // Sem o ParameterModifier o InvokeMember devolve os [out] zerados, em silêncio.
-                    var mod = new ParameterModifier(args.Length);
-                    foreach (int i in byRef) mod[i] = true;
-                    mods = new[] { mod };
+                    ParameterModifier[] mods = null;
+                    if (byRef.Count > 0)
+                    {
+                        // Sem o ParameterModifier o InvokeMember devolve os [out] zerados, em silêncio.
+                        var mod = new ParameterModifier(args.Length);
+                        foreach (int i in byRef) mod[i] = true;
+                        mods = new[] { mod };
+                    }
+                    result = target.GetType().InvokeMember(member, BindingFlags.InvokeMethod | BindingFlags.GetProperty,
+                        null, target, args, mods, CultureInfo.InvariantCulture, null);
                 }
-                result = target.GetType().InvokeMember(member, BindingFlags.InvokeMethod | BindingFlags.GetProperty,
-                    null, target, args, mods, CultureInfo.InvariantCulture, null);
             }
             catch (Exception ex)
             {
@@ -495,7 +516,7 @@ namespace AutoEDM.Mcp
                             if (e.TryGetProperty("ref", out JsonElement r))
                             {
                                 string refPath = r.GetString();
-                                object o = ComPath.Evaluate(name => ResolveRoot(app, name), refPath, readOnly: true);
+                                object o = ComPath.Evaluate(name => ResolveRoot(app, name), refPath, readOnly: true, guardedItem: IsPropertySets);
                                 if (o == null) throw new FormatException($"{{\"ref\":\"{refPath}\"}} devolveu vazio.");
                                 list.Add(o);
                             }
