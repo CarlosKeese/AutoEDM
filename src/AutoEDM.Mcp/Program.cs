@@ -16,7 +16,30 @@ internal static class Program
     /// <summary>stdout DE VERDADE: só o protocolo escreve aqui.</summary>
     private static TextWriter _protocol = TextWriter.Null;
 
-    private static readonly BridgeClient Bridge = new();
+    /// <summary>Variável só para testes: aponta o servidor para outro pipe, para o teste de
+    /// processo não falar com a SE de verdade que estiver aberta na máquina.</summary>
+    public const string PipeEnvVar = "AUTOEDM_BRIDGE_PIPE";
+
+    private static readonly BridgeClient Bridge = new(pipeName: Environment.GetEnvironmentVariable(PipeEnvVar));
+
+    /// <summary>
+    /// Qual cliente conectou e por qual era (plano B1). Vai ao stderr e, para ser lido sem
+    /// depender de onde o cliente guarda o stderr, a %LOCALAPPDATA%\AutoEDM\logs\mcp-servidor.log
+    /// (uma linha por era por processo — não cresce com os pedidos). Falha de disco é ignorada.
+    /// </summary>
+    private static void Note(string text)
+    {
+        string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} pid {Environment.ProcessId} v{McpProtocol.ServerInfo()["version"]}: {text}";
+        Console.Error.WriteLine("AutoEDM.Mcp: " + text);
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(PipeEnvVar))) return;   // teste: não suja o log real
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoEDM", "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "mcp-servidor.log"), line + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch { }
+    }
 
     private static int Main()
     {
@@ -33,7 +56,7 @@ internal static class Program
         Console.SetOut(Console.Error);
 
         var stdin = new StreamReader(Console.OpenStandardInput(), utf8);
-        var protocol = new McpProtocol(Bridge.Call);
+        var protocol = new McpProtocol(Bridge.Call, Note);
 
         try
         {

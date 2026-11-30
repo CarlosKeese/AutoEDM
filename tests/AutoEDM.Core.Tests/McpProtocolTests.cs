@@ -183,6 +183,35 @@ namespace AutoEDM.Core.Tests
             Assert.True((bool)r["result"]!["isError"]!);
         }
 
+        // ------------------------------------------------------------- diagnóstico (B1)
+
+        [Fact]
+        public void Note_OneLinePerEra_WithClientInfo_AndResponsesUnchanged()
+        {
+            var notes = new List<string>();
+            var p = new McpProtocol((t, a) => new BridgeResponse { Ok = true, Text = "ok" }, notes.Add);
+            string meta = "\"_meta\":{\"" + McpProtocol.MetaProtocolVersion + "\":\"2026-07-28\",\"" + McpProtocol.MetaClientCapabilities +
+                          "\":{},\"" + McpProtocol.MetaClientInfo + "\":{\"name\":\"claude-code\",\"version\":\"9.9.9\"}}";
+
+            JsonObject r1 = Send(p, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{" + meta + "}}");
+            Send(p, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{" + meta + "}}");
+            Send(p, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"clientInfo\":{\"name\":\"velho\",\"version\":\"1\"}}}");
+            Send(p, "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/list\"}");
+
+            Assert.Equal(2, notes.Count);
+            Assert.Contains("nova", notes[0]); Assert.Contains("2026-07-28", notes[0]); Assert.Contains("claude-code 9.9.9", notes[0]);
+            Assert.Contains("antiga", notes[1]); Assert.Contains("2025-06-18", notes[1]); Assert.Contains("velho 1", notes[1]);
+            Assert.Equal("complete", (string)r1["result"]!["resultType"]!);
+        }
+
+        [Fact]
+        public void Note_ThatThrows_DoesNotBreakTheResponse()
+        {
+            var p = new McpProtocol((t, a) => new BridgeResponse { Ok = true, Text = "ok" }, _ => throw new System.IO.IOException("disco"));
+            JsonObject r = Send(p, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{" + Meta() + "}}");
+            Assert.NotNull(r["result"]);
+        }
+
         // ------------------------------------------------------------- JSON-RPC
 
         [Fact]

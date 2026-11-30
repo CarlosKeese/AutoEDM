@@ -56,13 +56,35 @@ public sealed class McpProtocol
         "agente pode ligar essa chave. Para descobrir a API COM real do Solid Edge, use " +
         "'se_inspecionar_selecao' em vez de supor uma assinatura.";
 
+    public const string MetaClientInfo = "io.modelcontextprotocol/clientInfo";
+
     private readonly Func<string, string, BridgeResponse> _call;
+    private readonly Action<string>? _note;
 
     /// <summary>Versão combinada no <c>initialize</c>; null enquanto ninguém fez o handshake antigo.</summary>
     private string? _legacyVersion;
 
+    /// <summary>Eras já anunciadas por <see cref="_note"/> (uma linha por era, não por pedido).</summary>
+    private readonly HashSet<string> _announced = new();
+
     /// <param name="call">Quem executa a ferramenta (nome, argumentos JSON). Em produção, a ponte.</param>
-    public McpProtocol(Func<string, string, BridgeResponse> call) => _call = call;
+    /// <param name="note">Recebe UMA linha por era usada no processo: qual cliente, qual revisão.
+    /// Diagnóstico (plano B1): é como se sabe se o cliente instalado já fala a revisão nova.
+    /// Nunca muda a resposta — a era nova continua sem estado.</param>
+    public McpProtocol(Func<string, string, BridgeResponse> call, Action<string>? note = null)
+    {
+        _call = call;
+        _note = note;
+    }
+
+    private void Announce(string era, string version, JsonNode? clientInfo)
+    {
+        if (_note is null || !_announced.Add(era)) return;
+        string client = clientInfo is JsonObject ci
+            ? $"{AsString(ci["name"]) ?? "?"} {AsString(ci["version"]) ?? ""}".Trim()
+            : "(sem clientInfo)";
+        try { _note($"era {era}, revisão {version}, cliente {client}"); } catch { }
+    }
 
     /// <summary>Todas as versões que este servidor fala, a nova primeiro.</summary>
     public static IEnumerable<string> SupportedVersions => new[] { ModernVersion }.Concat(LegacyVersions);
@@ -99,11 +121,20 @@ public sealed class McpProtocol
 
         try
         {
-            if (method == "initialize") return Ok(id, Initialize(prms), modern: false);
+            if (method == "initialize")
+            {
+                JsonObject init = Initialize(prms);
+                Announce("antiga (initialize)", (string)init["protocolVersion"]!, prms?["clientInfo"]);
+                return Ok(id, init, modern: false);
+            }
 
             JsonObject? meta = prms?["_meta"] as JsonObject;
             string? metaVersion = AsString(meta?[MetaProtocolVersion]);
-            if (metaVersion is not null) return HandleModern(id, method, prms!, meta!, metaVersion);
+            if (metaVersion is not null)
+            {
+                Announce("nova (sem handshake)", metaVersion, meta![MetaClientInfo]);
+                return HandleModern(id, method, prms!, meta!, metaVersion);
+            }
             if (_legacyVersion is not null || method == "ping") return HandleLegacy(id, method, prms);
 
             return Error(id, -32602,
