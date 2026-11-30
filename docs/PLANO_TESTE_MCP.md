@@ -18,7 +18,7 @@ admite mensagem única). Conferido também por processo real (stdio) com a ponte
 
 | # | Ponto | Spec | Hoje |
 |---|---|---|---|
-| D1 | `arguments` que não é objeto | argumento inválido = resultado com `isError: true` | erro JSON-RPC `-32602` |
+| D1 | `arguments` que não é objeto | argumento inválido = resultado com `isError: true` | ✅ corrigido (2026-11-30): `isError` nas duas eras, sem chamar a ponte |
 | D2 | Cancelamento | servidor SHOULD parar o trabalho | laço sequencial: durante uma chamada (até 300 s) o stdin não é lido |
 | D3 | Progresso | `notifications/progress` quando o pedido traz `_meta.progressToken` | não enviado |
 | D4 | `clientInfo` / `logLevel` em `_meta` | clientInfo SHOULD vir em todo pedido | `clientInfo` registrado (B1): Claude Code 2.1.332 usa a era nova; `logLevel` ignorado |

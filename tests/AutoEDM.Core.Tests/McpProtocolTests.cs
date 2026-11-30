@@ -89,6 +89,26 @@ namespace AutoEDM.Core.Tests
             Assert.Empty(_calls);
         }
 
+        [Theory]
+        [InlineData("[1,2]")]
+        [InlineData("\"texto\"")]
+        [InlineData("7")]
+        public void ToolsCall_ArgumentsNotAnObject_IsToolError_InBothEras(string args)
+        {
+            // Spec 2026-07-28: argumento inválido = resultado com isError (o modelo lê e corrige),
+            // não erro JSON-RPC. E a ponte nem é chamada.
+            McpProtocol p = NewProtocol();
+            JsonObject modern = Send(p, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"se_status\",\"arguments\":" + args + "," + Meta() + "}}");
+            Assert.True((bool)modern["result"]!["isError"]!);
+            Assert.Equal("complete", (string)modern["result"]!["resultType"]!);
+
+            Send(p, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}");
+            JsonObject legacy = Send(p, "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"se_status\",\"arguments\":" + args + "}}");
+            Assert.True((bool)legacy["result"]!["isError"]!);
+
+            Assert.Empty(_calls);
+        }
+
         [Fact]
         public void Modern_UnsupportedVersion_Returns32022WithSupportedList()
         {

@@ -169,8 +169,11 @@ public sealed class McpProtocol
                 string name = AsString(prms["name"]) ?? "";
                 if (ToolCatalog.Find(name) is null)
                     return Error(id, -32602, $"Ferramenta desconhecida: '{name}'. Disponíveis: {KnownTools()}.");
+                // Argumento inválido é ERRO DA FERRAMENTA (isError), não de protocolo: a spec manda
+                // assim para o modelo ler a mensagem e corrigir a chamada. Ferramenta desconhecida,
+                // acima, continua -32602.
                 if (prms["arguments"] is JsonNode a && a is not JsonObject)
-                    return Error(id, -32602, "'arguments' tem de ser um objeto JSON.");
+                    return Ok(id, ArgumentsNotObject(), modern: true);
                 return Ok(id, ToolsCall(name, prms["arguments"]), modern: true);
             }
             default:
@@ -209,6 +212,8 @@ public sealed class McpProtocol
                 // vê a lista do que existe e corrige sozinho.
                 if (ToolCatalog.Find(name) is null)
                     return TextResult($"Ferramenta desconhecida: '{name}'. Disponíveis: {KnownTools()}.", isError: true).Wrap(id);
+                if (prms?["arguments"] is JsonNode a && a is not JsonObject)
+                    return Ok(id, ArgumentsNotObject(), modern: false);
                 return Ok(id, ToolsCall(name, prms?["arguments"]), modern: false);
             }
             default:
@@ -292,6 +297,9 @@ public sealed class McpProtocol
             });
         return result;
     }
+
+    private static JsonObject ArgumentsNotObject() =>
+        TextResult("'arguments' tem de ser um objeto JSON com os parâmetros da ferramenta (ex.: {\"caminho\": \"doc.Name\"}).", isError: true);
 
     private static JsonObject TextResult(string text, bool isError) => new()
     {
