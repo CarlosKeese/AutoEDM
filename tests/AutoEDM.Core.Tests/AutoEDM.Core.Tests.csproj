@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AutoEDM.Core\AutoEDM.Core.csproj" />
+    <!-- O protocolo MCP (McpProtocol) mora no exe do servidor; testado sem subir processo. -->
+    <ProjectReference Include="..\..\src\AutoEDM.Mcp\AutoEDM.Mcp.csproj" />
   </ItemGroup>
 
 </Project>
