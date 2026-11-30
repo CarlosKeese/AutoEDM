@@ -512,21 +512,22 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Configuração externa (`config.json`) | ✅ construído, coberto por teste |
 | Análise de usinabilidade: raio mínimo, alcance e canto vivo | ✅ construído, coberto por teste — validado no SE (raio); canto vivo a confirmar |
 | Análise de usinabilidade: rasgo estreito e acesso (varredura do vazio) | 📋 planejado |
-| Lista de corte (perfil do estoque + medida na serra) | 🚧 construído, coberto por teste, aguardando validação no SE |
+| Lista de corte (perfil do estoque + medida na serra) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
 | Lista de modificações (folha de revisões + .xlsx) | 🚧 construído e rodado no SE; layout e miniaturas em ajuste com o Carlos |
 | WEDM: exportar perfis (um `.igs` por altura Z) | ✅ validado no SE e no Pitágoras |
 | WEDM: curvas nas extremidades paralelas a XY das superfícies | ✅ validado no SE (2026-09-16) |
-| Alojamento de O'ring pela ISO 3601 | 🚧 construído, aguardando validação no SE |
+| Alojamento de O'ring pela ISO 3601 | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
 | Alívio de extratores (furos da face, guia pela convenção) | ✅ validado no SE (2026-11-09, MD-15428) — grupos num recurso só, presos aos furos |
-| Aplicar GAP (offset + cor + nome da feature) | 🚧 corrigido, aguardando confirmação final no SE |
-| Duplicar eletrodo p/ o próximo Ra | 🚧 construído, aguardando validação no SE |
-| Copiar superfícies (Inter-Part Copy) | 🚧 pela API só a rota do arquivo (`CopyConstructions`), já usada no Criar eletrodo (manual); a cópia direta (`CopySurfaces.Add`) dá E_FAIL mesmo em edição em contexto (medido em 2026-11-30) |
+| Aplicar GAP (offset + cor + nome da feature) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
+| Duplicar eletrodo p/ o próximo Ra | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
+| Eletrodo de interpolação (perfil pela normal, Ø final, revolução) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
+| Copiar superfícies (Inter-Part Copy) | ✅ pela rota do arquivo (`CopyConstructions`), no Criar eletrodo (manual) — validado no SE (confirmado pelo Carlos em 2026-11-30); a cópia direta (`CopySurfaces.Add`) dá E_FAIL mesmo em edição em contexto (medido em 2026-11-30) |
 | Rosca física no furo M6 | 🚧 sonda de diagnóstico pronta; receita definitiva em aberto |
 | Ponte MCP (Claude Code dirige a Solid Edge) | ✅ **validada no SE em 2026-09-18** — 1º run com o CAD aberto: leitura, planos, árvore e modelagem por primitivas sobre COM real. **2026-11-10:** ferramentas de autonomia (captura de tela, documentos, seleção, leitura e chamada livres da API COM) testadas contra o SE vivo; falta o 1º run pela ponte |
 | Eng. Reversa: malha → sólido | ✅ **5 de 6 malhas reais exatas (2026-10-10)** — plano, cilindro, cone, toro e esfera reconhecidos; faixas Z + correções por revolução/extrusão; conferido por desvio geométrico. 🚧 concordância orgânica (forma livre) ainda diverge |
 | Ordenar PathFinder (ordem natural pelo código: .99 < .100 < .1000) | ✅ validado no SE em 2026-11-30 (montagem de teste, árvore lida de volta) |
 | Des. 2D › Torno (peça torneada pelas cores) | ✅ validado no SE (botão em 2026-10-19; de novo em 2026-11-30 num pino escalonado de teste) |
-| Des. 2D › Chaparia (planificada, posição das dobras, tabela de dobras) | 🚧 construído (2026-11-12); a receita foi validada no SE por script em três chapas reais do SaltSpray (502.02, 501.02, 502.01) — falta o botão real |
+| Des. 2D › Chaparia (planificada, posição das dobras, tabela de dobras) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30); receita conferida antes por script em três chapas reais do SaltSpray (502.02, 501.02, 502.01) |
 | DXF CNC de chapa plástica com canais (camadas CORTE / CANAL_PROF) | ✅ botão validado no SE (2026-11-30); receita conferida antes por script em 29 chapas reais do SaltSpray (2026-11-24, contorno contra o 3D em todas) |
 | Orquestrador completo ("gerar todos os eletrodos") | 📋 planejado |
 
