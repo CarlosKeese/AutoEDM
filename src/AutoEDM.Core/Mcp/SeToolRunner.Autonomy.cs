@@ -437,6 +437,11 @@ namespace AutoEDM.Mcp
             object[] args;
             try { args = BuildArgs(app, argsJson, out byRef); }
             catch (Exception ex) { return "RECUSADO: argumentos inválidos — " + ex.GetBaseException().Message; }
+            if (!set)
+            {
+                string badPath = SavePathGuard.Check(member, args);
+                if (badPath != null) return badPath;
+            }
 
             Log.Info($"MCP: se_com_chamar {path}.{member}{(set ? " = " : "")}({args.Length} arg(s))");
 

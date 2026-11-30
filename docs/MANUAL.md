@@ -350,6 +350,8 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 **Trava da edição em contexto (2026-11-30, `Mcp/InPlaceGuard.cs`):** enquanto o documento ativo ou qualquer aberto tiver `InPlaceActivated` (ou, na montagem, `ModelingInAssembly`) verdadeiro, `se_abrir_documento`, `se_fechar_documento` e `se_com_chamar` com membro `Open*`, `Close`, `SaveAs*` ou `SaveCopyAs*` são **recusados** — foi um SaveCopyAs + Open + Close de outro documento, com o EE01 em contexto, que apagou o corpo dele (2026-10-19). Ler continua liberado. Validado ao vivo com uma peça de teste editada em contexto.
 
+**Trava do destino de gravação (2026-11-30, `Mcp/SavePathGuard.cs`):** `se_com_chamar` com membro `SaveAs*` ou `SaveCopyAs*` e 1º argumento texto confere o destino antes: caminho completo, nome de arquivo válido e **pasta existente**. Para uma pasta que não existe, a SE abre o aviso modal "Caminho não encontrado" e a ponte só volta no timeout (300 s), com o CAD parado até alguém clicar OK.
+
 ## 2.3 Referência das 38 ferramentas
 
 19 de leitura, 19 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
