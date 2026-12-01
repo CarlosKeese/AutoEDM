@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using AutoEDM.WireCam.Geometry;
 using AutoEDM.WireCam.Iso;
 using AutoEDM.WireCam.Post;
 using Xunit;

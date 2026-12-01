@@ -1,0 +1,4 @@
+# Programas ISO de fio: bytes exatos (CRLF, latin-1). Os testes de ouro comparam byte a byte,
+# e a máquina recebe o arquivo como está; o git não pode trocar o fim de linha.
+*.ISO binary
+*.iso binary

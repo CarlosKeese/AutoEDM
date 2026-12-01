@@ -73,6 +73,11 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
 - **Programas de ouro:** os originais ficam numa pasta fora do git (`samples/wedm/`, no `.gitignore`), porque o cabeçalho
   leva o caminho do projeto do cliente. No teste vai uma cópia com nome e caminho trocados
   (`tests/AutoEDM.Core.Tests/Wedm/Golden/`, liberada no `.gitignore` por `!tests/**/*.ISO`).
+- **Regras do gerador tiradas da amostra (confirmar com mais amostras):** arco com varredura acima de 180° é dividido
+  ao meio (a volta inteira sai em duas meias-voltas); a ponte é medida no plano de contorno mais longo e cortada na
+  mesma fração do elemento nos dois planos; todas as passadas mantêm a divisão da ponte, mas só a que tem `Bridge` para
+  (`M00` + regime de novo); a 1ª passada entra com `C096`, troca para o regime dela no contorno e sai com `C097`; as
+  outras entram direto no próprio regime. O lado (G41/G42) ainda é parâmetro: decidir sozinho entre furo e macho é F6.
 - **Leitor estrito:** o que o formato não prevê dá erro com o número da linha. O interpretador avisa (sem parar) os
   códigos que ainda não conhece. Hipóteses que ele assume até o manual confirmar: o G92 X Y vale para os dois planos,
   e um bloco de movimento sem `:` move os dois planos juntos (corte reto).
@@ -85,7 +90,7 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
 |---|---|---|
 | F0 | Respostas da seção 6 + mais amostras | Carlos |
 | F1 ✅ 01/12 | `IsoReader` + `IsoWriter` + perfil JSON, mais `IsoInterpreter` (movimentos base/topo, conferência de arcos) e `IsoComparer` | A amostra relida e reescrita sai **idêntica byte a byte**; o caminho interpretado bate com a geometria medida (entrada, R2/R3,835, ponte de 1 mm, 3 passadas). `tests/.../Wedm/IsoProgramTests.cs` |
-| F2 | Gerador de caminho (entrada, ponte, passadas) | Os dois círculos (R2 em Z0, R3,835 em Z70) + parâmetros → programa igual à amostra |
+| F2 ✅ 01/12 | `TwoPlaneContour` (base e topo casados), `WirePathBuilder` (arcos > 180° ao meio, ponte na mesma fração nos dois planos, entrada/saída tangentes por plano), `Cut20Post` (sequência do Pitágoras) e seções `Program`/`Cut` no perfil JSON | Os dois círculos + os padrões do perfil geram o programa **idêntico byte a byte** à amostra; caminho contínuo e tangente também em sentido anti-horário/G41. `tests/.../Wedm/WirePathTests.cs` |
 | F3 | Extração do SE: contorno **fechado** (ver a pendência dos contornos abertos em `wedm-profile-export`), casar base com topo, B-spline → biarcos | Na peça 15335.109 do SE: perfis iguais aos da amostra |
 | F4 | Simulação: janela no add-in com o caminho lido **do ISO gerado** (planta XY dos dois planos + vista 3D do fio). Não mexe no modelo | Carlos confere com a simulação da CUT 20 |
 | F5 | Botões "Programa CUT 20" e "Simular programa" (peça síncrona, como o id 17), ferramentas MCP, MANUAL e README | Botões e MCP no SE |

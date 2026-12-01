@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AutoEDM.WireCam.Geometry;
 
 namespace AutoEDM.WireCam.Iso
 {
@@ -77,7 +78,7 @@ namespace AutoEDM.WireCam.Iso
                 }
 
                 var lowerSeg = lower.Apply(block.Words, block.SourceLine, path.Warnings);
-                IsoSegment upperSeg;
+                Segment upperSeg;
                 if (block.HasUpper)
                     upperSeg = upper.Apply(block.UpperWords, block.SourceLine, path.Warnings);
                 else
@@ -123,7 +124,7 @@ namespace AutoEDM.WireCam.Iso
             return problems;
         }
 
-        static void Check(IsoSegment s, string plane, IsoMove mv, double tol, List<string> problems)
+        static void Check(Segment s, string plane, IsoMove mv, double tol, List<string> problems)
         {
             if (!s.IsArc) return;
             double r0 = s.Start.DistanceTo(s.Center), r1 = s.End.DistanceTo(s.Center);
@@ -132,9 +133,9 @@ namespace AutoEDM.WireCam.Iso
                              " no início e " + r1.ToString("0.####") + " no fim.");
         }
 
-        static IsoSegment Stay(Point2 p)
+        static Segment Stay(Point2 p)
         {
-            return new IsoSegment { Kind = SegmentKind.Line, Start = p, End = p, Center = p };
+            return new Segment { Kind = SegmentKind.Line, Start = p, End = p, Center = p };
         }
 
         sealed class PlaneState
@@ -142,7 +143,7 @@ namespace AutoEDM.WireCam.Iso
             public Point2 Pos;
             int motion = -1; // G00..G03 modal
 
-            public IsoSegment Apply(List<IsoWord> words, int line, List<string> warnings)
+            public Segment Apply(List<IsoWord> words, int line, List<string> warnings)
             {
                 bool hasCoord = false;
                 double x = Pos.X, y = Pos.Y;
@@ -171,7 +172,7 @@ namespace AutoEDM.WireCam.Iso
 
                 var start = Pos;
                 var end = new Point2(x, y);
-                var seg = new IsoSegment { Start = start, End = end, Center = start };
+                var seg = new Segment { Start = start, End = end, Center = start };
                 switch (motion)
                 {
                     case 0: seg.Kind = SegmentKind.Rapid; break;
@@ -188,10 +189,10 @@ namespace AutoEDM.WireCam.Iso
             }
 
             /// <summary>Corte reto: o topo repete o trecho da base.</summary>
-            public IsoSegment Follow(IsoSegment lower)
+            public Segment Follow(Segment lower)
             {
                 Pos = lower.End;
-                return new IsoSegment { Kind = lower.Kind, Start = lower.Start, End = lower.End, Center = lower.Center };
+                return new Segment { Kind = lower.Kind, Start = lower.Start, End = lower.End, Center = lower.Center };
             }
         }
     }

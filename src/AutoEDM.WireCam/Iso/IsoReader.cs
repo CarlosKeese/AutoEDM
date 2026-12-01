@@ -70,6 +70,12 @@ namespace AutoEDM.WireCam.Iso
             return ParseBlock(s, lineNo, raw);
         }
 
+        /// <summary>Palavras de um bloco sem o ';' ("G21 G90", "( USINAGEM 0002 )"), para as linhas fixas do perfil.</summary>
+        public static IsoBlock ParseBlockText(string text)
+        {
+            return ParseBlock(text.Trim(), 0, text);
+        }
+
         static IsoBlock ParseBlock(string s, int lineNo, string raw)
         {
             var block = new IsoBlock();

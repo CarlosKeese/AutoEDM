@@ -1,7 +1,7 @@
 {
   // Formato do ISO da GF CUT 20 como o Pitágoras pós-processa (amostra de 2026-12-01,
-  // docs/PLANO_WEDM_CAM.md seção 2). Só formatação: os parâmetros do caminho (entrada,
-  // ponte, passadas) entram na fase F2.
+  // docs/PLANO_WEDM_CAM.md seção 2). O que cada código FAZ ainda é hipótese; a sequência
+  // é a que a máquina já aceita.
   "Name": "GF CUT 20 (formato do Pitágoras)",
   "Encoding": "iso-8859-1",
   "LineEnding": "\r\n",
@@ -11,5 +11,48 @@
   "RegisterLineEnd": ";",
   "PlaneSeparator": " : ",
   "Decimals": 4,
-  "IntegerDigits": { "N": 4, "G": 2, "M": 2, "C": 3, "H": 3 }
+  "IntegerDigits": { "N": 4, "G": 2, "M": 2, "C": 3, "H": 3 },
+
+  "Program": {
+    "Registers": 7,
+    "RegisterAddress": "H",
+    "Header": [
+      "----------------------------------------------",
+      " {Title} ",
+      " {SourcePath} ",
+      " {Created} ",
+      "----------------------------------------------",
+      " Altura do Plano Principal = {MainPlaneHeight}mm ",
+      " Altura da Peça = {PartHeight}mm ",
+      "----------------------------------------------"
+    ],
+    "Prologue": [
+      { "Block": "G21 G90" },
+      { "Block": "G92 X{StartX} Y{StartY} U0. V0." },
+      { "Comment": "----------------------------------------------" },
+      { "Block": "( USINAGEM {Operation} )" },
+      { "Block": "G61" }
+    ],
+    "FirstPassEntry": "C096",
+    "FirstPassExit": "C097",
+    "Stop": "M00",
+    "Epilogue": [
+      { "Block": "G60" },
+      { "Block": "M50" },
+      { "Block": "M02" }
+    ]
+  },
+
+  // Padrões de corte da amostra: entrada R0,5, ponte de 1 mm no plano maior, 3 passadas.
+  "Cut": {
+    "Side": "Right",
+    "LeadRadius": 0.5,
+    "BridgeLength": 1.0,
+    "MaxArcSweepDegrees": 180,
+    "Passes": [
+      { "Condition": 1, "Offset": 1, "Bridge": true },
+      { "Condition": 2, "Offset": 2 },
+      { "Condition": 3, "Offset": 3 }
+    ]
+  }
 }

@@ -42,6 +42,12 @@ namespace AutoEDM.WireCam.Post
         /// <summary>Endereços inteiros e quantos dígitos levam: N0001, G01, M00, C001, H001.</summary>
         public Dictionary<string, int> IntegerDigits { get; set; } = new Dictionary<string, int>();
 
+        /// <summary>Estrutura do programa em volta das passadas (cabeçalho, prólogo, epílogo).</summary>
+        public ProgramFormat Program { get; set; }
+
+        /// <summary>Padrões de corte (entrada, ponte, passadas) que a peça pode sobrescrever.</summary>
+        public AutoEDM.WireCam.Toolpath.CutParameters Cut { get; set; }
+
         public const string DefaultResource = "AutoEDM.WireCam.Profiles.cut20-pitagoras.json";
 
         static readonly JsonSerializerOptions Options = new JsonSerializerOptions
@@ -49,6 +55,7 @@ namespace AutoEDM.WireCam.Post
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
         };
 
         /// <summary>O perfil da CUT 20 que vem embutido (formato do Pitágoras).</summary>
