@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -61,7 +61,11 @@ namespace AutoEDM.Mcp
         /// para o agente — e "pipe não encontrado" sem instrução só gera uma segunda tentativa
         /// idêntica.
         /// </summary>
-        public BridgeResponse Call(string tool, string argsJson)
+        public BridgeResponse Call(string tool, string argsJson) => Call(tool, argsJson, null);
+
+        /// <param name="onProgress">Recebe as etapas que a ponte manda enquanto a ferramenta roda
+        /// (M7). null = não pede progresso (a ponte não manda nada além da resposta).</param>
+        public BridgeResponse Call(string tool, string argsJson, Action<string> onProgress)
         {
             int id = _nextId++;
             try
@@ -71,7 +75,7 @@ namespace AutoEDM.Mcp
                 bool reused = Connected;
                 EnsureConnected();
 
-                string wire = BridgeProtocol.Serialize(new BridgeRequest { Id = id, Tool = tool, ArgsJson = argsJson });
+                string wire = BridgeProtocol.Serialize(new BridgeRequest { Id = id, Tool = tool, ArgsJson = argsJson, WantsProgress = onProgress != null });
                 try { _writer.WriteLine(wire); }
                 catch (IOException) when (reused)
                 {
@@ -83,17 +87,22 @@ namespace AutoEDM.Mcp
                     _writer.WriteLine(wire);
                 }
 
-                string line = _reader.ReadLine();
-                if (line == null)
+                while (true)
                 {
-                    Close();
-                    return BridgeResponse.Bad(id,
-                        "A ponte fechou a conexão no meio do pedido. A Solid Edge foi fechada, ou a ponte foi " +
-                        "desligada no grupo MCP da ribbon. Chame de novo depois de reabrir.");
-                }
+                    string line = _reader.ReadLine();
+                    if (line == null)
+                    {
+                        Close();
+                        return BridgeResponse.Bad(id,
+                            "A ponte fechou a conexão no meio do pedido. A Solid Edge foi fechada, ou a ponte foi " +
+                            "desligada no grupo MCP da ribbon. Chame de novo depois de reabrir.");
+                    }
 
-                BridgeResponse res = BridgeProtocol.Deserialize<BridgeResponse>(line);
-                return res ?? BridgeResponse.Bad(id, "A ponte respondeu algo ilegível.");
+                    BridgeResponse res = BridgeProtocol.Deserialize<BridgeResponse>(line);
+                    if (res == null) return BridgeResponse.Bad(id, "A ponte respondeu algo ilegível.");
+                    if (res.Progress == null) return res;            // a resposta de verdade
+                    try { onProgress?.Invoke(res.Progress); } catch { }
+                }
             }
             catch (TimeoutException)
             {

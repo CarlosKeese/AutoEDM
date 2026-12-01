@@ -242,16 +242,69 @@ namespace AutoEDM.Mcp
             using (var reader = new StreamReader(pipe, utf8, false, 4096, true))
             using (var writer = new StreamWriter(pipe, utf8, 4096, true) { AutoFlush = true })
             {
+                var writeLock = new object();
                 while (!_stopping && pipe.IsConnected)
                 {
                     string line = reader.ReadLine();
                     if (line == null) return;              // cliente fechou
                     if (line.Length == 0) continue;
 
-                    BridgeResponse response = Handle(line);
-                    writer.WriteLine(BridgeProtocol.Serialize(response));
+                    // Progresso sai pela thread da SE (no meio da ferramenta), a resposta por esta:
+                    // a trava e o 'open' garantem que nenhuma linha de progresso venha depois da final.
+                    bool open = true;
+                    BridgeResponse response = Handle(line, json =>
+                    {
+                        lock (writeLock)
+                        {
+                            if (!open) return;
+                            try { writer.WriteLine(json); } catch { }
+                        }
+                    });
+                    lock (writeLock)
+                    {
+                        open = false;
+                        writer.WriteLine(BridgeProtocol.Serialize(response));
+                    }
                 }
             }
+        }
+
+        /// <summary>Intervalo mínimo entre duas linhas de progresso (M7). Os testes encurtam.</summary>
+        public TimeSpan ProgressMinInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+        /// <summary>
+        /// Linha do log que vira progresso: só Info, sem os despejos de diagnóstico, uma linha só,
+        /// curta. Puro, para teste.
+        /// </summary>
+        public static string ProgressText(LogLevel level, string message)
+        {
+            if (level != LogLevel.Info || string.IsNullOrWhiteSpace(message)) return null;
+            string m = message.Trim();
+            if (m.StartsWith("[DIAG]", StringComparison.Ordinal)) return null;
+            int nl = m.IndexOfAny(new[] { '\r', '\n' });
+            if (nl >= 0) m = m.Substring(0, nl).TrimEnd();
+            return m.Length > 200 ? m.Substring(0, 199) + "…" : m;
+        }
+
+        private BridgeResponse Handle(string line, Action<string> sendLine)
+        {
+            BridgeRequest peek = null;
+            try { peek = BridgeProtocol.Deserialize<BridgeRequest>(line); } catch { }
+            if (peek == null || !peek.WantsProgress) return Handle(line);
+
+            // M7: as linhas de log da ferramenta (já escritas pelos botões, etapa por etapa) viram
+            // progresso. Throttle: no máximo uma por ProgressMinInterval.
+            DateTime last = DateTime.MinValue;
+            Action<LogLevel, string> relay = (lvl, msg) =>
+            {
+                string text = ProgressText(lvl, msg);
+                if (text == null || DateTime.UtcNow - last < ProgressMinInterval) return;
+                last = DateTime.UtcNow;
+                sendLine(BridgeProtocol.Serialize(new BridgeResponse { Id = peek.Id, Ok = true, Progress = text }));
+            };
+            Log.OnMessage += relay;
+            try { return Handle(line); }
+            finally { Log.OnMessage -= relay; }
         }
 
         private BridgeResponse Handle(string line)

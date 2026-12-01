@@ -125,10 +125,10 @@ PowerShell fora do processo que a rodada 4 do Inter-Part exigiu.
 conferir nomes e tipos no dump, gravar num temporário e devolver como a captura de peça. Hoje o desenho só é visto
 pelo atalho do `PrintWindow`. SE: desenho descartável (como o `99002.101.dft` da rodada de botões).
 
-**M7 — progresso real vindo do add-in** ("etapa 3 de 7: aplicando GAP"). Linhas de progresso antes da resposta final
+**M7 — progresso real vindo do add-in** ✅ feito em 2026-12-01 por um caminho mais barato que o planejado: em vez de `IProgress` em cada botão, a ponte repassa as linhas `Info` que as ferramentas JÁ escrevem no log, etapa por etapa (`BridgeServer.ProgressText`, 1/s, sem `[DIAG]`). 7 testes (pipe real, protocolo, despachante). Falta ver ao vivo depois do deploy (add-in + MCP) numa ferramenta longa. Plano original: ("etapa 3 de 7: aplicando GAP"). Linhas de progresso antes da resposta final
 no pipe, só quando o pedido declara que aceita (compatível com o contrato v1); o `McpDispatcher` repassa como
 `notifications/progress`; os botões longos recebem `IProgress<string>` do Core. Esforço grande: fazer só se as
 operações longas (Criar eletrodos, porta-molde, malha) começarem a incomodar, e só se o M2 mostrar que o cliente pede
 progresso.
 
-Ordem sugerida: M4 → M5 → M6 num mesmo deploy do add-in; M7 quando houver motivo.
+Ordem seguida: M4 → M5 → M6 num deploy do add-in; M7 em seguida.

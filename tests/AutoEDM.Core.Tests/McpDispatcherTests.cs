@@ -143,6 +143,36 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void Etapa_da_ponte_vira_aviso_de_progresso_na_hora()
+        {
+            // M7: a ponte manda a etapa ("Primitivo criado — chassi"); o aviso sai sem esperar o tique.
+            var sent = new BlockingCollection<JsonObject>();
+            var p = new McpProtocol((tool, args, progress) =>
+            {
+                progress?.Invoke("Primitivo criado — chassi");
+                return new BridgeResponse { Ok = true, Text = "ok" };
+            });
+            var d = new McpDispatcher(p, json => sent.Add((JsonObject)JsonNode.Parse(json)!), TimeSpan.FromHours(1));
+            d.Post(Call(1, ",\"progressToken\":7"));
+            d.Complete();
+
+            List<JsonObject> all = sent.ToList();
+            Assert.Equal(2, all.Count);
+            Assert.Equal("notifications/progress", all[0]["method"]!.GetValue<string>());
+            Assert.Equal(7, all[0]["params"]!["progressToken"]!.GetValue<int>());
+            Assert.Contains("Primitivo criado — chassi", all[0]["params"]!["message"]!.GetValue<string>());
+            Assert.True(IsResponse(all[1], 1));
+
+            // Sem token, o callback nem chega à ponte.
+            Action<string> seen = null;
+            var q = new McpProtocol((tool, args, progress) => { seen = progress; return new BridgeResponse { Ok = true, Text = "ok" }; });
+            var d2 = new McpDispatcher(q, _ => { });
+            d2.Post(Call(1));
+            d2.Complete();
+            Assert.Null(seen);
+        }
+
+        [Fact]
         public void Sem_token_nao_ha_progresso()
         {
             _d.Post(Call(1));

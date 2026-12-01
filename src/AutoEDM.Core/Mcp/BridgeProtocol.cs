@@ -56,6 +56,13 @@ namespace AutoEDM.Mcp
         /// <summary>Argumentos como JSON cru — a ponte é que sabe interpretar cada ferramenta.</summary>
         [JsonPropertyName("args")] public string ArgsJson { get; set; }
 
+        /// <summary>
+        /// true = aceito linhas de progresso (<see cref="BridgeResponse.Progress"/>) antes da resposta
+        /// final (plano M7). Opcional nos dois sentidos, por isso o contrato segue na v1: add-in
+        /// antigo ignora o campo e nunca manda progresso; servidor antigo nunca o liga.
+        /// </summary>
+        [JsonPropertyName("progress")] public bool WantsProgress { get; set; }
+
         [JsonPropertyName("v")] public int Version { get; set; } = BridgeProtocol.Version;
     }
 
@@ -76,6 +83,13 @@ namespace AutoEDM.Mcp
 
         /// <summary>Tipo MIME de <see cref="ImageBase64"/> (ex.: image/jpeg).</summary>
         [JsonPropertyName("mime")] public string ImageMime { get; set; }
+
+        /// <summary>
+        /// Preenchido = esta linha é só PROGRESSO (a etapa em curso, tirada do log do add-in), não a
+        /// resposta: o cliente repassa e continua lendo. Só sai quando o pedido trouxe
+        /// <see cref="BridgeRequest.WantsProgress"/>.
+        /// </summary>
+        [JsonPropertyName("progress")] public string Progress { get; set; }
 
         [JsonPropertyName("v")] public int Version { get; set; } = BridgeProtocol.Version;
 

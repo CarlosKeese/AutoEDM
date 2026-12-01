@@ -115,7 +115,7 @@ public sealed class McpDispatcher : IDisposable
 
                 JsonNode? response;
                 using (var ticker = job.ProgressToken is null ? null : new ProgressTicker(this, job))
-                    response = _protocol.Handle(job.Line);
+                    response = _protocol.Handle(job.Line, ticker is null ? null : ticker.Step);
 
                 if (_cancelled.ContainsKey(job.IdKey))
                 {
@@ -167,13 +167,23 @@ public sealed class McpDispatcher : IDisposable
             _timer = new Timer(_ => Tick(), null, owner._progressEvery, owner._progressEvery);
         }
 
-        private void Tick()
+        /// <summary>Última etapa que a ponte mandou (M7); null enquanto não veio nenhuma.</summary>
+        private string? _step;
+
+        private void Tick() => Send(null);
+
+        /// <summary>Etapa nova vinda da ponte (thread do pedido): avisa na hora.</summary>
+        public void Step(string text) => Send(text);
+
+        private void Send(string? step)
         {
             lock (_owner._sendLock)
             {
                 if (_done || _owner._cancelled.ContainsKey(_job.IdKey)) return;
-                int seconds = Math.Max(_last + 1, (int)_clock.Elapsed.TotalSeconds);
-                _last = seconds;
+                if (step is not null) _step = step;
+                // 'progress' só cresce: o contador de avisos, não o tempo (duas etapas no mesmo segundo).
+                _last++;
+                int seconds = (int)_clock.Elapsed.TotalSeconds;
                 var note = new JsonObject
                 {
                     ["jsonrpc"] = "2.0",
@@ -181,8 +191,10 @@ public sealed class McpDispatcher : IDisposable
                     ["params"] = new JsonObject
                     {
                         ["progressToken"] = _job.ProgressToken!.DeepClone(),
-                        ["progress"] = seconds,
-                        ["message"] = $"A Solid Edge ainda está executando '{_job.Tool}' ({seconds} s)."
+                        ["progress"] = _last,
+                        ["message"] = _step is null
+                            ? $"A Solid Edge ainda está executando '{_job.Tool}' ({seconds} s)."
+                            : $"{_job.Tool} ({seconds} s): {_step}"
                     }
                 };
                 try { _owner._send(note.ToJsonString()); } catch { }

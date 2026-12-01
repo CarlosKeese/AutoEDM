@@ -312,6 +312,48 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void Progress_LogLinesTravelBeforeTheAnswer_OnlyWhenAsked()
+        {
+            // M7: as etapas que a ferramenta escreve no log viram linhas de progresso no pipe.
+            string pipe = FreshPipe();
+            string tag = Guid.NewGuid().ToString("N").Substring(0, 6);   // outras classes de teste também logam
+            var server = new BridgeServer(req =>
+            {
+                AutoEDM.Diagnostics.Log.Info($"{tag} etapa 1");
+                AutoEDM.Diagnostics.Log.Info($"[DIAG] {tag} despejo");
+                AutoEDM.Diagnostics.Log.Warn($"{tag} aviso");
+                AutoEDM.Diagnostics.Log.Info($"{tag} etapa 2\nsegunda linha");
+                return BridgeResponse.Good(req.Id, "pronto");
+            }, pipe) { ProgressMinInterval = TimeSpan.Zero };
+            Assert.True(server.Start(out string error), "a ponte não subiu: " + error);
+            try
+            {
+                using var client = new BridgeClient(5000, pipe);
+                var steps = new List<string>();
+                BridgeResponse res = client.Call("se_status", "{}", s => steps.Add(s));
+                Assert.True(res.Ok);
+                Assert.Equal("pronto", res.Text);
+                Assert.Equal(new[] { $"{tag} etapa 1", $"{tag} etapa 2" }, steps.FindAll(s => s.StartsWith(tag)));
+
+                // Sem pedir: nada de progresso, e a próxima resposta não se mistura com sobras.
+                BridgeResponse again = client.Call("se_status", "{}");
+                Assert.True(again.Ok);
+                Assert.Equal("pronto", again.Text);
+                Assert.Null(again.Progress);
+            }
+            finally { server.Dispose(); }
+        }
+
+        [Theory]
+        [InlineData(AutoEDM.Diagnostics.LogLevel.Info, "Primitivo criado — chassi", "Primitivo criado — chassi")]
+        [InlineData(AutoEDM.Diagnostics.LogLevel.Info, "[DIAG] Profile (77): AddRef…", null)]
+        [InlineData(AutoEDM.Diagnostics.LogLevel.Warn, "algo", null)]
+        [InlineData(AutoEDM.Diagnostics.LogLevel.Info, "  ", null)]
+        [InlineData(AutoEDM.Diagnostics.LogLevel.Info, "linha 1\nlinha 2", "linha 1")]
+        public void Progress_TextFromLog(AutoEDM.Diagnostics.LogLevel level, string message, string expected) =>
+            Assert.Equal(expected, BridgeServer.ProgressText(level, message));
+
+        [Fact]
         public void AddInLog_CountsOnlyLogsFromThisSeSession()
         {
             string dir = Path.Combine(Path.GetTempPath(), "AutoEDM.Teste." + Guid.NewGuid().ToString("N"));

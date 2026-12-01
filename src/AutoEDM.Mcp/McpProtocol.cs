@@ -58,7 +58,7 @@ public sealed class McpProtocol
 
     public const string MetaClientInfo = "io.modelcontextprotocol/clientInfo";
 
-    private readonly Func<string, string, BridgeResponse> _call;
+    private readonly Func<string, string, Action<string>?, BridgeResponse> _call;
     private readonly Action<string>? _note;
 
     /// <summary>Versão combinada no <c>initialize</c>; null enquanto ninguém fez o handshake antigo.</summary>
@@ -72,6 +72,11 @@ public sealed class McpProtocol
     /// Diagnóstico (plano B1): é como se sabe se o cliente instalado já fala a revisão nova.
     /// Nunca muda a resposta — a era nova continua sem estado.</param>
     public McpProtocol(Func<string, string, BridgeResponse> call, Action<string>? note = null)
+        : this((tool, args, _) => call(tool, args), note) { }
+
+    /// <param name="call">Como acima, recebendo também quem quer o progresso da ferramenta (M7):
+    /// null quando o pedido não trouxe progressToken.</param>
+    public McpProtocol(Func<string, string, Action<string>?, BridgeResponse> call, Action<string>? note = null)
     {
         _call = call;
         _note = note;
@@ -91,7 +96,10 @@ public sealed class McpProtocol
     public static IEnumerable<string> SupportedVersions => new[] { ModernVersion }.Concat(LegacyVersions);
 
     /// <summary>Trata uma linha. Devolve null quando não há o que responder (notificação, resposta).</summary>
-    public JsonNode? Handle(string line)
+    public JsonNode? Handle(string line) => Handle(line, null);
+
+    /// <param name="progress">Recebe as etapas da ferramenta enquanto ela roda na SE (M7).</param>
+    public JsonNode? Handle(string line, Action<string>? progress)
     {
         JsonNode? msg;
         try { msg = JsonNode.Parse(line); }
@@ -134,9 +142,9 @@ public sealed class McpProtocol
             if (metaVersion is not null)
             {
                 Announce("nova (sem handshake)", metaVersion, meta![MetaClientInfo]);
-                return HandleModern(id, method, prms!, meta!, metaVersion);
+                return HandleModern(id, method, prms!, meta!, metaVersion, progress);
             }
-            if (_legacyVersion is not null || method == "ping") return HandleLegacy(id, method, prms);
+            if (_legacyVersion is not null || method == "ping") return HandleLegacy(id, method, prms, progress);
 
             return Error(id, -32602,
                 $"Faltou '_meta.{MetaProtocolVersion}' (e '{MetaClientCapabilities}'). Na revisão {ModernVersion} " +
@@ -152,7 +160,7 @@ public sealed class McpProtocol
 
     // ------------------------------------------------------------------ era nova (sem estado)
 
-    private JsonObject HandleModern(JsonNode id, string method, JsonObject prms, JsonObject meta, string version)
+    private JsonObject HandleModern(JsonNode id, string method, JsonObject prms, JsonObject meta, string version, Action<string>? progress)
     {
         if (!SupportedVersions.Contains(version))
             return Error(id, UnsupportedProtocolVersion, "Unsupported protocol version",
@@ -175,7 +183,7 @@ public sealed class McpProtocol
                 // acima, continua -32602.
                 if (prms["arguments"] is JsonNode a && a is not JsonObject)
                     return Ok(id, ArgumentsNotObject(), modern: true);
-                return Ok(id, ToolsCall(name, prms["arguments"]), modern: true);
+                return Ok(id, ToolsCall(name, prms["arguments"], progress), modern: true);
             }
             default:
                 // 'ping' e 'logging/setLevel' saíram nesta revisão: caem aqui de propósito.
@@ -199,7 +207,7 @@ public sealed class McpProtocol
 
     // ------------------------------------------------------------------ era antiga (initialize)
 
-    private JsonObject HandleLegacy(JsonNode id, string method, JsonObject? prms)
+    private JsonObject HandleLegacy(JsonNode id, string method, JsonObject? prms, Action<string>? progress)
     {
         switch (method)
         {
@@ -215,7 +223,7 @@ public sealed class McpProtocol
                     return TextResult($"Ferramenta desconhecida: '{name}'. Disponíveis: {KnownTools()}.", isError: true).Wrap(id);
                 if (prms?["arguments"] is JsonNode a && a is not JsonObject)
                     return Ok(id, ArgumentsNotObject(), modern: false);
-                return Ok(id, ToolsCall(name, prms?["arguments"]), modern: false);
+                return Ok(id, ToolsCall(name, prms?["arguments"], progress), modern: false);
             }
             default:
                 return Error(id, -32601, $"Método não suportado: '{method}'. Este servidor expõe apenas ferramentas.");
@@ -291,10 +299,10 @@ public sealed class McpProtocol
         return result;
     }
 
-    private JsonObject ToolsCall(string name, JsonNode? args)
+    private JsonObject ToolsCall(string name, JsonNode? args, Action<string>? progress)
     {
         // Os argumentos seguem como JSON cru: quem sabe interpretá-los é a ponte, do lado da SE.
-        BridgeResponse res = _call(name, args?.ToJsonString() ?? "{}");
+        BridgeResponse res = _call(name, args?.ToJsonString() ?? "{}", progress);
         JsonObject result = TextResult(res.Text ?? "(a ponte respondeu sem texto)", isError: !res.Ok);
 
         // 'se_captura' devolve a tela: vai como conteúdo de imagem, ao lado do texto.

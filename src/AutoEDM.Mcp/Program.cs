@@ -54,7 +54,7 @@ internal static class Program
         Console.SetOut(Console.Error);
 
         var stdin = new StreamReader(Console.OpenStandardInput(), utf8);
-        var protocol = new McpProtocol(Bridge.Call, Note);
+        var protocol = new McpProtocol((tool, args, progress) => Bridge.Call(tool, args, progress), Note);
         // O stdin é lido sempre, mesmo com uma ferramenta rodando na SE: cancelamento, progresso
         // e tools/list não esperam a ferramenta (plano B2, McpDispatcher).
         var dispatcher = new McpDispatcher(protocol, json =>
