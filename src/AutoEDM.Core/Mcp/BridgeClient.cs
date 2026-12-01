@@ -98,6 +98,8 @@ namespace AutoEDM.Mcp
             "Ninguém está hospedando a ponte do AutoEDM. Para ligar:\n" +
             "  1. abra a Solid Edge (o add-in AutoEDM precisa estar instalado e ativo);\n" +
             "  2. na aba AutoEDM da ribbon, grupo MCP, clique em \"Ligar ponte\".\n\n" +
+            "SE aberta SEM documento? A SE só carrega o add-in quando o primeiro documento abre: até lá não há " +
+            "ponte nem aba AutoEDM. Abra ou crie um documento (com \"McpAutoStart\" a ponte sobe nessa hora).\n\n" +
             "Por padrão a ponte NÃO sobe sozinha — quem decide se um agente alcança o CAD é o usuário. " +
             "(\"McpAutoStart\": true no config.json a liga ao abrir a SE, sempre em somente-leitura.)";
 
