@@ -88,7 +88,7 @@ Saídas do uso real (criar peça pela ponte com a SE recém-aberta). Ordem: valo
 | M2 | `mcp-servidor.log` registra uma vez se o cliente manda `_meta.progressToken` (fecha a dúvida do D3 sem precisar de operação longa) | `McpDispatcher.NoteToken`, 1 teste |
 | M3 | `destructiveHint`/`idempotentHint` nas ferramentas de escrita (D5) | `ToolSpec.Additive`/`Idempotent`, 2 testes |
 
-### M4–M6: feitas em 2026-12-01 (add-in; testadas de fora pelo `tools/se-harness.ps1`, falta a conferência pela ponte depois do deploy)
+### M4–M6: feitas e validadas em 2026-12-01 (de fora pelo `tools/se-harness.ps1` e, depois do deploy, pela ponte no Claude Code: Peça2 + Desenho3 registrados e limpos, Peça1 de fora mantida; `CopySurfaces.Add` com 19 faces por `todos`; folha do desenho capturada)
 
 | # | Resultado de fora (SE 223.00.13.05) |
 |---|---|
