@@ -256,19 +256,28 @@ public sealed class McpProtocol
             if (spec.Writes)
                 description += "\n\nESCREVE: só funciona com a ponte em modo escrita (o usuário libera na ribbon do AutoEDM).";
 
+            // Dicas para o cliente (não confiáveis por definição): leitura pode ser aprovada sem
+            // perguntar; nada sai da máquina (a outra ponta é a SE local). A trava de verdade
+            // continua sendo a chave de escrita, do lado da SE.
+            var annotations = new JsonObject
+            {
+                ["readOnlyHint"] = !spec.Writes,
+                ["openWorldHint"] = false
+            };
+            // Só têm sentido em ferramenta de escrita (spec). Sem destructiveHint o cliente supõe
+            // destrutiva: declarar separa quem só acrescenta (peça nova, sólido novo) do resto.
+            if (spec.Writes)
+            {
+                annotations["destructiveHint"] = !spec.Additive;
+                annotations["idempotentHint"] = spec.Idempotent;
+            }
+
             tools.Add(new JsonObject
             {
                 ["name"] = spec.Name,
                 ["description"] = description,
                 ["inputSchema"] = schema,
-                // Dicas para o cliente (não confiáveis por definição): leitura pode ser aprovada
-                // sem perguntar; nada sai da máquina (a outra ponta é a SE local). A trava de
-                // verdade continua sendo a chave de escrita, do lado da SE.
-                ["annotations"] = new JsonObject
-                {
-                    ["readOnlyHint"] = !spec.Writes,
-                    ["openWorldHint"] = false
-                }
+                ["annotations"] = annotations
             });
         }
 

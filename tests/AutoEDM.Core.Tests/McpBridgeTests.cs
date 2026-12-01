@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using System.Threading;
 using AutoEDM.Mcp;
@@ -290,6 +291,43 @@ namespace AutoEDM.Core.Tests
             Assert.False(res.Ok);
             Assert.Contains("Ligar ponte", res.Text);
             Assert.Contains("Solid Edge", res.Text);
+        }
+
+        [Theory]
+        [InlineData(SeHostState.Closed, "FECHADA")]
+        [InlineData(SeHostState.OpenNoAddIn, "NÃO carregou")]
+        [InlineData(SeHostState.AddInLoaded, "DESLIGADA")]
+        [InlineData(SeHostState.Unknown, "Ninguém está hospedando")]
+        public void Client_NamesTheCause_WhenNobodyIsHosting(SeHostState state, string expected)
+        {
+            // Três causas, três instruções: SE fechada, SE sem documento (add-in não carregou),
+            // ponte desligada. Antes era um texto só, e o agente mandava clicar num botão inexistente.
+            using var client = new BridgeClient(connectTimeoutMs: 300, pipeName: FreshPipe(), hostProbe: () => state);
+
+            BridgeResponse res = client.Call("se_status", "{}");
+
+            Assert.False(res.Ok);
+            Assert.Contains(expected, res.Text);
+            Assert.Contains("Ligar ponte", res.Text);
+        }
+
+        [Fact]
+        public void AddInLog_CountsOnlyLogsFromThisSeSession()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "AutoEDM.Teste." + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var seStart = new DateTime(2026, 12, 1, 9, 2, 32);
+                Assert.False(BridgeClient.AddInLoggedSince(dir, seStart));                 // pasta vazia
+                File.WriteAllText(Path.Combine(dir, "AutoEDM_20261201_080125.log"), "");
+                File.WriteAllText(Path.Combine(dir, "mcp-servidor.log"), "");
+                Assert.False(BridgeClient.AddInLoggedSince(dir, seStart));                 // sessão anterior
+                File.WriteAllText(Path.Combine(dir, "AutoEDM_20261201_090401.log"), "");
+                Assert.True(BridgeClient.AddInLoggedSince(dir, seStart));                  // depois de abrir a SE
+                Assert.False(BridgeClient.AddInLoggedSince(Path.Combine(dir, "nao-existe"), seStart));
+            }
+            finally { Directory.Delete(dir, true); }
         }
 
         [Fact]

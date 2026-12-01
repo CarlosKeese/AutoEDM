@@ -28,15 +28,20 @@ public sealed class McpDispatcher : IDisposable
     private readonly ConcurrentDictionary<string, byte> _cancelled = new();
     private readonly TimeSpan _progressEvery;
     private readonly Thread _worker;
+    private readonly Action<string>? _note;
+    private int _sawToken, _sawNoToken;
 
     private sealed record Job(string Line, string IdKey, string Tool, JsonNode? ProgressToken);
 
     /// <param name="send">Escreve UMA mensagem (JSON numa linha) no stdout. Chamado sob trava.</param>
     /// <param name="progressEvery">Intervalo do aviso de progresso (padrão 5 s; os testes encurtam).</param>
-    public McpDispatcher(McpProtocol protocol, Action<string> send, TimeSpan? progressEvery = null)
+    /// <param name="note">Diagnóstico (como o B1): uma linha na 1ª chamada COM e na 1ª SEM
+    /// <c>progressToken</c> — é como se sabe se o cliente pede progresso. Nunca muda a resposta.</param>
+    public McpDispatcher(McpProtocol protocol, Action<string> send, TimeSpan? progressEvery = null, Action<string>? note = null)
     {
         _protocol = protocol;
         _send = send;
+        _note = note;
         _progressEvery = progressEvery ?? TimeSpan.FromSeconds(5);
         _worker = new Thread(Work) { IsBackground = true, Name = "AutoEDM.Mcp ferramentas" };
         _worker.Start();
@@ -63,12 +68,28 @@ public sealed class McpDispatcher : IDisposable
         {
             string key = Key(id);
             string tool = obj["params"]?["name"] is JsonValue nv && nv.TryGetValue(out string? n) && n is not null ? n : "?";
+            JsonNode? token = obj["params"]?["_meta"]?["progressToken"]?.DeepClone();
+            NoteToken(token is not null, tool);
             _pending[key] = 0;
-            _queue.Add(new Job(line, key, tool, obj["params"]?["_meta"]?["progressToken"]?.DeepClone()));
+            _queue.Add(new Job(line, key, tool, token));
             return;
         }
 
         Reply(_protocol.Handle(line));
+    }
+
+    private void NoteToken(bool has, string tool)
+    {
+        if (_note is null) return;
+        int first = has ? Interlocked.Exchange(ref _sawToken, 1) : Interlocked.Exchange(ref _sawNoToken, 1);
+        if (first != 0) return;
+        try
+        {
+            _note(has
+                ? $"o cliente pede progresso (_meta.progressToken na 1ª vez em '{tool}')"
+                : $"tools/call SEM progressToken (1ª vez em '{tool}'): sem avisos de progresso");
+        }
+        catch { }
     }
 
     /// <summary>Fim do stdin: atende o que já está na fila e para.</summary>

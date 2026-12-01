@@ -126,6 +126,23 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void Registra_uma_vez_se_o_cliente_pede_progresso()
+        {
+            var notes = new ConcurrentQueue<string>();
+            var p = new McpProtocol((t, a) => new BridgeResponse { Ok = true, Text = "ok" });
+            var d = new McpDispatcher(p, _ => { }, note: notes.Enqueue);
+            d.Post(Call(1));
+            d.Post(Call(2, ",\"progressToken\":\"a\""));
+            d.Post(Call(3));
+            d.Post(Call(4, ",\"progressToken\":\"b\""));
+            d.Complete();
+
+            Assert.Equal(2, notes.Count);                           // uma de cada, não uma por pedido
+            Assert.Contains(notes, n => n.Contains("SEM progressToken"));
+            Assert.Contains(notes, n => n.Contains("pede progresso"));
+        }
+
+        [Fact]
         public void Sem_token_nao_ha_progresso()
         {
             _d.Post(Call(1));

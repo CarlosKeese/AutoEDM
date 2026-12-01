@@ -65,7 +65,29 @@ namespace AutoEDM.Core.Tests
                 Assert.Equal("object", (string)t!["inputSchema"]!["type"]!);
                 ToolSpec spec = ToolCatalog.Find((string)t["name"]!)!;
                 Assert.Equal(!spec.Writes, (bool)t["annotations"]!["readOnlyHint"]!);
+                if (spec.Writes)
+                {
+                    Assert.Equal(!spec.Additive, (bool)t["annotations"]!["destructiveHint"]!);
+                    Assert.Equal(spec.Idempotent, (bool)t["annotations"]!["idempotentHint"]!);
+                }
+                else
+                {
+                    Assert.Null(t["annotations"]!["destructiveHint"]);
+                    Assert.Null(t["annotations"]!["idempotentHint"]);
+                }
             }
+        }
+
+        [Fact]
+        public void Anotacoes_de_escrita_sao_decisao_explicita()
+        {
+            // destructiveHint:false deixa o cliente tratar a ferramenta como inofensiva: entrar nesta
+            // lista é decisão (só acrescenta, nunca apaga nem altera), não acidente.
+            Assert.Equal(new[] { "se_modelar", "se_nova_peca" },
+                ToolCatalog.All.Where(t => t.Additive).Select(t => t.Name).OrderBy(n => n));
+            Assert.Equal(new[] { "se_curvas_superficies", "se_ordenar_pathfinder" },
+                ToolCatalog.All.Where(t => t.Idempotent).Select(t => t.Name).OrderBy(n => n));
+            Assert.All(ToolCatalog.All.Where(t => t.Additive || t.Idempotent), t => Assert.True(t.Writes, t.Name));
         }
 
         [Fact]

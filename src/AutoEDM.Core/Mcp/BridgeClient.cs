@@ -1,10 +1,26 @@
 ﻿using System;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Text;
 
 namespace AutoEDM.Mcp
 {
+    /// <summary>Estado da SE visto de fora, quando a ponte não responde.</summary>
+    public enum SeHostState
+    {
+        /// <summary>Não deu para saber.</summary>
+        Unknown = 0,
+        /// <summary>Nenhum Edge.exe rodando.</summary>
+        Closed,
+        /// <summary>SE aberta, add-in ainda não carregou (nenhum documento aberto nesta sessão).</summary>
+        OpenNoAddIn,
+        /// <summary>SE aberta e add-in carregado: só a ponte está desligada.</summary>
+        AddInLoaded
+    }
+
     /// <summary>
     /// Lado cliente da ponte, usado pelo servidor MCP (processo separado). Conecta sob demanda
     /// e reconecta sozinho: a Solid Edge abre e fecha muitas vezes durante a vida de UMA sessão
@@ -23,11 +39,16 @@ namespace AutoEDM.Mcp
         /// Nome do pipe; o padrão é o de produção. Parametrizado pelo mesmo motivo do
         /// <see cref="BridgeServer"/>: deixar a suíte rodar mesmo com a ponte de verdade ligada.
         /// </param>
-        public BridgeClient(int connectTimeoutMs = 3000, string pipeName = null)
+        /// <param name="hostProbe">Diz em que estado está a SE quando a ponte não responde (padrão:
+        /// <see cref="DetectHost"/>). Os testes trocam para não depender da SE da máquina.</param>
+        public BridgeClient(int connectTimeoutMs = 3000, string pipeName = null, Func<SeHostState> hostProbe = null)
         {
             _connectTimeoutMs = connectTimeoutMs;
             _pipeName = string.IsNullOrEmpty(pipeName) ? BridgeProtocol.PipeName : pipeName;
+            _hostProbe = hostProbe ?? (() => DetectHost());
         }
+
+        private readonly Func<SeHostState> _hostProbe;
 
         public bool Connected
         {
@@ -94,14 +115,76 @@ namespace AutoEDM.Mcp
             }
         }
 
-        private static string NotListening() =>
-            "Ninguém está hospedando a ponte do AutoEDM. Para ligar:\n" +
-            "  1. abra a Solid Edge (o add-in AutoEDM precisa estar instalado e ativo);\n" +
-            "  2. na aba AutoEDM da ribbon, grupo MCP, clique em \"Ligar ponte\".\n\n" +
-            "SE aberta SEM documento? A SE só carrega o add-in quando o primeiro documento abre: até lá não há " +
-            "ponte nem aba AutoEDM. Abra ou crie um documento (com \"McpAutoStart\" a ponte sobe nessa hora).\n\n" +
+        private string NotListening() => NotListeningMessage(_hostProbe());
+
+        private const string WhoDecides =
             "Por padrão a ponte NÃO sobe sozinha — quem decide se um agente alcança o CAD é o usuário. " +
-            "(\"McpAutoStart\": true no config.json a liga ao abrir a SE, sempre em somente-leitura.)";
+            "(\"McpAutoStart\": true no config.json a liga quando o add-in carrega.)";
+
+        /// <summary>
+        /// "Ponte fora do ar" tem três causas com instruções diferentes; a mensagem vai para o
+        /// agente, que sem a causa certa manda o usuário clicar num botão que nem existe ainda.
+        /// </summary>
+        public static string NotListeningMessage(SeHostState state)
+        {
+            switch (state)
+            {
+                case SeHostState.Closed:
+                    return "A Solid Edge está FECHADA: não há ponte do AutoEDM. Para ligar:\n" +
+                           "  1. abra a Solid Edge e abra ou crie um documento (o add-in só carrega com o 1º documento);\n" +
+                           "  2. com \"McpAutoStart\" a ponte sobe nessa hora; sem ele, aba AutoEDM, grupo MCP, \"Ligar ponte\".\n\n" + WhoDecides;
+                case SeHostState.OpenNoAddIn:
+                    return "A Solid Edge está ABERTA, mas o add-in AutoEDM ainda NÃO carregou nesta sessão: a SE só carrega " +
+                           "add-ins quando o 1º documento abre. Abra ou crie um documento; com \"McpAutoStart\" a ponte sobe " +
+                           "nessa hora, sem ele clique em \"Ligar ponte\" (aba AutoEDM, grupo MCP). Se já há documento aberto e " +
+                           "não aparece a aba AutoEDM, o add-in está desativado no Gerenciador de complementos da SE.";
+                case SeHostState.AddInLoaded:
+                    return "A Solid Edge está aberta e o add-in AutoEDM carregado, mas a ponte está DESLIGADA. Para ligar: " +
+                           "aba AutoEDM da ribbon, grupo MCP, \"Ligar ponte\".\n\n" + WhoDecides;
+                default:
+                    return "Ninguém está hospedando a ponte do AutoEDM. Para ligar:\n" +
+                           "  1. abra a Solid Edge e abra ou crie um documento (o add-in só carrega com o 1º documento);\n" +
+                           "  2. na aba AutoEDM da ribbon, grupo MCP, clique em \"Ligar ponte\".\n\n" + WhoDecides;
+            }
+        }
+
+        /// <summary>
+        /// De fora do processo: a SE está rodando? O add-in carregou nesta sessão dela? Os DLLs
+        /// .NET não aparecem na lista de módulos do Edge.exe (medido em 2026-12-01), então o sinal é
+        /// o log: o add-in cria <c>AutoEDM_aaaammdd_hhmmss.log</c> ao conectar. Log criado depois do
+        /// início da SE mais recente = carregado. Qualquer falha = <see cref="SeHostState.Unknown"/>.
+        /// </summary>
+        public static SeHostState DetectHost(string logsDir = null)
+        {
+            try
+            {
+                Process[] edge = Process.GetProcessesByName("Edge");
+                try
+                {
+                    if (edge.Length == 0) return SeHostState.Closed;
+                    DateTime started = edge.Max(p => p.StartTime);
+                    logsDir = logsDir ?? Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoEDM", "logs");
+                    return AddInLoggedSince(logsDir, started) ? SeHostState.AddInLoaded : SeHostState.OpenNoAddIn;
+                }
+                finally { foreach (Process p in edge) p.Dispose(); }
+            }
+            catch { return SeHostState.Unknown; }
+        }
+
+        /// <summary>Há log do add-in com carimbo no nome a partir de <paramref name="since"/>? (puro, para teste)</summary>
+        public static bool AddInLoggedSince(string logsDir, DateTime since)
+        {
+            if (!Directory.Exists(logsDir)) return false;
+            foreach (string f in Directory.GetFiles(logsDir, "AutoEDM_*.log"))
+            {
+                if (DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f).Substring("AutoEDM_".Length),
+                        "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime stamp)
+                    && stamp >= since.AddSeconds(-1))
+                    return true;
+            }
+            return false;
+        }
 
         private static string Busy() =>
             "A ponte do AutoEDM está NO AR, mas OCUPADA com outro cliente: ela atende um servidor MCP por vez.\n" +

@@ -61,7 +61,7 @@ internal static class Program
         {
             _protocol.WriteLine(json);
             _protocol.Flush();
-        });
+        }, note: Note);
 
         try
         {

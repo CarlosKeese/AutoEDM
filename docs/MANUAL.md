@@ -1145,7 +1145,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy-dev.ps1 -Configuration Rel
 
 **Ciclo sem clique (2026-11-10):** `powershell -ExecutionPolicy Bypass -File tools\ciclo-se.ps1` fecha a SE por `Application.Quit()` (recusa se houver documento marcado como alterado; `-Descartar` fecha sem salvar — um `View.Fit` já marca o documento, então o aviso nem sempre é trabalho de verdade), roda o `deploy-dev.ps1`, reabre a SE e os documentos que estavam abertos. `-SemDeploy` só reinicia. Não instala o servidor MCP (isso exige o Claude Code fechado).
 
-> **A SE só carrega o add-in quando o primeiro documento abre** (medido em 2026-11-10: SE iniciada sem documento ficou 90 s sem log do add-in; ao abrir uma montagem o `OnConnection` rodou na hora). Com `McpAutoStart`, portanto, a ponte só sobe depois de haver um documento aberto.
+> **A SE só carrega o add-in quando o primeiro documento abre** (medido em 2026-11-10: SE iniciada sem documento ficou 90 s sem log do add-in; ao abrir uma montagem o `OnConnection` rodou na hora). Com `McpAutoStart`, portanto, a ponte só sobe depois de haver um documento aberto. Quando a ponte não responde, o servidor MCP diz qual das três causas é (`BridgeClient.DetectHost`, 2026-12-01): SE fechada (nenhum `Edge.exe`), SE aberta com o add-in ainda não carregado (nenhum `AutoEDM_*.log` criado depois do início da SE; os DLLs .NET não aparecem na lista de módulos do processo) ou add-in carregado com a ponte desligada.
 
 Quatro coisas que custaram rodada de teste:
 

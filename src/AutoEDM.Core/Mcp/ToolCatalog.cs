@@ -17,6 +17,17 @@ namespace AutoEDM.Mcp
         /// ponte em modo ESCRITA, ligado à mão pelo Carlos na ribbon.
         /// </summary>
         public bool Writes { get; set; }
+
+        /// <summary>
+        /// Só com <see cref="Writes"/>: a ferramenta só ACRESCENTA (documento novo, recurso novo) e
+        /// nunca apaga nem altera o que existe → <c>destructiveHint: false</c>. Na dúvida, false
+        /// (o cliente supõe destrutiva). Lista travada em teste.
+        /// </summary>
+        public bool Additive { get; set; }
+
+        /// <summary>Só com <see cref="Writes"/>: chamar de novo com os mesmos argumentos não muda mais
+        /// nada → <c>idempotentHint: true</c>.</summary>
+        public bool Idempotent { get; set; }
     }
 
     /// <summary>Modo da ponte. Nasce em <see cref="ReadOnly"/> a cada sessão da SE.</summary>
@@ -251,6 +262,7 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_curvas_superficies",
                 Writes = true,
+                Idempotent = true,
                 InputSchemaJson = NoArgs,
                 Description =
                     "ESCREVE NA PEÇA. Exige PEÇA (.par) em modelagem SÍNCRONA. Reconhece as superfícies (as selecionadas, ou " +
@@ -262,6 +274,7 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_modelar",
                 Writes = true,
+                Additive = true,
                 InputSchemaJson =
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"exemplo\":{\"type\":\"string\",\"enum\":[\"carrinho\"]," +
@@ -383,6 +396,7 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_nova_peca",
                 Writes = true,
+                Additive = true,
                 InputSchemaJson =
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"parte\":{\"type\":\"string\",\"enum\":[\"fixa\",\"movel\",\"extracao\"],\"description\":\"Série do código: fixa = .100, movel = .200, extracao = .300. Padrão: a última usada no projeto.\"}," +
@@ -478,6 +492,7 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_ordenar_pathfinder",
                 Writes = true,
+                Idempotent = true,
                 InputSchemaJson = NoArgs,
                 Description =
                     "Botão 'Ordenar PathFinder'. Reordena as ocorrências do 1º nível da MONTAGEM ativa na sequência de " +

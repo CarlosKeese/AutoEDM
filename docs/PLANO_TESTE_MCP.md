@@ -22,7 +22,7 @@ admite mensagem única). Conferido também por processo real (stdio) com a ponte
 | D2 | Cancelamento | servidor SHOULD parar o trabalho | ✅ (B2): stdin lido sempre; cancelada na fila não chega à SE, em andamento tem a resposta descartada (a operação na SE não para no meio) |
 | D3 | Progresso | `notifications/progress` quando o pedido traz `_meta.progressToken` | ✅ (B2): a cada 5 s enquanto a SE trabalha, nenhum depois da resposta |
 | D4 | `clientInfo` / `logLevel` em `_meta` | clientInfo SHOULD vir em todo pedido | `clientInfo` registrado (B1): Claude Code 2.1.332 usa a era nova; `logLevel` ignorado |
-| D5 | Anotações | dicas não confiáveis, opcionais | só `readOnlyHint`/`openWorldHint`; escrita sem `destructiveHint` = cliente supõe destrutiva |
+| D5 | Anotações | dicas não confiáveis, opcionais | ✅ (2026-12-01): escrita declara `destructiveHint` (false só em `se_modelar` e `se_nova_peca`, que só acrescentam) e `idempotentHint` (true em `se_ordenar_pathfinder` e `se_curvas_superficies`); lista travada em teste |
 | D6 | `structuredContent` / `outputSchema` | opcionais; com estruturado, repetir o JSON em texto | tudo em texto formatado — mantido (B5) |
 | D7 | `title` da ferramenta | opcional | ausente |
 
@@ -75,3 +75,50 @@ Situação: ✅ feito · 🔶 parcial · ⏳ pendente.
 | C3 | Seção curta "dirigir a SE pela ponte AutoEDM": `se_status` primeiro, ambiente, `se_captura`, limites de A4/B3 | ✅ `SKILL.md` "Driving SE through the AutoEDM bridge (MCP)": status, ambiente, olhos e mãos, `Face[]` fora do processo, as três recusas, timeout = aviso modal, contexto sem clique |
 
 Ordem sugerida: segurança (A4 ✅, B3) → A1, B1 → B2, B4, B5 → C.
+
+## 4. Melhorias da ponte (2026-12-01)
+
+Saídas do uso real (criar peça pela ponte com a SE recém-aberta). Ordem: valor por esforço.
+
+### Feitas (só servidor MCP; valem depois do deploy com `-IncludeMcp`)
+
+| # | O quê | Onde |
+|---|---|---|
+| M1 | "Ponte fora do ar" diz a causa: SE fechada / SE aberta sem o add-in carregado (nenhum documento aberto ainda) / ponte desligada. Sinal do add-in = `AutoEDM_*.log` criado depois do início do `Edge.exe` (os DLLs .NET não aparecem na lista de módulos). Medido ao vivo: `AddInLoaded` em 21 ms | `BridgeClient.DetectHost`, 6 testes |
+| M2 | `mcp-servidor.log` registra uma vez se o cliente manda `_meta.progressToken` (fecha a dúvida do D3 sem precisar de operação longa) | `McpDispatcher.NoteToken`, 1 teste |
+| M3 | `destructiveHint`/`idempotentHint` nas ferramentas de escrita (D5) | `ToolSpec.Additive`/`Idempotent`, 2 testes |
+
+### Planejadas (add-in: deploy com a SE fechada + teste na SE)
+
+**M4 — `se_limpar_rascunhos` (escrita) e `se_rascunhos` (leitura).** A ponte guarda os documentos que ELA criou
+nesta sessão da SE e que nunca foram salvos; a ferramenta fecha só esses, sem salvar. Motivo: experimento é em
+documento descartável, e hoje a limpeza depende de o agente lembrar o nome (Peça1/Peça2 ficaram abertas em 2026-12-01).
+- Registro no add-in (vive com a ponte): depois de toda ferramenta de escrita, os documentos novos na coleção
+  `Documents` (comparada com a de antes) entram na lista. Cobre `se_modelar` com `novaPeca` e `Documents.Add` pelo
+  `se_com_chamar`. `se_nova_peca` NÃO é rascunho (cria peça codificada na pasta do molde, inserida na montagem).
+- Fecha só o que ainda está na lista E não tem `FullName` (nunca salvo). Salvo pelo usuário = sai da lista e é
+  relatado, não fechado. Peça em contexto: recusa (`InPlaceGuard`).
+- `PartDocument.Close` tem 3 parâmetros (índice): conferir nomes e o "não salvar" no dump antes de escrever (regra de ouro).
+- Testes: diferença das listas e regra de quem fecha (puros). SE: criar 2 rascunhos + abrir 1 documento do usuário →
+  limpar fecha só os 2.
+
+**M5 — lista tipada no `se_com_chamar`.** Novas formas de argumento: `{"refs":["c1","c2"],"tipo":"Face"}` e
+`{"todos":"caminho da coleção","tipo":"Face"}` → `Array.CreateInstance` com o tipo do interop. Tira do caminho o
+PowerShell fora do processo que a rodada 4 do Inter-Part exigiu.
+- Tipos numa lista fixa no código (Face, Edge, Vertex, Body, Occurrence…), nunca `Type.GetType` com texto do agente.
+- Cada elemento conferido com `IsInstanceOfType` antes da chamada; erro diz qual índice não é do tipo.
+- O Core já referencia o interop (`SurfaceBlockBuilder` monta `CopySurface[]`).
+- Testes: parse e lista de tipos (puros). SE: repetir o `CopySurfaces.Add` inter-part da rodada 4 (tem de dar o mesmo
+  E_FAIL que o caminho de fora) e um caso que funciona com array tipado.
+
+**M6 — `se_captura` em desenho (.dft).** `SheetWindow.SaveAsImage` existe (7 parâmetros, `SolidEdgeDraft`, índice);
+conferir nomes e tipos no dump, gravar num temporário e devolver como a captura de peça. Hoje o desenho só é visto
+pelo atalho do `PrintWindow`. SE: desenho descartável (como o `99002.101.dft` da rodada de botões).
+
+**M7 — progresso real vindo do add-in** ("etapa 3 de 7: aplicando GAP"). Linhas de progresso antes da resposta final
+no pipe, só quando o pedido declara que aceita (compatível com o contrato v1); o `McpDispatcher` repassa como
+`notifications/progress`; os botões longos recebem `IProgress<string>` do Core. Esforço grande: fazer só se as
+operações longas (Criar eletrodos, porta-molde, malha) começarem a incomodar, e só se o M2 mostrar que o cliente pede
+progresso.
+
+Ordem sugerida: M4 → M5 → M6 num mesmo deploy do add-in; M7 quando houver motivo.
