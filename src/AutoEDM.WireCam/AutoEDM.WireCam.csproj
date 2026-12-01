@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CAM de erosão a fio (docs/PLANO_WEDM_CAM.md). SEM COM e SEM Solid Edge: geometria,
+    caminho do fio, pós-processador e leitura do ISO de volta. Tudo testável sem o SE.
+
+    Mesmos TFMs do Core: net472 porque o add-in roda dentro da SE (.NET Framework
+    in-process); net8.0-windows para os testes. C# 7.3 pelo mesmo motivo do Core.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFrameworks>net472;net8.0-windows</TargetFrameworks>
+    <RootNamespace>AutoEDM.WireCam</RootNamespace>
+    <AssemblyName>AutoEDM.WireCam</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64;AnyCPU</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- perfil da máquina (Post/PostProfile.cs) -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Modelo versionado do perfil: só o FORMATO observado nos programas do Pitágoras,
+         nenhum número de tecnologia da GF. A cópia real da máquina fica fora do git. -->
+    <EmbeddedResource Include="Profiles\cut20-pitagoras.json" LogicalName="AutoEDM.WireCam.Profiles.cut20-pitagoras.json" />
+  </ItemGroup>
+
+</Project>

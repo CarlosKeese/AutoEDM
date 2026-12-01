@@ -1,0 +1,15 @@
+{
+  // Formato do ISO da GF CUT 20 como o Pitágoras pós-processa (amostra de 2026-12-01,
+  // docs/PLANO_WEDM_CAM.md seção 2). Só formatação: os parâmetros do caminho (entrada,
+  // ponte, passadas) entram na fase F2.
+  "Name": "GF CUT 20 (formato do Pitágoras)",
+  "Encoding": "iso-8859-1",
+  "LineEnding": "\r\n",
+  "BlockEnd": " ;",
+  "BlockEndAfterComment": ";",
+  "CommentLineEnd": ";",
+  "RegisterLineEnd": ";",
+  "PlaneSeparator": " : ",
+  "Decimals": 4,
+  "IntegerDigits": { "N": 4, "G": 2, "M": 2, "C": 3, "H": 3 }
+}

@@ -24,6 +24,13 @@
     <ProjectReference Include="..\..\src\AutoEDM.Core\AutoEDM.Core.csproj" />
     <!-- O protocolo MCP (McpProtocol) mora no exe do servidor; testado sem subir processo. -->
     <ProjectReference Include="..\..\src\AutoEDM.Mcp\AutoEDM.Mcp.csproj" />
+    <!-- CAM de fio (docs/PLANO_WEDM_CAM.md): sem COM, testado direto. -->
+    <ProjectReference Include="..\..\src\AutoEDM.WireCam\AutoEDM.WireCam.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Programas de ouro (Pitágoras), com o cabeçalho sem os dados do cliente. -->
+    <None Include="Wedm\Golden\*.ISO" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

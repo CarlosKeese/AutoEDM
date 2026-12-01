@@ -55,7 +55,7 @@ confirmação (seção 6) antes de virar regra.
 ## 3. Arquitetura
 
 ```
-src/AutoEDM.WireCam/        (novo; netstandard2.0, sem COM, sem referência ao Core)
+src/AutoEDM.WireCam/        (novo; net472 + net8.0-windows e C# 7.3 como o Core; sem COM, sem referência ao Core)
   Geometry/   Line2, Arc2 (sentido), Contour (fechado/aberto), TwoPlaneContour (base + topo casados)
   Fitting/    B-spline → arcos e retas (biarco) com tolerância (padrão 0,001 mm)
   Toolpath/   WirePath: partida, entrada/saída, ponte, passadas (H, C), paradas
@@ -71,7 +71,11 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
   códigos das passadas, entrada R0,5, ponte 1,0). A cópia real fica em `%LOCALAPPDATA%\AutoEDM\wedm\` ou na pasta de
   padrões, lida como o `config.json`. Nada de número de tecnologia da GF no repositório.
 - **Programas de ouro:** os originais ficam numa pasta fora do git (`samples/wedm/`, no `.gitignore`), porque o cabeçalho
-  leva o caminho do projeto do cliente. No teste vai uma cópia com a linha do caminho trocada.
+  leva o caminho do projeto do cliente. No teste vai uma cópia com nome e caminho trocados
+  (`tests/AutoEDM.Core.Tests/Wedm/Golden/`, liberada no `.gitignore` por `!tests/**/*.ISO`).
+- **Leitor estrito:** o que o formato não prevê dá erro com o número da linha. O interpretador avisa (sem parar) os
+  códigos que ainda não conhece. Hipóteses que ele assume até o manual confirmar: o G92 X Y vale para os dois planos,
+  e um bloco de movimento sem `:` move os dois planos juntos (corte reto).
 - **Comparação de ouro:** ler os dois ISO com o `IsoReader` e comparar bloco a bloco com tolerância de 0,0001 mm,
   ignorando data, caminho e nome. A igualdade de texto é bônus, não exigência.
 
@@ -80,7 +84,7 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
 | Fase | Entrega | Prova |
 |---|---|---|
 | F0 | Respostas da seção 6 + mais amostras | Carlos |
-| F1 | `IsoReader` + `IsoWriter` + perfil JSON | Ler a amostra e reescrever: mesmo texto, salvo data |
+| F1 ✅ 01/12 | `IsoReader` + `IsoWriter` + perfil JSON, mais `IsoInterpreter` (movimentos base/topo, conferência de arcos) e `IsoComparer` | A amostra relida e reescrita sai **idêntica byte a byte**; o caminho interpretado bate com a geometria medida (entrada, R2/R3,835, ponte de 1 mm, 3 passadas). `tests/.../Wedm/IsoProgramTests.cs` |
 | F2 | Gerador de caminho (entrada, ponte, passadas) | Os dois círculos (R2 em Z0, R3,835 em Z70) + parâmetros → programa igual à amostra |
 | F3 | Extração do SE: contorno **fechado** (ver a pendência dos contornos abertos em `wedm-profile-export`), casar base com topo, B-spline → biarcos | Na peça 15335.109 do SE: perfis iguais aos da amostra |
 | F4 | Simulação: janela no add-in com o caminho lido **do ISO gerado** (planta XY dos dois planos + vista 3D do fio). Não mexe no modelo | Carlos confere com a simulação da CUT 20 |
