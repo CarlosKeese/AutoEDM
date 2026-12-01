@@ -397,7 +397,7 @@ A biblioteca trabalha principalmente com as type libraries do Solid Edge: `Solid
 | `Model` | `FaceOffsets.AddEx(...)` | Aplicar o GAP (spark gap) nas faces já unidas ao bloco (ordenado) |
 | `Documents` / `SelectSet` | `StartCommand` | Fallback para comandos nativos interativos |
 
-> **Regra de ouro deste projeto:** nenhuma assinatura é inventada. Toda assinatura vem do dump da typelib (`SE_API_dump_*.txt`) ou de introspecção COM ao vivo. Veja [`docs/api/`](docs/api/) e a skill [`solid-edge-com`](.claude/skills/solid-edge-com/SKILL.md).
+> **Regra de ouro deste projeto:** nenhuma assinatura é inventada. Toda assinatura vem do dump da typelib (`SE_API_dump_*.txt`) ou de introspecção COM ao vivo. Veja [`docs/api/`](docs/api/) e a skill [`solid-edge-com`](https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/SKILL.md).
 
 ---
 
@@ -559,7 +559,7 @@ Legenda: ✅ funcionando · 🚧 em andamento · 📋 planejado.
 - [`docs/INDEX.md`](docs/INDEX.md) — catálogo de API, métodos e constantes do dump.
 - [`docs/api/`](docs/api/) — referências markdown por namespace do Solid Edge.
 - [`docs/REVISAO-AutoEDM.md`](docs/REVISAO-AutoEDM.md) — revisão de código e decisões pendentes.
-- [`.claude/skills/solid-edge-com/SKILL.md`](.claude/skills/solid-edge-com/SKILL.md) — skill com os fatos validados de COM do SE.
+- [`solid-edge-com/SKILL.md`](https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/SKILL.md) — skill com os fatos validados de COM do SE.
 
 ---
 

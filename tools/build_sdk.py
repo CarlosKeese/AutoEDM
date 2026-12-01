@@ -1,6 +1,7 @@
 """Gera o SDK local do Solid Edge (docs/sdk/) a partir do inventario do typelib.
 
-Fonte: o api.json do ApiDump (.claude/skills/solid-edge-com/scripts/ApiDump), lido das type
+Fonte: o api.json do ApiDump (scripts/ApiDump da skill solid-edge-com; padrao em
+%LOCALAPPDATA%\\solid-edge-com\\api.json), lido das type
 libraries da SUA instalacao. As descricoes de tipos, membros e constantes sao os helpstrings que a
 Siemens embute no typelib - o mesmo texto do campo "Description" do SDK online. O que o typelib NAO
 traz (descricao de cada parametro, Remarks, exemplos, o Programmer's Guide) fica no link da pagina
@@ -18,6 +19,7 @@ So biblioteca padrao (Python 3.8+).
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -25,12 +27,26 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude" / "skills" / "solid-edge-com"
-DEFAULT_DB = SKILL / "inventory" / "api.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # roda com -I: o apiq.py do lado nao entra sozinho
+from apiq import skill_dir  # noqa: E402  (acha a skill: clone vizinho, plugin instalado ou espelho)
+
+SKILL = skill_dir()
+SKILL_URL = "https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/"
+DEFAULT_DB = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "solid-edge-com" / "api.json"
 DEFAULT_OUT = ROOT / "docs" / "sdk"
 SIEMENS = "https://docs.sw.siemens.com/documentation/external/PL20211001099989437/en-US/api/"
-NOTE_SOURCES = [SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md")),
-                ROOT / "docs" / "MEMORIA_SOLID_EDGE_COM.md", ROOT / "docs" / "INTER-PART.md"]
+NOTE_SOURCES = ([SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))] if SKILL else []) + \
+               [ROOT / "docs" / "MEMORIA_SOLID_EDGE_COM.md", ROOT / "docs" / "INTER-PART.md"]
+
+
+def note_ref(src):
+    """(texto, link) da fonte de uma nota: docs do AutoEDM por caminho relativo, skill pelo GitHub."""
+    try:
+        rel = src.relative_to(ROOT).as_posix()
+        return rel, "../../../" + rel
+    except ValueError:
+        rel = src.relative_to(SKILL).as_posix()
+        return "solid-edge-com/" + rel, SKILL_URL + rel
 
 KIND_PT = {"interface": "interface", "dispinterface": "objeto (dispinterface)", "coclass": "coclass",
            "enum": "enum", "record": "estrutura", "module": "modulo", "alias": "typedef", "union": "union"}
@@ -108,7 +124,7 @@ def collect_notes(members_of):
             continue
         for n, sec, snippet, hits in iter_notes(src, members_of):
             for key in hits:
-                notes[key].append((src.relative_to(ROOT).as_posix(), n, sec, snippet))
+                notes[key].append((note_ref(src), n, sec, snippet))
     return notes
 
 
@@ -251,9 +267,8 @@ def main():
                     if ns:
                         stats["noted"] += 1
                         lines += ["**Notas medidas (o que o SDK nao conta):**", ""]
-                        for f, n, sec, snip in ns[:12]:
-                            rel = "../../../" + f
-                            lines.append(f"- [{f}:{n}]({rel}) — *{md(sec)}* — {md(snip)}")
+                        for (f, link), n, sec, snip in ns[:12]:
+                            lines.append(f"- [{f}:{n}]({link}) — *{md(sec)}* — {md(snip)}")
                         if len(ns) > 12:
                             lines.append(f"- … e mais {len(ns) - 12} citacoes")
                         lines.append("")
@@ -290,7 +305,7 @@ def main():
         "- **SDK oficial**: link da pagina do membro (SDK 2023 online) para Remarks, parametros e exemplos;"
         " membros novos do 2026 podem nao ter pagina.",
         "- Unidades: o SDK diz metro e radiano para tudo; a skill registra as excecoes medidas (ex.: `HoleData.BottomAngle` em graus).",
-        "- Busca rapida no terminal: `python .claude/skills/solid-edge-com/scripts/apiq.py doc HoleData.BottomAngle`.",
+        "- Busca rapida no terminal: `python tools/apiq.py doc HoleData.BottomAngle`.",
         "",
         f"Totais: {stats['types']} tipos · {stats['members']} membros ({stats['member_doc']} com descricao oficial) · "
         f"{stats['values']} constantes ({stats['value_doc']} com descricao) · {stats['noted']} membros com nota medida.",

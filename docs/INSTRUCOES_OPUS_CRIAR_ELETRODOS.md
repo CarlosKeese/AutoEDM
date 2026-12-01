@@ -56,7 +56,7 @@ operação. Use a skill `solid-edge-com` — em especial o fim de `references/mo
 
 | Preciso de… | Use |
 |---|---|
-| Saber se um membro existe e a assinatura real | `python .claude/skills/solid-edge-com/scripts/apiq.py sig "Tipo.Membro"` e `se_com_ler` com `"assinaturas": [...]` no objeto vivo |
+| Saber se um membro existe e a assinatura real | `python tools/apiq.py sig "Tipo.Membro"` e `se_com_ler` com `"assinaturas": [...]` no objeto vivo |
 | Ler qualquer coisa do modelo | `se_com_ler` (caminho: `doc.Models.Item(1).Body.Volume`) |
 | Experimentar uma chamada | `se_com_chamar`, numa peça NOVA de teste |
 | Ver o resultado | `se_captura` |
@@ -596,9 +596,10 @@ Perguntas para o Carlos: <lista>
 ```
 
 Registre também, no mesmo turno:
-- fato novo sobre a API COM → `.claude/skills/solid-edge-com/references/` (fonte) **e** o espelho em
-  `%USERPROFILE%\.claude\skills\solid-edge-com` (as duas cópias têm de ficar idênticas; o `diff` está
-  no fim do `SKILL.md`), mais uma linha no `CHANGELOG.md` da skill;
+- fato novo sobre a API COM → `references/` da skill no clone `U:\Code\solid-edge-skills`
+  (`plugins/solid-edge-com/skills/solid-edge-com/`), mais uma linha no `CHANGELOG.md` da skill e a `version`
+  do `plugin.json` incrementada (o fim do `SKILL.md` explica); fato que só vale para o AutoEDM vai para
+  `docs/MEMORIA_SOLID_EDGE_COM.md`;
 - o estado da tarefa na tabela da seção 0 de `docs/PLANO_CRIAR_ELETRODOS.md`.
 
 Se uma tarefa travar por mais de três tentativas na mesma rota, pare, escreva o relatório com o que

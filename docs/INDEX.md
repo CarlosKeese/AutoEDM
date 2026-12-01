@@ -60,7 +60,7 @@ Documentação completa e atualizada sobre o desenvolvimento de integrações co
 
 | Documento | Descrição |
 |---|---|
-| [`.claude/skills/solid-edge-com/SKILL.md`](../.claude/skills/solid-edge-com/SKILL.md) | Entrada da skill: regras duras + índice. Os apoios carregam sob demanda — `api-signatures.md` (assinaturas e enums confirmados), `modeling-recipes.md`, `discovery.md`, `addin-ribbon.md`, `edm-electrode.md`, `mesh-reverse.md`, `errors.md` (HRESULT → causa → correção). Visão geral em [`docs/MANUAL.md` → Parte 3](./MANUAL.md#parte-3--a-skill-solid-edge-com). |
+| [`solid-edge-com/SKILL.md`](https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/SKILL.md) | Entrada da skill: regras duras + índice. Os apoios carregam sob demanda — `api-signatures.md` (assinaturas e enums confirmados), `modeling-recipes.md`, `discovery.md`, `addin-ribbon.md`, `edm-electrode.md`, `mesh-reverse.md`, `errors.md` (HRESULT → causa → correção). Visão geral em [`docs/MANUAL.md` → Parte 3](./MANUAL.md#parte-3--a-skill-solid-edge-com). |
 | [`docs/PROJECT.md` → Regras para IAs colaboradoras](./PROJECT.md#regras-para-ias-colaboradoras) | Divisão de trabalho (Carlos testa · Claude constrói) e regras comuns. |
 
 ## Fontes da verdade

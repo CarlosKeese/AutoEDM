@@ -123,7 +123,7 @@ localmente, então descobrimos a API **em tempo de execução, por introspecçã
    (`AutoEDM NNN.log`) e o dump, e envia de volta. Cada run responde **uma** dúvida.
 
 Todo esse método (e as armadilhas de COM) está na skill **`solid-edge-com`**
-(`.claude/skills/solid-edge-com/`). **Consulte a skill antes de escrever código de
+(`solid-edge-com/`). **Consulte a skill antes de escrever código de
 automação.** Correções de conhecimento devem ir para a skill, não para docs avulsos.
 
 Para uma referência técnica completa da integração COM (ProgID, type libraries,

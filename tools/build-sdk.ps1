@@ -7,7 +7,8 @@
   2. Acha as type libraries EMBUTIDAS em .dll/.exe/.dcx (PropAuto.dll, SEScreenCapture.dll...),
      varrendo HKCR\TypeLib pelas entradas que apontam para a instalacao.
   3. Roda o ApiDump da skill (le os typelibs com REGKIND_NONE; nao precisa do SE aberto nem de licenca)
-     e grava .claude\skills\solid-edge-com\inventory\api.json.
+     e grava %LOCALAPPDATA%\solid-edge-com\api.json (onde o apiq.py da skill procura).
+     A skill vem do repo solid-edge-skills: clone ao lado do AutoEDM ou plugin instalado.
   4. Roda tools\build_sdk.py, que escreve docs\sdk\ (uma pagina por objeto, com descricao oficial,
      assinatura com direcao, notas medidas e link da pagina da Siemens).
   Nada disso vai para o git: e gerado por maquina e por versao do SE.
@@ -22,8 +23,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$skill = Join-Path $root '.claude\skills\solid-edge-com'
-$inventory = Join-Path $skill 'inventory'
+$py = Get-Command python -ErrorAction SilentlyContinue
+if (-not $py) { $py = Get-Command py -ErrorAction Stop }
+# a skill mora no repo solid-edge-skills (clone vizinho ou plugin instalado); tools\apiq.py sabe achar
+$skill = & $py.Source (Join-Path $root 'tools\apiq.py') --skill-dir
+if ($LASTEXITCODE -ne 0 -or -not $skill) { throw "Skill solid-edge-com nao encontrada (ver tools\apiq.py)." }
+# fora da skill: o cache do plugin e trocado a cada atualizacao
+$inventory = Join-Path $env:LOCALAPPDATA 'solid-edge-com'
 $apiJson = Join-Path $inventory 'api.json'
 
 if (-not $SkipDump) {
@@ -69,8 +75,6 @@ if (-not $SkipDump) {
     if ($LASTEXITCODE -ne 0) { throw "ApiDump falhou ($LASTEXITCODE)." }
 }
 
-$py = Get-Command python -ErrorAction SilentlyContinue
-if (-not $py) { $py = Get-Command py -ErrorAction Stop }
 & $py.Source -I (Join-Path $root 'tools\build_sdk.py') --db $apiJson --out (Join-Path $root 'docs\sdk')
 if ($LASTEXITCODE -ne 0) { throw "build_sdk.py falhou ($LASTEXITCODE)." }
 Write-Host "Pronto: docs\sdk\README.md"

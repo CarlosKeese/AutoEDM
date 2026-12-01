@@ -333,7 +333,7 @@ ITypeInfo, ao vivo.
 | [`COM_INTEGRATION.md`](./COM_INTEGRATION.md) | **Setup**: ProgID, registro, TLBs, `.csproj`, STA, OLE filter |
 | [`api/`](./api/) + dump | **Catálogo completo** de tipos/assinaturas/constantes |
 | [`MAPEAMENTO_INTEGRACAO_COM.md`](./MAPEAMENTO_INTEGRACAO_COM.md) | Mapa por estágio do pipeline (⚠️ seções de in-place e CopySurfaces **superadas** por esta memória — §3/§4) |
-| [`.claude/skills/solid-edge-com/SKILL.md`](../.claude/skills/solid-edge-com/SKILL.md) | Skill com os fatos validados de COM do SE |
+| [`solid-edge-com/SKILL.md`](https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/SKILL.md) | Skill com os fatos validados de COM do SE |
 | [`README.md`](../README.md) | Direção, verdades do domínio, papéis |
 
 > **Ao divergir:** esta memória (§3/§4) vence os docs mais antigos, porque reflete os logs

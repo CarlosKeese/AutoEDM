@@ -468,7 +468,7 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 
 # Parte 3 — A skill `solid-edge-com`
 
-Uma skill de projeto, em `.claude/skills/solid-edge-com/`. Existe porque **cada assinatura chutada custa um round-trip humano dentro de uma Solid Edge licenciada** — o agente não pode testar sozinho.
+Uma skill do Claude Code que mora no repositório próprio [`solid-edge-skills`](https://github.com/CarlosKeese/solid-edge-skills) (desde 2026-12-01; antes ficava em `.claude/skills/` deste repo) e é instalada como plugin: `/plugin marketplace add CarlosKeese/solid-edge-skills` e `/plugin install solid-edge-com@solid-edge-skills`. No AutoEDM, `python tools/apiq.py` acha a skill instalada (ou o clone ao lado do AutoEDM) e repassa a consulta. Existe porque **cada assinatura chutada custa um round-trip humano dentro de uma Solid Edge licenciada** — o agente não pode testar sozinho.
 
 ## 3.1 Quando dispara
 
@@ -488,7 +488,7 @@ O `description` do frontmatter é um gatilho: enumera as tarefas (ler faces, cor
 | `mesh-reverse.md` (238 l.) | malha: ler facetas, o que a SE ajusta e o que não, seccionar (nunca na altura de um vértice), escrever reconhecedor (plano, cilindro, cone, toro, raio de concordância por hipótese), malha → sólido por faixas + correções, lote numa montagem, conferir por desvio |
 | `errors.md` (76 l.) | um HRESULT específico, erro do binder, ou "funcionou e nada aconteceu" |
 
-> `SKILL.md` referencia os apoios como `references/<arquivo>.md`, que é onde eles estão no repositório. `solid-edge-com.skill` é o pacote (zip) da pasta inteira. As versões antigas (`OLD/`) saíram em 2026-11-10; ficam no histórico do git.
+> `SKILL.md` referencia os apoios como `references/<arquivo>.md`, relativos à pasta da skill. O histórico anterior a 2026-12-01 (incluindo as versões `OLD/`) fica no git do AutoEDM.
 
 ## 3.3 O que a skill impõe ao agente
 

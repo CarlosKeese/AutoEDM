@@ -60,7 +60,11 @@ __pycache__/
 
 ## SDK local gerado por maquina (tools/build-sdk.ps1): texto da Siemens, nao versionar
 docs/sdk/
-.claude/skills/solid-edge-com/inventory/
+
+## amostras de programas de fio (Pitágoras): o cabeçalho traz o caminho do projeto do cliente
+samples/
+*.ISO
+!tests/**/*.ISO
 
 # Apresentações internas (diretoria): ficam só na máquina
 docs/apresentacao/

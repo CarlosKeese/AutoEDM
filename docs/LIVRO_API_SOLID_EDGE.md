@@ -288,7 +288,7 @@ Para o resto deste capítulo o que importa é isto: **tudo o que você vai usar 
 
 ### 1.2 As type libraries: de onde vêm os nomes
 
-O SE publica seu modelo em várias typelibs. Cada uma tem a sua cor nos diagramas deste livro. As contagens abaixo vêm do índice da skill (`python .claude/skills/solid-edge-com/scripts/apiq.py stats`, build SE 2026) e dão a ordem de grandeza; não precisa decorar.
+O SE publica seu modelo em várias typelibs. Cada uma tem a sua cor nos diagramas deste livro. As contagens abaixo vêm do índice da skill (`python tools/apiq.py stats`, build SE 2026) e dão a ordem de grandeza; não precisa decorar.
 
 | Typelib | Cor | O que mora lá (exemplos) | Tipos |
 |---|---|---|---|
@@ -309,9 +309,9 @@ A regra de ouro do livro: **nenhum nome é inventado**. Antes de escrever um mem
 
 ```powershell
 # a partir da raiz do repositório
-python .claude/skills/solid-edge-com/scripts/apiq.py members Occurrence   # todos os membros de um tipo
-python .claude/skills/solid-edge-com/scripts/apiq.py find "OccurrenceDocument"   # em quais tipos existe
-python .claude/skills/solid-edge-com/scripts/apiq.py sig "Documents.Add"  # assinatura
+python tools/apiq.py members Occurrence   # todos os membros de um tipo
+python tools/apiq.py find "OccurrenceDocument"   # em quais tipos existe
+python tools/apiq.py sig "Documents.Add"  # assinatura
 ```
 
 O Capítulo 4 mostra o laço completo de descoberta. Por ora, saiba que cada seta do mapa abaixo foi conferida assim: "a propriedade existe **no tipo pai**".
@@ -427,7 +427,7 @@ for (int i = 1; i <= nv; i++)
 }
 ```
 
-✅ medido: "leia `Value`, nunca interprete `Formula`; o `Formula` de uma constante volta vazio" (`.claude/skills/solid-edge-com/SKILL.md`, regras de ouro; `references/variables.md` no Capítulo 6).
+✅ medido: "leia `Value`, nunca interprete `Formula`; o `Formula` de uma constante volta vazio" (`solid-edge-com/SKILL.md`, regras de ouro; `references/variables.md` no Capítulo 6).
 
 ### 1.5 Roteiro de estudo
 
@@ -502,7 +502,7 @@ Você precisa do .NET (SDK) e do Solid Edge 2023 ou 2026 (64 bits) instalado e l
 Por que cada linha:
 
 - **`net472;net8.0-windows`**: o mesmo código compila nos dois. `net472` é o runtime que o SE usa para hospedar add-ins; `net8.0-windows` é o .NET moderno. (O `AutoEDM.Core` do repositório faz o mesmo: `../src/AutoEDM.Core/AutoEDM.Core.csproj`.)
-- **`PlatformTarget` x64**: ✅ medido, um processo de 32 bits não conecta no SE (`.claude/skills/solid-edge-com/SKILL.md`).
+- **`PlatformTarget` x64**: ✅ medido, um processo de 32 bits não conecta no SE (`solid-edge-com/SKILL.md`).
 - **`Microsoft.CSharp`** só no `net472`: é o assembly que implementa `dynamic`. No .NET 8 ele já vem no runtime.
 
 Compile e rode:
@@ -514,7 +514,7 @@ dotnet build -c Release
 .\bin\Release\net472\HelloSE.exe --start --quit   # idem, e fecha o SE se FOI ELE que iniciou
 ```
 
-> O código deste capítulo foi compilado com o SDK 10 para `net472` e `net8.0-windows` (0 erros, 0 avisos), mas **não foi executado contra um SE** na escrita do livro. Os comportamentos do SE citados vêm das medições registradas em `../.claude/skills/solid-edge-com/references/connecting.md`.
+> O código deste capítulo foi compilado com o SDK 10 para `net472` e `net8.0-windows` (0 erros, 0 avisos), mas **não foi executado contra um SE** na escrita do livro. Os comportamentos do SE citados vêm das medições registradas em `solid-edge-com/references/connecting.md`.
 
 ### 2.2 Late binding x early binding (só a escolha)
 
@@ -1147,7 +1147,7 @@ face.GetRange(ref min, ref max);
 // E_INVALIDARG: "Could not convert argument 1 ..."     (✅ medido)
 ```
 
-`Occurrence.GetTransform` e `Profile.Convert2DCoordinate` são `[out]` puros e aceitam variável vazia. Para saber qual é qual: `python .claude/skills/solid-edge-com/scripts/apiq.py sig "Face.GetRange"` (com o `api.json` completo mostra a direção por parâmetro; só com o índice embutido ele informa "tem `[out]/[in,out]`" e o número de parâmetros). O SE tem **1 406** parâmetros `[in,out]` nas typelibs (878 só em `Part.tlb`), então isto não é caso de borda.
+`Occurrence.GetTransform` e `Profile.Convert2DCoordinate` são `[out]` puros e aceitam variável vazia. Para saber qual é qual: `python tools/apiq.py sig "Face.GetRange"` (com o `api.json` completo mostra a direção por parâmetro; só com o índice embutido ele informa "tem `[out]/[in,out]`" e o número de parâmetros). O SE tem **1 406** parâmetros `[in,out]` nas typelibs (878 só em `Part.tlb`), então isto não é caso de borda.
 
 Um detalhe que pega quem usa `[out]` **escalar** pela ponte MCP ou por `InvokeMember`: um VARIANT vazio passado por referência num `double*` dá `DISP_E_TYPEMISMATCH` (medido em `Occurrence.GetTransform`). A ponte do AutoEDM resolve pedindo o tipo da saída: `{"out":"double"}` para escalar e `{"out":"doubles","n":3}` para `[in,out]` com array (`../src/AutoEDM.Core/Mcp/SeToolRunner.Autonomy.cs`).
 
@@ -1279,13 +1279,13 @@ Para chegar ao 21º parâmetro (`IgnoreSavedDefaultValues`), são 21 posições;
 A resposta certa é consultar o índice, não tentar variações (saída real, rodada neste capítulo):
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py members HoleData | grep -i diameter
+$ python tools/apiq.py members HoleData | grep -i diameter
 prop rw HoleData.CounterboreDiameter(0 params) -> double  [dispid 11]
 prop rw HoleData.CountersinkDiameter(0 params) -> double  [dispid 13]
 prop rw HoleData.HoleDiameter(0 params) -> double  [dispid 23]
 prop rw HoleData.ThreadMinorDiameter(0 params) -> double  [dispid 24]
 ...
-$ python .claude/skills/solid-edge-com/scripts/apiq.py find "^StyleName$" | grep FaceStyle
+$ python tools/apiq.py find "^StyleName$" | grep FaceStyle
 prop rw FaceStyle.StyleName(0 params) -> BSTR  [dispid 1]   (SolidEdgeFramework)
 ```
 
@@ -1323,7 +1323,7 @@ const int igCylinder = -114972029;                // GNTTypePropertyConstants
 bool cilindro = Convert.ToInt32(face.Geometry.Type) == igCylinder;
 ```
 
-📘 typelib (índice embutido, contado neste capítulo): dos 7 803 valores de enum, **157 são negativos** e **nenhum passa de `int.MaxValue`**. Por isso: use `int` (ou `long`) e **confira o valor no índice antes de escolher o tipo** (`python .claude/skills/solid-edge-com/scripts/apiq.py value -114972029` devolve `igCylinder GNTTypePropertyConstants`). A skill do repo recomenda `uint` para `FeatureStatusConstants`; veja a nota em 3.10 e a lista "Não verificado".
+📘 typelib (índice embutido, contado neste capítulo): dos 7 803 valores de enum, **157 são negativos** e **nenhum passa de `int.MaxValue`**. Por isso: use `int` (ou `long`) e **confira o valor no índice antes de escolher o tipo** (`python tools/apiq.py value -114972029` devolve `igCylinder GNTTypePropertyConstants`). A skill do repo recomenda `uint` para `FeatureStatusConstants`; veja a nota em 3.10 e a lista "Não verificado".
 
 **Falha 2 — confundir o enum que INDEXA com o que a propriedade DEVOLVE.** `Body.Faces(10)` usa `FeatureTopologyQueryTypeConstants` (10 = `igQueryCylinder`). Já `Face.Geometry.Type` devolve `GNTTypePropertyConstants` (cilindro = `-114972029`). São enums diferentes que cobrem os mesmos conceitos com números sem relação. E **`Face.Type` é topologia, nunca forma**: é sempre `igFace` (167551075); a forma está em `Face.Geometry.Type`, e `Face.Geometry` traz também o `Radius` exato.
 
@@ -1641,7 +1641,7 @@ A documentação oficial do SDK pede login e o `SESDK.chm` costuma não estar in
 - **Falha silenciosa.** `Edge.Faces` não existe: a aresta só tem o **método** `GetFaces`. O código antigo do AutoEDM lia `e.Faces`, que falhava sempre dentro de um `catch`, e "nenhuma aresta aberta jamais foi achada" até a correção de 2026-09-21 (`../src/AutoEDM.Core/Electrode/SurfaceBlockBuilder.cs`, `EdgeFaceCount`). Uma consulta de 2 segundos teria evitado:
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py members Edge | grep -i face
+$ python tools/apiq.py members Edge | grep -i face
 Edge.GetFaces(2 params) -> void  [dispid 75]   OUT: tem [out]/[in,out]   (SolidEdgeGeometry)
 ```
 
@@ -1721,7 +1721,7 @@ Repare no `Build`: esta máquina tem **226.00.10.003**, enquanto o índice embut
 
 ### 4.4 `apiq.py`: consultar o inventário em vez de carregá-lo
 
-O dump completo tem ~45 MB de JSON; **nunca o leia inteiro**. O `apiq.py` (`../.claude/skills/solid-edge-com/scripts/apiq.py`, só biblioteca padrão do Python) consulta:
+O dump completo tem ~45 MB de JSON; **nunca o leia inteiro**. O `apiq.py` (`../tools/apiq.py`, só biblioteca padrão do Python) consulta:
 
 | Comando | Responde |
 |---|---|
@@ -1748,7 +1748,7 @@ Tarefa: dada uma face selecionada pelo usuário, decidir se é um cilindro (um f
 **Passo 2 — índice: o que `Face` tem?**
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py members Face | grep -E "\.(Type|Geometry|Body|Edges|Area)\("
+$ python tools/apiq.py members Face | grep -E "\.(Type|Geometry|Body|Edges|Area)\("
 prop r Face.Body(0 params) -> IDispatch  [dispid 37]   (SolidEdgeGeometry)
 prop r Face.Edges(0 params) -> IDispatch  [dispid 38]   (SolidEdgeGeometry)
 prop r Face.Geometry(0 params) -> IDispatch  [dispid 39]   (SolidEdgeGeometry)
@@ -1761,7 +1761,7 @@ Duas descobertas: `Face.Type` existe e devolve um enum (`GNTTypePropertyConstant
 **Passo 2b — `Face` tem `Radius`?**
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py find "^Radius$"
+$ python tools/apiq.py find "^Radius$"
 prop rw ArcSegment.Radius(0 params) -> double  [dispid 7]   (SolidEdgeAssembly)
 ... (várias)
 prop r Cylinder.Radius(0 params) -> double  [dispid 207]   (SolidEdgeGeometry)
@@ -1773,18 +1773,18 @@ prop r Circle.Radius(0 params) -> double  [dispid 350]   (SolidEdgeGeometry)
 **Passo 2c — o enum e o valor do cilindro.**
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py const "^igCylinder$"
+$ python tools/apiq.py const "^igCylinder$"
   -114972029  igCylinder   GNTTypePropertyConstants   (SolidEdgeConstants+SolidEdgeGeometry)
-$ python .claude/skills/solid-edge-com/scripts/apiq.py value -114972029
+$ python tools/apiq.py value -114972029
 igCylinder   GNTTypePropertyConstants   (SolidEdgeConstants+SolidEdgeGeometry)
-$ python .claude/skills/solid-edge-com/scripts/apiq.py value 167551075
+$ python tools/apiq.py value 167551075
 igFace       GNTTypePropertyConstants   (SolidEdgeConstants+SolidEdgeGeometry)
 ```
 
 O valor é **negativo** (`-114972029`): compare como `int` (Capítulo 3). E `167551075` é `igFace`, o que revela a pegadinha do SKILL.md: **`Face.Type` é topologia (sempre `igFace`), nunca forma**; a forma está em `Face.Geometry.Type`. Os membros do tipo `Cylinder`:
 
 ```text
-$ python .claude/skills/solid-edge-com/scripts/apiq.py members Cylinder
+$ python tools/apiq.py members Cylinder
 Cylinder.GetBasePoint(1 params) -> void   OUT
 Cylinder.GetCylinderData(3 params) -> void   OUT
 prop r Cylinder.Type(0 params) -> GNTTypePropertyConstants
@@ -2345,7 +2345,7 @@ A regra `Sign(normal) == Sign(deslocamento) → igRight` é a usada pelo AutoEDM
 
 > ⚠️ **O Ctrl+Z que desaparece.** Para "descobrir onde o plano caiu", é tentador abrir `ProfileSets.Add()` → `Profiles.Add(plano)` → `ps.Delete()` e olhar as coordenadas. ✅ **Medido (SE 2023, 2026-10-29): apagar um esboço que nenhum recurso consumiu zera a pilha de desfazer da peça** — na hora ou na próxima criação de plano — e nenhum erro é lançado. O usuário perde todo o histórico de Ctrl+Z. Por isso `LerPlano` usa só `GetRootPoint`/`GetNormal`: não deixa rastro. Mais no Cap. 6, seção "Undo".
 
-Outros construtores de plano que existem na typelib (📘, não medidos neste livro): `AddAngularByAngle`, `AddNormalToCurve` (6 params; o AutoEDM mediu e usa para furos que seguem um esboço 3D), `AddBy3Points`, `AddMidPlane`. Para descobrir a assinatura exata, `python .claude/skills/solid-edge-com/scripts/apiq.py sig RefPlanes.AddNormalToCurve`.
+Outros construtores de plano que existem na typelib (📘, não medidos neste livro): `AddAngularByAngle`, `AddNormalToCurve` (6 params; o AutoEDM mediu e usa para furos que seguem um esboço 3D), `AddBy3Points`, `AddMidPlane`. Para descobrir a assinatura exata, `python tools/apiq.py sig RefPlanes.AddNormalToCurve`.
 
 ---
 
@@ -3119,7 +3119,7 @@ public static object ArredondarArestasDaFace(dynamic doc, object face, double ra
 
 ### 6.7 Espelho e padrões
 
-- **`MirrorCopies`** (`Model.MirrorCopies`): 📘 existe na typelib com `Add` (3 params), `AddSync` (4) e `AddSyncEx` (6). **Não há uma única medição de espelho nas fontes deste livro**; não escrevo código que não posso conferir. Para descobrir a assinatura exata: `python .claude/skills/solid-edge-com/scripts/apiq.py members MirrorCopies`, depois **faça o espelho à mão no SE** com o gravador de ações da ponte MCP (`se_gravador_iniciar`/`se_gravador_gravar`, Cap. 4) para ver quais objetos mudam, e só então chame pela API numa peça descartável.
+- **`MirrorCopies`** (`Model.MirrorCopies`): 📘 existe na typelib com `Add` (3 params), `AddSync` (4) e `AddSyncEx` (6). **Não há uma única medição de espelho nas fontes deste livro**; não escrevo código que não posso conferir. Para descobrir a assinatura exata: `python tools/apiq.py members MirrorCopies`, depois **faça o espelho à mão no SE** com o gravador de ações da ponte MCP (`se_gravador_iniciar`/`se_gravador_gravar`, Cap. 4) para ver quais objetos mudam, e só então chame pela API numa peça descartável.
 - **Padrão definido pelo usuário** (`Model.UserDefinedPatterns.AddByProfiles(N, Profile[], semente)`): ✅ medido, é o do grupo de furos ordenado da seção 6.5. A `AddByProfiles` tem 3 parâmetros; o perfil da semente **entra** no array.
 - **Padrões retangulares e circulares de recurso**: ⚠️ não medidos aqui. (Existem `Profile.RectangularPatterns2d`/`CircularPatterns2d`, que são padrões de geometria **2D** dentro do esboço — outro assunto.)
 
@@ -5353,7 +5353,7 @@ static class DraftPdf
 
 - ⚠️ *Sintoma:* PDF com 5 páginas. *Causa:* `SeApplicationGlobalDraftSaveAsPDFSheetOptions` no valor padrão. *Correção:* a receita.
 - ⚠️ *Sintoma:* o PDF sai do documento errado ou vazio. *Causa:* `SaveCopyAs` usa a janela ativa. *Correção:* `draft.Activate()` antes.
-- ⚠️ `GetGlobalParameter` lê/escreve o parâmetro errado, sem erro, se você usar a numeração de outro typelib: `ApplicationGlobalConstants` existe em quatro typelibs com **duas numerações diferentes** (`framewrk`/`constant` com 497 membros, `DesMgr`/`RevMgr` com 24). Use a numeração de `Application` (172 é a daqui). Detalhe em `../.claude/skills/solid-edge-com/references/errors.md`.
+- ⚠️ `GetGlobalParameter` lê/escreve o parâmetro errado, sem erro, se você usar a numeração de outro typelib: `ApplicationGlobalConstants` existe em quatro typelibs com **duas numerações diferentes** (`framewrk`/`constant` com 497 membros, `DesMgr`/`RevMgr` com 24). Use a numeração de `Application` (172 é a daqui). Detalhe em `solid-edge-com/references/errors.md`.
 - 📘 Os outros parâmetros de PDF (`168` tudo preto, `171` DPI, `173` intervalo de folhas, `174` tamanho individual) existem no índice, mas não foram exercitados.
 
 ### 9.7 Propriedades de arquivo
@@ -6332,7 +6332,7 @@ Dois exemplos que ensinam a distinção (✅ medido, `references/errors.md`):
 
 ### 11.2 Tabela mestra
 
-Fontes: `../.claude/skills/solid-edge-com/references/errors.md` (cada linha foi observada em campo), `com-rules.md` e `connecting.md`. As versões estão ditas quando a medição foi numa só.
+Fontes: `solid-edge-com/references/errors.md` (cada linha foi observada em campo), `com-rules.md` e `connecting.md`. As versões estão ditas quando a medição foi numa só.
 
 #### 11.2.1 Falhas com erro ou exceção
 
@@ -7501,7 +7501,7 @@ Os nomes da API ficam em inglês (são identificadores). Este glossário liga a 
 
 ## Apêndice B — Folha de cola: caminhos de objeto
 
-Todo membro desta lista foi conferido contra o índice (`python .claude/skills/solid-edge-com/scripts/apiq.py members <Tipo>` ou `sig <Tipo>.<Membro>`). Lembre: **metros e radianos; coleções começam em 1**; `Body.Faces[...]` é **indexado** pelo tipo de consulta. Notação C# com `dynamic`.
+Todo membro desta lista foi conferido contra o índice (`python tools/apiq.py members <Tipo>` ou `sig <Tipo>.<Membro>`). Lembre: **metros e radianos; coleções começam em 1**; `Body.Faces[...]` é **indexado** pelo tipo de consulta. Notação C# com `dynamic`.
 
 ```mermaid
 flowchart LR
@@ -7602,7 +7602,7 @@ flowchart LR
 
 ## Apêndice C — Enums mais usados, com valores conferidos
 
-Valores lidos com `python .claude/skills/solid-edge-com/scripts/apiq.py enum <nome>` (índice de uma build, SE 2026; **valores variam entre versões**: ao mudar de versão, reconfira). Pesquisa reversa de um número que apareceu num log: `apiq.py value <n>`.
+Valores lidos com `python tools/apiq.py enum <nome>` (índice de uma build, SE 2026; **valores variam entre versões**: ao mudar de versão, reconfira). Pesquisa reversa de um número que apareceu num log: `apiq.py value <n>`.
 
 **Tipo inteiro para comparar** (a pegadinha): os `igCylinder`, `igPlane` etc. são **negativos** como `int32`, então `uint` lança ou nunca casa. Nenhum valor passa de `int.MaxValue` (nem `igFeatureOK`); compare tudo como `long` (`Convert.ToInt64`).
 
@@ -7693,19 +7693,19 @@ Os caminhos são relativos à pasta `docs/`. Leia só o que a tarefa pedir; a or
 
 | # | Arquivo | Para quê |
 |---|---|---|
-| 1 | `../.claude/skills/solid-edge-com/SKILL.md` | As regras de ouro e o laço de descoberta; o índice de todo o resto |
-| 2 | `../.claude/skills/solid-edge-com/references/errors.md` | A tabela de erros de campo (base do Capítulo 11) |
-| 3 | `../.claude/skills/solid-edge-com/references/com-rules.md` | Marshaling, `[out]`, `SAFEARRAY`, enums, com evidência |
-| 4 | `../.claude/skills/solid-edge-com/references/connecting.md` | Conexão, filtro OLE, travamentos, instância errada |
-| 5 | `../.claude/skills/solid-edge-com/references/modeling-recipes.md` | Receitas medidas de modelagem (blocos, furos, padrões, ranhuras, revoluções) |
-| 6 | `../.claude/skills/solid-edge-com/references/api-signatures.md` | Assinaturas e enums confirmados; desfazer; edição no contexto |
-| 7 | `../.claude/skills/solid-edge-com/references/assembly-relations.md` | Relações que governam de verdade; o aterramento |
-| 8 | `../.claude/skills/solid-edge-com/references/draft-properties-events.md` | Folhas, vistas, cotas, GD&T, PDF, eventos |
-| 9 | `../.claude/skills/solid-edge-com/references/localization.md` | Nomes traduzidos |
-| 10 | `../.claude/skills/solid-edge-com/references/addin-ribbon.md` | Add-in de ribbon, registro, deploy, `comhost` |
-| 11 | `../.claude/skills/solid-edge-com/references/variables.md` | Variáveis e cotas dirigindo geometria |
-| 12 | `../.claude/skills/solid-edge-com/references/discovery.md` e `inventory-and-binding.md` | Dump do typelib, espião, interops, `apiq.py` |
-| 13 | `../.claude/skills/solid-edge-com/references/mesh-reverse.md`, `edm-electrode.md` | Malha para sólido; fluxo do eletrodo |
+| 1 | `solid-edge-com/SKILL.md` | As regras de ouro e o laço de descoberta; o índice de todo o resto |
+| 2 | `solid-edge-com/references/errors.md` | A tabela de erros de campo (base do Capítulo 11) |
+| 3 | `solid-edge-com/references/com-rules.md` | Marshaling, `[out]`, `SAFEARRAY`, enums, com evidência |
+| 4 | `solid-edge-com/references/connecting.md` | Conexão, filtro OLE, travamentos, instância errada |
+| 5 | `solid-edge-com/references/modeling-recipes.md` | Receitas medidas de modelagem (blocos, furos, padrões, ranhuras, revoluções) |
+| 6 | `solid-edge-com/references/api-signatures.md` | Assinaturas e enums confirmados; desfazer; edição no contexto |
+| 7 | `solid-edge-com/references/assembly-relations.md` | Relações que governam de verdade; o aterramento |
+| 8 | `solid-edge-com/references/draft-properties-events.md` | Folhas, vistas, cotas, GD&T, PDF, eventos |
+| 9 | `solid-edge-com/references/localization.md` | Nomes traduzidos |
+| 10 | `solid-edge-com/references/addin-ribbon.md` | Add-in de ribbon, registro, deploy, `comhost` |
+| 11 | `solid-edge-com/references/variables.md` | Variáveis e cotas dirigindo geometria |
+| 12 | `solid-edge-com/references/discovery.md` e `inventory-and-binding.md` | Dump do typelib, espião, interops, `apiq.py` |
+| 13 | `solid-edge-com/references/mesh-reverse.md`, `edm-electrode.md` | Malha para sólido; fluxo do eletrodo |
 | 14 | `MEMORIA_SOLID_EDGE_COM.md` e `GUIA_SOLID_EDGE_COM.md` | Memória histórica (**seções 5 e 6 / 9 em parte superadas**; ver nota abaixo) |
 | 15 | `MANUAL.md`, `INTER-PART.md`, `PLANO_MOLDE.md`, `PLANO_TESTE_SE.md` | Como cada funcionalidade funciona; o beco do Inter-Part; porta-molde; validações pendentes |
 | 16 | `api/` (`README.md`, `SolidEdgePart.md`, `constants.md`...) | Referência gerada do dump |
@@ -7727,7 +7727,7 @@ Os caminhos são relativos à pasta `docs/`. Leia só o que a tarefa pedir; a or
 ## Sobre este livro: de onde ele veio e como mantê-lo
 
 **De onde veio.** Cada capítulo foi escrito a partir de três fontes, nesta ordem de confiança:
-o que o projeto **mediu no Solid Edge ao vivo** (`../.claude/skills/solid-edge-com/references/`,
+o que o projeto **mediu no Solid Edge ao vivo** (`solid-edge-com/references/`,
 `MEMORIA_SOLID_EDGE_COM.md`, `GUIA_SOLID_EDGE_COM.md`, `INTER-PART.md`, `MANUAL.md`), o **código que
 roda** em `../src/AutoEDM.Core` e o **índice da type library** consultado com `apiq.py`. Os nomes de
 membros citados foram conferidos contra esse índice. Os programas completos dos Capítulos 2 e 12 e os
