@@ -352,7 +352,11 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 **Trava do destino de gravação (2026-11-30, `Mcp/SavePathGuard.cs`):** `se_com_chamar` com membro `SaveAs*` ou `SaveCopyAs*` e 1º argumento texto confere o destino antes: caminho completo, nome de arquivo válido e **pasta existente**. Para uma pasta que não existe, a SE abre o aviso modal "Caminho não encontrado" e a ponte só volta no timeout (300 s), com o CAD parado até alguém clicar OK.
 
-## 2.3 Referência das 48 ferramentas
+**Rascunhos do agente (2026-12-01, `Mcp/DraftRegistry.cs`, `SeToolRunner.Drafts.cs`):** depois de cada `se_modelar` e `se_com_chamar`, a ponte compara os documentos abertos com os de antes (identidade COM, o `IUnknown`) e registra os novos que nunca foram salvos. `se_rascunhos` lista; `se_limpar_rascunhos` fecha **sem salvar** só esses (`Close(false)`, avisos desligados). Documento do usuário nunca entra; rascunho que o usuário salvou sai da lista sem ser fechado; peça em contexto = recusa. Outras ferramentas de escrita (desenho 2D, nova peça codificada) não registram: o que elas criam é trabalho pedido, não experimento.
+
+**Lista tipada no `se_com_chamar` (2026-12-01):** `{"tipo":"Face","refs":["c1","c2"]}` ou `{"tipo":"Face","todos":"caminho da coleção"}` vira `Face[]` do interop (`Array.CreateInstance`), para membros que recusam `object[]` (`DISP_E_TYPEMISMATCH`). Tipos numa lista fixa (Face, Edge, Vertex, Body, Occurrence, objeto); cada elemento passa por `QueryInterface` antes da chamada. Validado: `Constructions.CopySurfaces.Add(n, Face[])` na própria peça cria o `CopySurface` (2 faces e as 19 do corpo).
+
+## 2.3 Referência das 50 ferramentas
 
 24 de leitura, 24 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
 
@@ -371,8 +375,9 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 | `se_analisar_z` | **montagem** | — | eletrodos propostos por nível de Z, contagem de faces, laudo de detecção por cor e a seção de **usinabilidade** |
 | `se_coordenadas` | **montagem** | — | por eletrodo selecionado: X, Y, Z em mm, giro Z em graus, Ra e GAP gravados, área de queima em cm² |
 | `se_planos` | **peça** | — | os `RefPlanes` por índice, com nome, normal e ponto por onde passam |
-| `se_captura` | janela 3D | `largura` 320–3840 (**1280**), `altura` 240–2160 (**800**), `ajustar` (Fit; muda o zoom **e marca o documento como alterado**) | **imagem** (JPG) da janela ativa como o usuário a vê — cores, ocultos, seleção realçada. `View.SaveAsImage`; `.png` não grava no SE 2023 (falha silenciosa), por isso JPG. Desenho ainda não |
+| `se_captura` | janela 3D ou folha de desenho (`SheetWindow.SaveAsImage`, 2026-12-01) | `largura` 320–3840 (**1280**), `altura` 240–2160 (**800**), `ajustar` (Fit; muda o zoom **e marca o documento como alterado**) | **imagem** (JPG) da janela ativa como o usuário a vê — cores, ocultos, seleção realçada. `View.SaveAsImage`; `.png` não grava no SE 2023 (falha silenciosa), por isso JPG. Desenho ainda não |
 | `se_documentos` | nada | — | documentos abertos: nome, tipo, caminho, alterado/não salvo, qual é o ativo |
+| `se_rascunhos` | nada | — | os documentos que a ponte criou nesta sessão (`se_modelar`, `se_com_chamar`) e nunca foram salvos, com o estado; `se_limpar_rascunhos` (escrita) fecha esses sem salvar |
 | `se_ativar_documento` | documento aberto | `nome` (nome, caminho ou índice) | troca o documento ativo (`Activate`) e confere se trocou |
 | `se_selecionar` | documento | `ocorrencias` (nome ou índice), `caminhos` (caminho COM), `limpar` (**true**) | monta o `SelectSet` sem clique do usuário; sem argumentos, limpa |
 | `se_com_ler` | nada | `caminho`, `profundidade` 0–2, `assinaturas` [nomes] | **leitura livre da API COM**: anda um caminho (`doc.Models.Item(1).Body.Faces(1).Count`) e devolve o valor, ou o tipo COM + identificador `$N`; com `profundidade`, propriedades e métodos; com `assinaturas`, os parâmetros reais do método. Só lê propriedade (e `Item`) — nenhum método é executado. **Trava do FWKAUTO (2026-11-30):** `Item` num `PropertySets` (`doc.Properties`), aqui e no `se_com_chamar`, nunca repassa a chave à SE — índice só em 1..Count, nome procurado percorrendo 1..Count por `Name`; `Item(0)`, fora da faixa ou conjunto inexistente é recusado com a lista dos que existem (`ComPath.SafeItem`), porque na SE isso desreferencia nulo no FWKAUTO.DLL |

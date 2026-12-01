@@ -41,6 +41,8 @@ namespace AutoEDM.Mcp
                 case "se_ativar_documento": return ActivateDocument(app, argsJson);
                 case "se_abrir_documento": return OpenDocument(app, argsJson);
                 case "se_fechar_documento": return CloseDocument(app, argsJson);
+                case "se_rascunhos": return ListDrafts();
+                case "se_limpar_rascunhos": return ClearDrafts(app);
                 case "se_captura": return Capture(app, argsJson);
                 case "se_selecionar": return Select(app, argsJson);
                 case "se_com_ler": return ComRead(app, argsJson, captured);
@@ -203,13 +205,23 @@ namespace AutoEDM.Mcp
             dynamic window = null; try { window = app.ActiveWindow; } catch { }
             if (window == null) return "RECUSADO: não há janela ativa na Solid Edge para capturar.";
 
+            // Peça/montagem: Window.View.SaveAsImage. Desenho (M6, 2026-12-01): a janela ativa é uma
+            // SheetWindow, sem View; ela mesma tem SaveAsImage(FileName, [opt]Width, [opt]Height, …) e
+            // Fit() — assinaturas lidas do interop.SolidEdgeDraftLib (o dump não cobre a typelib Draft).
             dynamic view = null;
             try { view = window.View; } catch { }
+            bool sheet = false;
             if (view == null)
-                return "RECUSADO: a janela ativa não tem uma vista 3D (Window.View) — é a de um desenho (.dft)? " +
-                       "A captura hoje cobre peça e montagem.";
+            {
+                int docType = -1; try { docType = (int)app.ActiveDocument.Type; } catch { }
+                if (docType != 2)
+                    return "RECUSADO: a janela ativa não tem vista 3D (Window.View) nem é de um desenho. Ative uma peça, " +
+                           "montagem ou desenho e chame de novo.";
+                view = window;
+                sheet = true;
+            }
 
-            if (fit) { try { view.Fit(); } catch (Exception ex) { Log.Warn("MCP: View.Fit falhou — " + ex.GetBaseException().Message); } }
+            if (fit) { try { view.Fit(); } catch (Exception ex) { Log.Warn("MCP: Fit falhou — " + ex.GetBaseException().Message); } }
 
             // JPG, e numa pasta de caminho LONGO: medido em 2026-11-10 (SE 223.00.13.05),
             // View.SaveAsImage com extensão .png volta sem erro e NÃO grava arquivo; .jpg e .bmp gravam.
@@ -221,13 +233,14 @@ namespace AutoEDM.Mcp
             view.SaveAsImage(file, width, height);   // SaveAsImage(Filename, [opt]Width, [opt]Height, …)
 
             if (!File.Exists(file) || new FileInfo(file).Length == 0)
-                return "A Solid Edge aceitou View.SaveAsImage mas não gravou a imagem (falha silenciosa). Caminho tentado: " + file;
+                return $"A Solid Edge aceitou {(sheet ? "SheetWindow" : "View")}.SaveAsImage mas não gravou a imagem (falha silenciosa). Caminho tentado: " + file;
 
             _imageBytes = File.ReadAllBytes(file);
             _imageMime = "image/jpeg";
             try { File.Delete(file); } catch { }
 
             return $"Captura da janela '{Str(() => (string)window.Caption, "?")}' — {width}×{height} px" +
+                   (sheet ? " (folha do desenho)" : "") +
                    (fit ? ", vista ajustada ao modelo (Fit)." : ", na vista em que o usuário a deixou.");
         }
 
@@ -491,10 +504,65 @@ namespace AutoEDM.Mcp
         /// <summary>
         /// Converte 'args' (JSON) nos argumentos da chamada. Número inteiro vira int, decimal vira
         /// double, null = parâmetro opcional omitido; objeto = forma explícita:
-        /// {"ref":"caminho"} objeto COM · {"int":n} · {"double":x} · {"ints":[…]} · {"doubles":[…]} ·
+        /// {"ref":"caminho"} objeto COM · {"tipo":"Face","refs":[…]} / {"tipo":"Face","todos":"coleção"} lista tipada · {"int":n} · {"double":x} · {"ints":[…]} · {"doubles":[…]} ·
         /// {"textos":[…]} · {"nulo":true} · saída: {"out":"double"} / "int" / "bool" / "texto" (escalar tipado), {"out":"doubles","n":3},
         /// {"out":"ints","n":2}, {"out":"valor"} (VARIANT/objeto).
         /// </summary>
+        private object ResolveRef(dynamic app, string refPath)
+        {
+            object o = ComPath.Evaluate(name => ResolveRoot(app, name), refPath, readOnly: true, guardedItem: IsPropertySets);
+            if (o == null) throw new FormatException($"{{\"ref\":\"{refPath}\"}} devolveu vazio.");
+            return o;
+        }
+
+        /// <summary>
+        /// Tipos aceitos em lista tipada (M5, 2026-12-01). Lista FIXA: o texto do agente nunca vira
+        /// <c>Type.GetType</c>. Membros como <c>CopySurfaces.Add</c> recusam <c>object[]</c> e exigem
+        /// <c>Face[]</c> de verdade — antes, só um PowerShell fora do processo montava isso.
+        /// </summary>
+        internal static readonly IReadOnlyDictionary<string, Type> ArrayTypes =
+            new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "Face", typeof(SolidEdgeGeometry.Face) },
+                { "Edge", typeof(SolidEdgeGeometry.Edge) },
+                { "Vertex", typeof(SolidEdgeGeometry.Vertex) },
+                { "Body", typeof(SolidEdgeGeometry.Body) },
+                { "Occurrence", typeof(SolidEdgeAssembly.Occurrence) },
+                { "objeto", typeof(object) },
+            };
+
+        /// <summary>
+        /// {"tipo":"Face","refs":["c1","c2"]} ou {"tipo":"Face","todos":"caminho da coleção"} → Face[].
+        /// Cada elemento é conferido (QueryInterface) antes da chamada: o erro diz qual não serve.
+        /// </summary>
+        private object TypedArray(dynamic app, JsonElement e, string tipo)
+        {
+            if (!ArrayTypes.TryGetValue(tipo ?? "", out Type type))
+                throw new FormatException($"tipo '{tipo}' não aceito em lista tipada. Aceitos: {string.Join(", ", ArrayTypes.Keys)}.");
+
+            var items = new List<object>();
+            if (e.TryGetProperty("refs", out JsonElement refs) && refs.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement r in refs.EnumerateArray()) items.Add(ResolveRef(app, r.GetString()));
+            }
+            else if (e.TryGetProperty("todos", out JsonElement col))
+            {
+                dynamic c = ResolveRef(app, col.GetString());
+                int n = (int)c.Count;
+                for (int i = 1; i <= n; i++) items.Add((object)c.Item(i));
+            }
+            else throw new FormatException("com 'tipo', passe 'refs' (lista de caminhos) ou 'todos' (caminho de uma coleção).");
+
+            Array arr = Array.CreateInstance(type, items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!type.IsInstanceOfType(items[i]))
+                    throw new FormatException($"elemento {i + 1} da lista '{tipo}[]' não é {tipo} (QueryInterface recusou).");
+                arr.SetValue(items[i], i);
+            }
+            return arr;
+        }
+
         private object[] BuildArgs(dynamic app, string argsJson, out List<int> byRef)
         {
             byRef = new List<int>();
@@ -518,13 +586,8 @@ namespace AutoEDM.Mcp
                         case JsonValueKind.Null: list.Add(Type.Missing); break;
                         case JsonValueKind.Array: list.Add(Doubles(e)); break;
                         case JsonValueKind.Object:
-                            if (e.TryGetProperty("ref", out JsonElement r))
-                            {
-                                string refPath = r.GetString();
-                                object o = ComPath.Evaluate(name => ResolveRoot(app, name), refPath, readOnly: true, guardedItem: IsPropertySets);
-                                if (o == null) throw new FormatException($"{{\"ref\":\"{refPath}\"}} devolveu vazio.");
-                                list.Add(o);
-                            }
+                            if (e.TryGetProperty("tipo", out JsonElement tipo)) list.Add(TypedArray(app, e, tipo.GetString()));
+                            else if (e.TryGetProperty("ref", out JsonElement r)) list.Add(ResolveRef(app, r.GetString()));
                             else if (e.TryGetProperty("int", out JsonElement i1)) list.Add(i1.GetInt32());
                             else if (e.TryGetProperty("double", out JsonElement d1)) list.Add(d1.GetDouble());
                             else if (e.TryGetProperty("doubles", out JsonElement ds)) list.Add(Doubles(ds));

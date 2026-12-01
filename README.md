@@ -215,7 +215,7 @@ pipe a cada chamada: se a SE fechar e voltar, a próxima ferramenta reconecta se
 | **Somente leitura** | Revoga a escrita na hora; as ferramentas de leitura seguem funcionando. |
 | **Desligar ponte** | Derruba o pipe. O agente passa a receber a instrução de pedir a você para religar. |
 
-O catálogo tem 48 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
+O catálogo tem 50 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
 `se_medir_selecao`, `se_analisar_z`, `se_coordenadas`, `se_planos`, `se_reconhecer_malha` e
 `se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies`, `se_exportar_perfis_wedm` e `se_dxf_cnc`. Além
 delas, cada botão da ribbon tem a sua ferramenta (`se_criar_eletrodos`, `se_criar_base`,

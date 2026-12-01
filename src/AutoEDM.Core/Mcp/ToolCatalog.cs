@@ -697,13 +697,13 @@ namespace AutoEDM.Mcp
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"largura\":{\"type\":\"integer\",\"minimum\":320,\"maximum\":3840,\"description\":\"Largura em pixels. Padrão 1280.\"}," +
                     "\"altura\":{\"type\":\"integer\",\"minimum\":240,\"maximum\":2160,\"description\":\"Altura em pixels. Padrão 800.\"}," +
-                    "\"ajustar\":{\"type\":\"boolean\",\"description\":\"true = enquadra o modelo inteiro antes (View.Fit) — MUDA o zoom que o usuário deixou e deixa o documento marcado como ALTERADO (Dirty). Padrão false.\"}}," +
+                    "\"ajustar\":{\"type\":\"boolean\",\"description\":\"true = enquadra o modelo (ou a folha) inteiro antes (Fit) — MUDA o zoom que o usuário deixou e deixa o documento marcado como ALTERADO (Dirty). Padrão false.\"}}," +
                     "\"additionalProperties\":false}",
                 Description =
                     "OLHOS — captura de tela (screenshot): devolve uma IMAGEM da janela ativa da Solid Edge (peça ou montagem), como o usuário a está vendo — " +
                     "cores, o que está oculto, o que está selecionado/realçado. Use para conferir o resultado de uma operação " +
                     "em vez de confiar só no 'deu certo', e para entender um modelo antes de mexer. Não altera o modelo " +
-                    "(com 'ajustar' muda só o zoom). Desenho (.dft) ainda não é coberto."
+                    "(com 'ajustar' muda só o zoom). Em desenho (.dft), captura a folha ativa."
             },
             new ToolSpec
             {
@@ -759,6 +759,26 @@ namespace AutoEDM.Mcp
             },
             new ToolSpec
             {
+                Name = "se_rascunhos",
+                Writes = false,
+                InputSchemaJson = NoArgs,
+                Description =
+                    "Rascunhos do agente: lista os documentos que a ponte criou nesta sessão da SE (por 'se_modelar' ou " +
+                    "'se_com_chamar') e que nunca foram salvos, com o estado de cada um. Não altera nada."
+            },
+            new ToolSpec
+            {
+                Name = "se_limpar_rascunhos",
+                Writes = true,
+                Idempotent = true,
+                InputSchemaJson = NoArgs,
+                Description =
+                    "Limpa os rascunhos do agente: fecha SEM SALVAR só os documentos que a ponte criou nesta sessão da SE " +
+                    "('se_modelar', 'se_com_chamar') e que continuam nunca salvos. Documento do usuário, ou rascunho que o " +
+                    "usuário salvou, não é fechado. Use no fim de todo experimento. Recusa enquanto houver peça em contexto."
+            },
+            new ToolSpec
+            {
                 Name = "se_selecionar",
                 Writes = false,
                 InputSchemaJson =
@@ -798,7 +818,7 @@ namespace AutoEDM.Mcp
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"caminho\":{\"type\":\"string\",\"description\":\"O OBJETO onde chamar, na sintaxe de 'se_com_ler' (ex.: doc, doc.Models.Item(1), $3).\"}," +
                     "\"membro\":{\"type\":\"string\",\"description\":\"Nome do método (ou da propriedade, com 'definir').\"}," +
-                    "\"args\":{\"type\":\"array\",\"description\":\"Argumentos na ordem da assinatura. Inteiro vira int, decimal vira double, null = opcional omitido. Formas explícitas: {\\\"ref\\\":\\\"caminho\\\"} objeto COM · {\\\"double\\\":0} · {\\\"int\\\":1} · {\\\"doubles\\\":[..]} · {\\\"ints\\\":[..]} · {\\\"textos\\\":[..]} · {\\\"nulo\\\":true} · saída (o tipo tem de bater com o da assinatura): {\\\"out\\\":\\\"double\\\"} / int / bool / texto para escalar, {\\\"out\\\":\\\"doubles\\\",\\\"n\\\":3}, {\\\"out\\\":\\\"ints\\\",\\\"n\\\":2}, {\\\"out\\\":\\\"valor\\\"} para VARIANT/objeto.\"}," +
+                    "\"args\":{\"type\":\"array\",\"description\":\"Argumentos na ordem da assinatura. Inteiro vira int, decimal vira double, null = opcional omitido. Formas explícitas: {\\\"ref\\\":\\\"caminho\\\"} objeto COM · lista TIPADA (membro que recusa object[], ex. CopySurfaces.Add): {\\\"tipo\\\":\\\"Face\\\",\\\"refs\\\":[\\\"c1\\\",..]} ou {\\\"tipo\\\":\\\"Face\\\",\\\"todos\\\":\\\"caminho da coleção\\\"} (Face, Edge, Vertex, Body, Occurrence) · {\\\"double\\\":0} · {\\\"int\\\":1} · {\\\"doubles\\\":[..]} · {\\\"ints\\\":[..]} · {\\\"textos\\\":[..]} · {\\\"nulo\\\":true} · saída (o tipo tem de bater com o da assinatura): {\\\"out\\\":\\\"double\\\"} / int / bool / texto para escalar, {\\\"out\\\":\\\"doubles\\\",\\\"n\\\":3}, {\\\"out\\\":\\\"ints\\\",\\\"n\\\":2}, {\\\"out\\\":\\\"valor\\\"} para VARIANT/objeto.\"}," +
                     "\"definir\":{\"type\":\"boolean\",\"description\":\"true = atribui a propriedade 'membro' com o único valor de 'args'. Padrão false = chama o método.\"}}," +
                     "\"required\":[\"caminho\",\"membro\"],\"additionalProperties\":false}",
                 Description =

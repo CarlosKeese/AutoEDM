@@ -85,7 +85,7 @@ namespace AutoEDM.Core.Tests
             // lista é decisão (só acrescenta, nunca apaga nem altera), não acidente.
             Assert.Equal(new[] { "se_modelar", "se_nova_peca" },
                 ToolCatalog.All.Where(t => t.Additive).Select(t => t.Name).OrderBy(n => n));
-            Assert.Equal(new[] { "se_curvas_superficies", "se_ordenar_pathfinder" },
+            Assert.Equal(new[] { "se_curvas_superficies", "se_limpar_rascunhos", "se_ordenar_pathfinder" },
                 ToolCatalog.All.Where(t => t.Idempotent).Select(t => t.Name).OrderBy(n => n));
             Assert.All(ToolCatalog.All.Where(t => t.Additive || t.Idempotent), t => Assert.True(t.Writes, t.Name));
         }

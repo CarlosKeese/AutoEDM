@@ -88,7 +88,17 @@ Saídas do uso real (criar peça pela ponte com a SE recém-aberta). Ordem: valo
 | M2 | `mcp-servidor.log` registra uma vez se o cliente manda `_meta.progressToken` (fecha a dúvida do D3 sem precisar de operação longa) | `McpDispatcher.NoteToken`, 1 teste |
 | M3 | `destructiveHint`/`idempotentHint` nas ferramentas de escrita (D5) | `ToolSpec.Additive`/`Idempotent`, 2 testes |
 
-### Planejadas (add-in: deploy com a SE fechada + teste na SE)
+### M4–M6: feitas em 2026-12-01 (add-in; testadas de fora pelo `tools/se-harness.ps1`, falta a conferência pela ponte depois do deploy)
+
+| # | Resultado de fora (SE 223.00.13.05) |
+|---|---|
+| M4 | `se_modelar` (novaPeca) e `se_com_chamar` (`Documents.Add`) registraram Peça2/Peça3; `se_limpar_rascunhos` fechou só as duas; a Peça1 (criada fora das ferramentas) ficou. 4 testes puros (`DraftRegistryTests`) |
+| M5 | `CopySurfaces.Add` na própria peça: `object[]` = `DISP_E_TYPEMISMATCH`; `{"tipo":"Face","refs":[2]}` e `{"tipo":"Face","todos":…}` (19 faces) criam o `CopySurface`; face como `Edge` = recusa antes da SE ("elemento 1 … não é Edge"); n errado = `E_INVALIDARG` |
+| M6 | desenho novo pela ponte → `se_captura` devolveu a folha (moldura e legenda), `Fit` incluído |
+
+O plano original fica abaixo, como registro das decisões.
+
+### Plano original
 
 **M4 — `se_limpar_rascunhos` (escrita) e `se_rascunhos` (leitura).** A ponte guarda os documentos que ELA criou
 nesta sessão da SE e que nunca foram salvos; a ferramenta fecha só esses, sem salvar. Motivo: experimento é em

@@ -170,9 +170,9 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void NewTools_AreInTheCatalog_WithTheRightWriteFlag()
         {
-            foreach (string read in new[] { "se_captura", "se_documentos", "se_ativar_documento", "se_selecionar", "se_com_ler" })
+            foreach (string read in new[] { "se_captura", "se_documentos", "se_ativar_documento", "se_selecionar", "se_com_ler", "se_rascunhos" })
                 Assert.False(ToolCatalog.Find(read).Writes, read + " é leitura.");
-            foreach (string write in new[] { "se_abrir_documento", "se_fechar_documento", "se_com_chamar" })
+            foreach (string write in new[] { "se_abrir_documento", "se_fechar_documento", "se_com_chamar", "se_limpar_rascunhos" })
                 Assert.True(ToolCatalog.Find(write).Writes, write + " tem de exigir a escrita liberada.");
         }
     }

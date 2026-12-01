@@ -129,11 +129,20 @@ namespace AutoEDM.Mcp
                     lock (captured) { if (captured.Count < 4000) captured.Add(lvl == LogLevel.Info ? msg : $"[{lvl}] {msg}"); }
                 };
 
+                // Rascunhos (M4): fotografa os documentos antes das ferramentas de experimento.
+                bool trackDrafts = DraftRegistry.Sources.Contains(spec.Name);
+                List<(long Id, object Doc)> docsBefore = null;
+                if (trackDrafts) { dynamic a = _app(); if (a != null) docsBefore = OpenDocuments(a); }
+
                 Log.OnMessage += sink;
                 string text;
                 _imageBytes = null;
                 try { text = Dispatch(spec, req.ArgsJson, captured); }
-                finally { Log.OnMessage -= sink; }
+                finally
+                {
+                    Log.OnMessage -= sink;
+                    if (docsBefore != null) TrackDrafts(spec.Name, docsBefore);
+                }
 
                 // Pré-requisito não atendido é ERRO para o agente (isError), igual à recusa da
                 // chave de escrita: voltando como sucesso, um "RECUSADO" passava por resultado.

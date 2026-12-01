@@ -1,5 +1,11 @@
 # CHANGELOG — solid-edge-com
 
+## 2026-12-01 — bridge: typed arrays, draft capture, scratch documents
+
+`SKILL.md` bridge section: typed arrays now go through `se_com_chamar` (`{"tipo":"Face",...}`) instead of an
+out-of-process PowerShell; `se_captura` covers draft sheets (`SheetWindow.SaveAsImage`); `se_rascunhos` /
+`se_limpar_rascunhos` track and close the agent's unsaved scratch documents.
+
 ## 2026-11-30 — typelib audit (C1)
 
 `references/api-signatures.md`: "`PartDocument.Body`" was shorthand — `PartDocument` has no `Body`; the faces came

@@ -126,7 +126,7 @@ Ver a saga completa e os caminhos ainda abertos na **§4**.
 | Capacidade | Status | Resumo |
 |---|---|---|
 | Copiar faces de OUTRA peça (associativo) | ⛔ **BLOQUEADO** | `CopySurfaces.Add` aceita `Face[]` tipado mas dá **E_FAIL**; `InterpartConstructions`/`CreateReference` também recusam. Ver §4. |
-| `CopySurfaces` como cópia **intra**-peça | 🟡 | provavelmente é isto que a coleção faz de verdade (Log 24) — não serve para inter-part |
+| `CopySurfaces` como cópia **intra**-peça | ✅ (2026-12-01, pela ponte) | `doc.Constructions.CopySurfaces.Add(n, Face[] tipado, null, null)` com faces da própria peça (síncrona, nova) cria o `CopySurface` — 2 faces e as 19 do corpo. `object[]` = `DISP_E_TYPEMISMATCH`; n diferente da lista = `E_INVALIDARG`. Não serve para inter-part |
 | Offset (spark gap, encolhe) | 📖 | `Constructions.OffsetSurfaces.Add(Side, distance, FaceSet, Boundary)` — depende da cópia primeiro | dump/introspecção |
 | Stitch em sólido | 📖 | `Constructions.StitchSurfaces.Add(n, SurfaceArray, Heal, Tolerance)` | introspecção |
 

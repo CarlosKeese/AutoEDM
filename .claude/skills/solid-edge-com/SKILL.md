@@ -270,9 +270,13 @@ steps 1, 5 and 6 still apply — they are about not corrupting the user's work.)
 - **Environment is a separate step.** `se_trocar_ambiente` rebuilds the body and drops the
   selection: switch first, select after, never mid-operation.
 - **Eyes and hands:** `se_captura` (screen), `se_selecionar` (build the selection), `se_com_ler` /
-  `se_com_chamar` (any COM path; results come back as `$N`; lengths in meters). A typed array such
-  as `Face[]` cannot be passed through the bridge: run that call out of process (PowerShell 5.1,
-  `GetActiveObject`, the shipped interop loaded with `Assembly.LoadFrom`).
+  `se_com_chamar` (any COM path; results come back as `$N`; lengths in meters). `se_captura` also
+  shoots a draft sheet. A member that refuses `object[]` (`CopySurfaces.Add`, boolean tools) takes a
+  typed array: `{"tipo":"Face","refs":["c1","c2"]}` or `{"tipo":"Face","todos":"<collection path>"}`
+  (Face, Edge, Vertex, Body, Occurrence; each element is QueryInterface-checked first).
+- **Scratch documents:** documents created by `se_modelar` / `se_com_chamar` and never saved are
+  tracked; `se_rascunhos` lists them and `se_limpar_rascunhos` closes only those, without saving.
+  End every experiment with it.
 - **Refused before reaching SE:** Open/Close/SaveAs/SaveCopyAs while any document is in in-place
   edit; `PropertySets.Item` with an index or name that is not there (FWKAUTO crash); SaveAs to a
   folder that does not exist (modal dialog).
