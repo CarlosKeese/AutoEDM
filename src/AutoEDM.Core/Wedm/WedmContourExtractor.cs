@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using AutoEDM.Diagnostics;
 using AutoEDM.WireCam.Fitting;
@@ -11,7 +11,7 @@ namespace AutoEDM.Wedm
     /// </summary>
     public static class WedmContourExtractor
     {
-        public static WedmContourResult Extract(object partDoc, TwoPlaneOptions options = null, WedmSetup setup = null)
+        public static WedmContourResult Extract(object partDoc, TwoPlaneOptions options = null)
         {
             // 1º as curvas de perfil visíveis (o que o botão 17 exporta); sem elas, as extremidades das superfícies
             // (a leitura do botão 18, sem criar as curvas): a peça não precisa ser alterada para gerar o programa.
@@ -33,7 +33,7 @@ namespace AutoEDM.Wedm
                               (read.EdgesFailed > 0 ? $" {read.EdgesFailed} aresta(s) não puderam ser lidas (veja o log)." : ""),
                 };
 
-            WedmContourResult res = WedmContours.Build(read.Curves, options, setup);
+            WedmContourResult res = WedmContours.Build(read.Curves, options);
             foreach (string w in read.Warnings) res.Warnings.Add(w);
             if (read.EdgesStroked > 0)
                 res.Warnings.Add($"{read.EdgesStroked} curva(s) lida(s) como polilinha (sem leitura exata): o ajuste por arcos segue a polilinha.");

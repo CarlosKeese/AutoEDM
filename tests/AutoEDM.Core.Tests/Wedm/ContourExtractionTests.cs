@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -256,43 +256,17 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
-        public void BuchaFria_UpsideDown_OnTheTopFace_IsThePitagorasCone()
+        public void CutPart_15335109_CUT01_TheSurfaceRimsAreTheMachinePlanes()
         {
-            // 15335.109 medida no SE (02/12): cone R3,7283 em Z0 e R2,0867 em Z62,691; o Pitágoras cortou a peça virada,
-            // plano principal na face Z66 e plano de cima a 70 mm. O cone prolongado dá R2 e R3,833 (1,5° por lado).
-            var curves = new[] { Circle(0, 0, 3.7283, 0), Circle(0, 0, 2.0867, 62.691) };
-            var res = WedmContours.Build(curves, null, new WedmSetup { UpsideDown = true, MainPlaneZ = 66, UpperHeight = 70 });
+            // 15335.109_WEDM.CUT01.par medida no SE (02/12): superfície de construção (cone prolongado) já montada como vai
+            // na máquina, Ø4 em Z0 e 1,5° por lado até Z70. As bordas são os planos; o programa sai sem nenhuma preparação.
+            double top = 2 + 70 * Math.Tan(1.5 * Math.PI / 180);
+            var res = WedmContours.Build(new[] { Circle(0, 0, 2, 0), Circle(0, 0, top, 70) });
             Assert.True(res.Ok, res.Message);
+            Assert.Equal(0, res.LowerZ, 9);
             Assert.Equal(70, res.Height, 9);
-            Assert.Equal(2.0, res.Contour.Lower[0].Radius, 3);
-            Assert.Equal(2 + 70 * Math.Tan(1.5 * Math.PI / 180), res.Contour.Upper[0].Radius, 3);
-        }
-
-        [Fact]
-        public void UpsideDown_MirrorsY_AndKeepsTheCutClockwise()
-        {
-            var rect = new[] { Line(5, 2, 15, 2, 0), Line(15, 2, 15, 6, 0), Line(15, 6, 5, 6, 0), Line(5, 6, 5, 2, 0) };
-            var curves = rect.Concat(rect.Select(c => WireCurve.Line(P(c.Start[0], c.Start[1], 10), P(c.End[0], c.End[1], 10))));
-            var res = WedmContours.Build(curves, null, new WedmSetup { UpsideDown = true });
-            Assert.True(res.Ok, res.Message);
-
-            Assert.Equal(10, res.Height, 9);
-            Assert.All(res.Contour.Lower, s => Assert.InRange(s.Start.Y, -6 - 1e-9, -2 + 1e-9));
-            var area = new Contour(res.Contour.Lower.Select(s => (PlaneCurve)new LineCurve(s.Start, s.End)), true);
-            Assert.True(area.Clockwise);
-        }
-
-        [Fact]
-        public void Restack_ExtendsTheWall_ToTheMachinePlanes()
-        {
-            var read = TwoPlaneContour.Circles(new Point2(0, 0), 2, new Point2(1, 0), 3); // R2 em z0, R3 em z10, eixo inclinado
-            var c = TwoPlaneBuilder.Restack(read, 0, 10, -5, 20);
-            Assert.Equal(1.5, c.Lower[0].Radius, 9);
-            Assert.Equal(4, c.Upper[0].Radius, 9);
-            Assert.Equal(-0.5, c.Lower[0].Center.X, 9);
-            Assert.Equal(2, c.Upper[0].Center.X, 9);
-
-            Assert.Throws<ArgumentException>(() => TwoPlaneBuilder.Restack(read, 0, 10, -30, 10)); // raio negativo
+            Assert.Equal(2, res.Contour.Lower[0].Radius, 9);
+            Assert.Equal(3.833, res.Contour.Upper[0].Radius, 3);
         }
 
         [Fact]

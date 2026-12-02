@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -31,18 +31,15 @@ namespace AutoEDM.Tools.WireCamProbe
                 dynamic app = connector.Connect(startIfNotRunning: false, makeVisible: false);
                 if (app == null) { Console.WriteLine("Nenhuma Solid Edge aberta."); return 1; }
                 dynamic doc = app.ActiveDocument;
+                // --ocorrencia=N: a peça de corte dentro da montagem WEDM (só leitura, nada de abrir/salvar em contexto)
+                foreach (string a in args)
+                    if (a.StartsWith("--ocorrencia="))
+                        doc = doc.Occurrences.Item(int.Parse(a.Substring(13))).OccurrenceDocument;
                 string name = (string)doc.Name;
                 Console.WriteLine("Peça ativa: " + name);
                 if (Array.IndexOf(args, "--faces") >= 0) return ListFaces(doc);
 
-                // --virada  --principal=Z (peça)  --altura=H (mm acima do principal)
-                var setup = new WedmSetup { UpsideDown = Array.IndexOf(args, "--virada") >= 0 };
-                foreach (string a in args)
-                {
-                    if (a.StartsWith("--principal=")) setup.MainPlaneZ = double.Parse(a.Substring(12), CultureInfo.InvariantCulture);
-                    if (a.StartsWith("--altura=")) setup.UpperHeight = double.Parse(a.Substring(9), CultureInfo.InvariantCulture);
-                }
-                WedmContourResult res = WedmContourExtractor.Extract((object)doc, null, setup);
+                WedmContourResult res = WedmContourExtractor.Extract((object)doc);
                 Console.WriteLine();
                 Console.WriteLine(res.Summary());
                 foreach (var w in res.Warnings) Console.WriteLine("  aviso: " + w);
@@ -65,7 +62,7 @@ namespace AutoEDM.Tools.WireCamProbe
                 {
                     Title = Path.GetFileNameWithoutExtension(name) + "_WEDM.CUT01 - 1",
                     SourcePath = (string)doc.FullName,
-                    MainPlaneHeight = 0,
+                    MainPlaneHeight = res.LowerZ,
                     PartHeight = res.Height,
                     Operation = 2,
                 };

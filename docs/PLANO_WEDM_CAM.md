@@ -45,10 +45,10 @@ confirmação (seção 6) antes de virar regra.
   - **Ponte = 1,000 mm de arco no plano de cima** (o maior); na base sai o mesmo ângulo (14,94°, 0,52 mm).
   - Saída = arco R0,5 espelhado da entrada, terminando em (0,4714; 1,3333).
 
-- **Planos (medido no SE, 02/12):** o Pitágoras cortou a 15335.109 **virada**. No modelo o cone tem R3,7283 em Z0 e
-  R2,0867 em Z62,691 (afina para cima); o plano principal do programa é a face Z66 (o cone prolongado dá R2,000 ali) e
-  o plano de cima fica 70 mm acima, além do fundo da peça (66 mm). Ou seja: os planos são escolhidos pelo usuário e a
-  parede é prolongada até eles; as bordas da face não são os planos.
+- **Fluxo do Carlos (02/12):** montagem `<peça>_WEDM.asm` em `02 - PROCESSO\<peça>\WEDM\` com a peça já posicionada
+  como vai na máquina e uma peça de corte por programa, `<peça>_WEDM.CUTnn.par`, com uma superfície de construção (a
+  parede prolongada) de Z0 (plano principal) até o plano de cima (Z70 na 15335.109). As bordas da superfície SÃO os
+  planos: o AutoEDM não vira peça nem prolonga parede.
 
 ### Hipóteses (não implementar como regra sem resposta)
 - `G61`/`G60`: liga/desliga o modo de dois planos (cônico).
@@ -101,7 +101,7 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
 | F0 | Respostas da seção 6 + mais amostras | Carlos |
 | F1 ✅ 01/12 | `IsoReader` + `IsoWriter` + perfil JSON, mais `IsoInterpreter` (movimentos base/topo, conferência de arcos) e `IsoComparer` | A amostra relida e reescrita sai **idêntica byte a byte**; o caminho interpretado bate com a geometria medida (entrada, R2/R3,835, ponte de 1 mm, 3 passadas). `tests/.../Wedm/IsoProgramTests.cs` |
 | F2 ✅ 01/12 | `TwoPlaneContour` (base e topo casados), `WirePathBuilder` (arcos > 180° ao meio, ponte na mesma fração nos dois planos, entrada/saída tangentes por plano), `Cut20Post` (sequência do Pitágoras) e seções `Program`/`Cut` no perfil JSON | Os dois círculos + os padrões do perfil geram o programa **idêntico byte a byte** à amostra; caminho contínuo e tangente também em sentido anti-horário/G41. `tests/.../Wedm/WirePathTests.cs` |
-| F3 ✅ 02/12 | Extração do SE: `WireCam/Fitting` (`ContourChainer`, `BiarcFitter`, `TwoPlaneBuilder` com `Restack`), `Core/Wedm/WedmContours` (+ `WedmSetup`: peça virada, plano principal, altura do plano de cima) e `WedmContourExtractor`, que lê, nesta ordem, as curvas de perfil visíveis (leitor do botão 17), as FACES selecionadas ou as superfícies de construção (fase de leitura do botão 18), sem alterar a peça. Contorno aberto ou mais de uma figura por nível é recusado com as pontas soltas | Testes em `tests/.../Wedm/ContourExtractionTests.cs`. **No SE (02/12, sonda `tools/WireCamProbe`):** face 7 (cone) da 15335.109 com `--virada --principal=66 --altura=70` gera o programa da amostra a menos de 0,002 mm (topo R3,833 = 1,5° exato; o Pitágoras tem Ø7,67 arredondado) |
+| F3 ✅ 02/12 | Extração do SE: `WireCam/Fitting` (`ContourChainer`, `BiarcFitter`, `TwoPlaneBuilder`), `Core/Wedm/WedmContours` e `WedmContourExtractor`, que lê, nesta ordem, as curvas de perfil visíveis (leitor do botão 17), as FACES selecionadas ou as superfícies de construção (fase de leitura do botão 18), sem alterar a peça. Z mínimo = plano principal, Z máximo = plano de cima. Contorno aberto ou mais de uma figura por nível é recusado com as pontas soltas | Testes em `tests/.../Wedm/ContourExtractionTests.cs`. **No SE (02/12, sonda `tools/WireCamProbe --ocorrencia=2` na `15335.109_WEDM.asm`):** a `CUT01` gera o programa da amostra a menos de 0,002 mm (topo R3,833 = 1,5° exato no modelo; a amostra tem R3,835) |
 | F4 | Simulação: janela no add-in com o caminho lido **do ISO gerado** (planta XY dos dois planos + vista 3D do fio). Não mexe no modelo | Carlos confere com a simulação da CUT 20 |
 | F5 | Botões "Programa CUT 20" e "Simular programa" (peça síncrona, como o id 17), ferramentas MCP, MANUAL e README | Botões e MCP no SE |
 | F6 | Contorno externo (macho, G41?), 2 eixos puro, topo com forma diferente da base, várias figuras por programa | Amostras de cada caso |
@@ -129,6 +129,4 @@ introspecção, **nunca** de `ProfileSets.Add` numa peça síncrona.
    contorno que não é círculo?
 5. Mais amostras, cada uma com o `.par` ou `.igs` de origem: contorno externo (macho), 2 eixos reto, contorno com retas +
    arcos + spline, topo com forma diferente da base, várias figuras num programa.
-6. Peça virada: qual giro você usa na mesa, em torno de X (Y troca de sinal, o que o AutoEDM assume) ou de Y?
-   O plano de cima a 70 mm (peça de 66) é um padrão seu (altura + folga) ou foi digitado nesta peça?
-   E o Ø7,67 do topo foi digitado (arredondado de 7,666)?
+6. O topo da `CUT01` no modelo tem Ø7,666 (1,5° exato) e o programa do Pitágoras tem Ø7,67: o diâmetro foi digitado no Pitágoras, ou ele arredonda o que lê?
