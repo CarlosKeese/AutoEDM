@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     Sonda da F3 do CAM de fio (docs/PLANO_WEDM_CAM.md): se ANEXA à Solid Edge aberta, lê as curvas de perfil da
@@ -17,10 +17,13 @@
 
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" /> <!-- opção simular: abre a janela do add-in -->
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AutoEDM.Core\AutoEDM.Core.csproj" />
+    <ProjectReference Include="..\..\src\AutoEDM.AddIn\AutoEDM.AddIn.csproj" />
   </ItemGroup>
 
 </Project>

@@ -16,7 +16,7 @@ namespace AutoEDM.Tools.WireCamProbe
     /// F3 do CAM de fio: peça ATIVA → contorno de dois planos → caminho → ISO da CUT 20. SÓ LEITURA no modelo; o ISO vai
     /// para a pasta temporária. Com um ISO de referência no argumento, compara bloco a bloco (sem comentários),
     /// com a origem do programa no furo de partida, como o Pitágoras faz.
-    /// Uso: WireCamProbe [referencia.ISO]
+    /// Uso: WireCamProbe [referencia.ISO] [--ocorrencia=N] [--faces]  ·  WireCamProbe --simular arquivo.ISO
     /// </summary>
     internal static class Program
     {
@@ -25,6 +25,35 @@ namespace AutoEDM.Tools.WireCamProbe
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             Log.OnMessage += (level, msg) => Console.WriteLine("[" + level + "] " + msg);
+
+            // --simular arquivo.ISO: a janela da F4, sem Solid Edge
+            int sim = Array.IndexOf(args, "--simular");
+            if (sim >= 0)
+            {
+                System.Windows.Forms.Application.EnableVisualStyles();
+                var form = new AutoEDM.AddIn.UI.WireSimulationForm(sim + 1 < args.Length ? args[sim + 1] : null);
+                // --png=arquivo.png[,fração]: desenha a janela num arquivo sem mostrar (conferência sem tela)
+                string png = args.FirstOrDefault(a => a.StartsWith("--png="));
+                if (png != null)
+                {
+                    string[] parts = png.Substring(6).Split(',');
+                    form.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
+                    form.Location = new System.Drawing.Point(-5000, -5000);
+                    form.ShowInTaskbar = false;
+                    form.Show();
+                    System.Windows.Forms.Application.DoEvents();
+                    if (parts.Length > 1) form.SetFraction(double.Parse(parts[1], CultureInfo.InvariantCulture));
+                    using (var bmp = new System.Drawing.Bitmap(form.Width, form.Height))
+                    {
+                        form.DrawToBitmap(bmp, new System.Drawing.Rectangle(0, 0, form.Width, form.Height));
+                        bmp.Save(parts[0], System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    form.Close();
+                    return 0;
+                }
+                System.Windows.Forms.Application.Run(form);
+                return 0;
+            }
 
             using (var connector = new SolidEdgeConnector())
             {
