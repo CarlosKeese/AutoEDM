@@ -77,6 +77,26 @@ namespace AutoEDM.WireCam.Geometry
             };
         }
 
+        /// <summary>Menor distância do ponto ao trecho (no arco, só dentro da varredura; fora dela, às pontas).</summary>
+        public double DistanceTo(Point2 p)
+        {
+            if (!IsArc)
+            {
+                var d = End - Start;
+                double len2 = Point2.Dot(d, d);
+                double t = len2 <= 0 ? 0 : Math.Max(0, Math.Min(1, Point2.Dot(p - Start, d) / len2));
+                return p.DistanceTo(Start + d * t);
+            }
+            double r = Radius, sweep = Sweep;
+            if (sweep >= 2 * Math.PI - 1e-9) return Math.Abs(p.DistanceTo(Center) - r);
+            double a0 = (Start - Center).Angle, ap = (p - Center).Angle;
+            double toP = Clockwise ? a0 - ap : ap - a0;
+            while (toP < 0) toP += 2 * Math.PI;
+            while (toP >= 2 * Math.PI) toP -= 2 * Math.PI;
+            if (toP <= sweep) return Math.Abs(p.DistanceTo(Center) - r);
+            return Math.Min(p.DistanceTo(Start), p.DistanceTo(End));
+        }
+
         public Segment Clone()
         {
             return new Segment { Kind = Kind, Start = Start, End = End, Center = Center };

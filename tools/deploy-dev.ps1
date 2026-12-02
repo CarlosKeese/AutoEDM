@@ -67,7 +67,7 @@ dotnet build $proj -c $Configuration --nologo -v m
 if ($LASTEXITCODE -ne 0) { throw "A compilação falhou — nada foi copiado." }
 
 $out = Join-Path $repo "src\AutoEDM.AddIn\bin\$Configuration\net472"
-$files = @('AutoEDM.AddIn.dll', 'AutoEDM.Core.dll', 'AutoEDM.AddIn.pdb', 'AutoEDM.Core.pdb')
+$files = @('AutoEDM.AddIn.dll', 'AutoEDM.Core.dll', 'AutoEDM.WireCam.dll', 'AutoEDM.AddIn.pdb', 'AutoEDM.Core.pdb', 'AutoEDM.WireCam.pdb')
 
 foreach ($f in $files) {
     $src = Join-Path $out $f

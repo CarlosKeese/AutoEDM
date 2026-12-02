@@ -51,4 +51,9 @@
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- CAM de fio sem COM (docs/PLANO_WEDM_CAM.md): o Core extrai os perfis do SE e entrega ao WireCam. -->
+    <ProjectReference Include="..\AutoEDM.WireCam\AutoEDM.WireCam.csproj" />
+  </ItemGroup>
+
 </Project>
