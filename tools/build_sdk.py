@@ -1,7 +1,7 @@
 """Gera o SDK local do Solid Edge (docs/sdk/) a partir do inventario do typelib.
 
 Fonte: o api.json do ApiDump (scripts/ApiDump da skill solid-edge-com; padrao em
-%LOCALAPPDATA%\\solid-edge-com\\api.json), lido das type
+~/.solid-edge-com/api.json ou SOLID_EDGE_COM_DATA, ver tools/apiq.py), lido das type
 libraries da SUA instalacao. As descricoes de tipos, membros e constantes sao os helpstrings que a
 Siemens embute no typelib - o mesmo texto do campo "Description" do SDK online. O que o typelib NAO
 traz (descricao de cada parametro, Remarks, exemplos, o Programmer's Guide) fica no link da pagina
@@ -28,11 +28,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # roda com -I: o apiq.py do lado nao entra sozinho
-from apiq import skill_dir  # noqa: E402  (acha a skill: clone vizinho, plugin instalado ou espelho)
+from apiq import inventory_dir, skill_dir  # noqa: E402  (acha a skill: clone vizinho, plugin instalado ou espelho)
 
 SKILL = skill_dir()
 SKILL_URL = "https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/solid-edge-com/skills/solid-edge-com/"
-DEFAULT_DB = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "solid-edge-com" / "api.json"
+DEFAULT_DB = inventory_dir() / "api.json"
 DEFAULT_OUT = ROOT / "docs" / "sdk"
 SIEMENS = "https://docs.sw.siemens.com/documentation/external/PL20211001099989437/en-US/api/"
 NOTE_SOURCES = ([SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))] if SKILL else []) + \

@@ -3,6 +3,12 @@
 
     python tools/apiq.py sig "Face.GetRange"        # repassa tudo ao apiq.py da skill
     python tools/apiq.py --skill-dir                # so imprime onde a skill foi achada
+    python tools/apiq.py --inventory-dir            # so imprime a pasta do api.json
+
+Inventario (api.json + typelibs.json, gerados por tools/build-sdk.ps1): SOLID_EDGE_COM_DATA, ou
+~/.solid-edge-com. Fica fora da skill (o cache do plugin e trocado a cada atualizacao) e fora do
+AppData (o Python da Microsoft Store ve o AppData virtualizado e nao enxerga pasta criada por outro
+programa). E passado a skill como APIQ_DB.
 
 Ordem de busca da skill:
   1. SOLID_EDGE_COM_SKILL (pasta que tem o SKILL.md)
@@ -39,7 +45,16 @@ def skill_dir():
     return None
 
 
+def inventory_dir():
+    """Pasta do inventario da API (api.json, typelibs.json). Nao precisa existir."""
+    env = os.environ.get("SOLID_EDGE_COM_DATA")
+    return Path(env).expanduser() if env else Path.home() / ".solid-edge-com"
+
+
 def main(argv):
+    if argv[:1] == ["--inventory-dir"]:
+        print(inventory_dir())
+        return 0
     skill = skill_dir()
     if skill is None:
         print("apiq: skill solid-edge-com nao encontrada. Instale o plugin "
@@ -51,6 +66,9 @@ def main(argv):
         return 0
     env = dict(os.environ)
     env.setdefault("APIQ_PROJECT", str(ROOT))
+    local_db = inventory_dir() / "api.json"
+    if local_db.is_file():
+        env.setdefault("APIQ_DB", str(local_db))
     return subprocess.call([sys.executable, str(skill / "scripts" / "apiq.py"), *argv], env=env)
 
 

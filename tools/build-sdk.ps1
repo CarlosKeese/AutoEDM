@@ -7,7 +7,8 @@
   2. Acha as type libraries EMBUTIDAS em .dll/.exe/.dcx (PropAuto.dll, SEScreenCapture.dll...),
      varrendo HKCR\TypeLib pelas entradas que apontam para a instalacao.
   3. Roda o ApiDump da skill (le os typelibs com REGKIND_NONE; nao precisa do SE aberto nem de licenca)
-     e grava %LOCALAPPDATA%\solid-edge-com\api.json (onde o apiq.py da skill procura).
+     e grava api.json + typelibs.json na pasta do inventario: SOLID_EDGE_COM_DATA, ou ~\.solid-edge-com
+     (quem decide e o tools\apiq.py --inventory-dir; fora do AppData, que o Python da Store virtualiza).
      A skill vem do repo solid-edge-skills: clone ao lado do AutoEDM ou plugin instalado.
   4. Roda tools\build_sdk.py, que escreve docs\sdk\ (uma pagina por objeto, com descricao oficial,
      assinatura com direcao, notas medidas e link da pagina da Siemens).
@@ -28,8 +29,10 @@ if (-not $py) { $py = Get-Command py -ErrorAction Stop }
 # a skill mora no repo solid-edge-skills (clone vizinho ou plugin instalado); tools\apiq.py sabe achar
 $skill = & $py.Source (Join-Path $root 'tools\apiq.py') --skill-dir
 if ($LASTEXITCODE -ne 0 -or -not $skill) { throw "Skill solid-edge-com nao encontrada (ver tools\apiq.py)." }
-# fora da skill: o cache do plugin e trocado a cada atualizacao
-$inventory = Join-Path $env:LOCALAPPDATA 'solid-edge-com'
+# fora da skill (o cache do plugin e trocado a cada atualizacao); a pasta vem do apiq.py, para o
+# PowerShell e o Python concordarem
+$inventory = & $py.Source (Join-Path $root 'tools\apiq.py') --inventory-dir
+if ($LASTEXITCODE -ne 0 -or -not $inventory) { throw "Pasta do inventario nao resolvida (ver tools\apiq.py)." }
 $apiJson = Join-Path $inventory 'api.json'
 
 if (-not $SkipDump) {
