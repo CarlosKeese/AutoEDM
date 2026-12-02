@@ -51,6 +51,8 @@ namespace AutoEDM.Mcp
                 { "se_curvas_superficies",   new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_exportar_perfis_wedm", new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_dxf_cnc",              new Requirement(DocKind.Any,      ModelingEnv.Any) },   // peça, chapa ou montagem com seleção
+                { "se_wedm_programa_plano",  new Requirement(DocKind.Any,      ModelingEnv.Any) },   // peça de corte ou montagem WEDM
+                { "se_wedm_programa",        new Requirement(DocKind.Any,      ModelingEnv.Any) },
                 { "se_planos",               new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_reconhecer_malha",     new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_converter_malha",    new Requirement(DocKind.Part,     ModelingEnv.Any) },
@@ -214,6 +216,8 @@ namespace AutoEDM.Mcp
                 case "se_curvas_superficies": return SurfaceRimCurves(doc, captured);
                 case "se_exportar_perfis_wedm": return ExportWedm(doc, captured);
                 case "se_dxf_cnc": return DxfCnc(doc);
+                case "se_wedm_programa_plano": return WedmProgramReport(WedmProgram.Plan((object)doc), withText: true);
+                case "se_wedm_programa": return WedmProgramReport(WedmProgram.Write((object)doc), withText: false);
                 case "se_reconhecer_malha": return RecognizeMesh(doc, argsJson);
                 case "se_converter_malha": return MeshToSolid(app, doc, argsJson);
                 default:
@@ -956,6 +960,31 @@ namespace AutoEDM.Mcp
             foreach (WedmLevelFile f in r.Files) sb.AppendLine("  " + Describe(f));
             if (r.Read != null) sb.AppendLine($"\nCurvas lidas: {DescribeRead(r.Read)}");
             sb.AppendLine("\nDetalhe por curva no log ('se_log').");
+            return sb.ToString();
+        }
+
+        /// <summary>Relatório do programa da CUT 20 (F5 do CAM de fio, docs/PLANO_WEDM_CAM.md).</summary>
+        private static string WedmProgramReport(WedmProgramResult r, bool withText)
+        {
+            if (!r.Ok) return "Programa não gerado: " + r.Message;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            sb.AppendLine($"Peça de corte: {r.PartName}");
+            sb.AppendLine(r.Contour.Summary());
+            sb.AppendLine(string.Format(inv, "{0} movimento(s), {1} passada(s), {2} M00, caminho {3:0.###} mm, inclinação máx. {4:0.###}°; partida (X0 Y0) em {5}.",
+                r.Check.Moves.Count, r.Check.PassCount, r.Check.StopCount, r.Check.Length, r.Check.MaxTaperDeg, r.Start));
+            sb.AppendLine("Perfil: " + r.ProfileSource);
+            if (r.Contour.Report != null) foreach (string n in r.Contour.Report.Notes) sb.AppendLine("Nota: " + n);
+            foreach (string w in r.Warnings.Distinct()) sb.AppendLine("Aviso: " + w);
+            if (r.Written) sb.AppendLine($"Gravado{(r.Replaced ? " (substituído)" : "")}: {r.IsoPath}");
+            else if (r.IsoPath != null) sb.AppendLine($"Seria gravado em: {r.IsoPath}");
+            if (withText)
+            {
+                string[] lines = r.IsoText.Replace("\r\n", "\n").Split('\n');
+                sb.AppendLine($"\n--- ISO ({lines.Length} linhas) ---");
+                foreach (string l in lines.Take(400)) sb.AppendLine(l);
+                if (lines.Length > 400) sb.AppendLine($"... ({lines.Length - 400} linha(s) cortada(s))");
+            }
             return sb.ToString();
         }
 

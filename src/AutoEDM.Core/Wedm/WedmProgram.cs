@@ -1,0 +1,263 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AutoEDM.Diagnostics;
+using AutoEDM.WireCam.Geometry;
+using AutoEDM.WireCam.Iso;
+using AutoEDM.WireCam.Post;
+using AutoEDM.WireCam.Simulation;
+using AutoEDM.WireCam.Toolpath;
+
+namespace AutoEDM.Wedm
+{
+    public sealed class WedmProgramResult
+    {
+        public bool Ok { get; set; }
+        public string Message { get; set; }
+
+        /// <summary>A peça de corte lida (nome e caminho do .par).</summary>
+        public string PartName { get; set; }
+        public string PartPath { get; set; }
+
+        public WedmContourResult Contour { get; set; }
+        /// <summary>Furo de partida nas coordenadas da peça (vira X0 Y0 do programa).</summary>
+        public Point2 Start { get; set; }
+
+        public string IsoText { get; set; }
+        public byte[] IsoBytes { get; set; }
+        /// <summary>Onde o programa vai (ou foi) gravado: ao lado do .par.</summary>
+        public string IsoPath { get; set; }
+        public bool Written { get; set; }
+        public bool Replaced { get; set; }
+
+        /// <summary>O próprio ISO relido: passadas, comprimento, inclinação e avisos de leitura (auto-conferência).</summary>
+        public WireSimulation Check { get; set; }
+        /// <summary>De onde veio o perfil da máquina.</summary>
+        public string ProfileSource { get; set; }
+        public List<string> Warnings { get; } = new List<string>();
+    }
+
+    /// <summary>
+    /// F5 do CAM de fio (docs/PLANO_WEDM_CAM.md): da peça de corte <c>&lt;peça&gt;_WEDM.CUTnn.par</c> ao programa da CUT 20.
+    /// O Carlos modela essa peça já montada como vai na máquina (bordas da superfície = planos), sozinha ou como
+    /// ocorrência da montagem <c>&lt;peça&gt;_WEDM.asm</c>. Partida no centro de área da base, que vira X0 Y0 (como o
+    /// Pitágoras faz). O programa é relido pelo interpretador antes de sair, e o arquivo vai ao lado do .par com o nome
+    /// da amostra + sufixo (<c>&lt;peça&gt;_wedm.cutNN_autoedm.ISO</c>). Só lê o modelo.
+    /// </summary>
+    public static class WedmProgram
+    {
+        const int IgPartDocument = 1, IgAssemblyDocument = 3;
+
+        static readonly Regex CutName = new Regex(@"^(.*)_WEDM\.CUT(\d+)$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// "15335.109_WEDM.CUT01.par" → "15335.109_wedm.cut01_autoedm.ISO". O nome da amostra SEM o sufixo é o que o
+        /// próprio Pitágoras grava na mesma pasta (visto na pasta WEDM da 15335.109 em 02/12): o sufixo impede o AutoEDM de
+        /// substituir o programa do Pitágoras enquanto não for validado na máquina.
+        /// </summary>
+        public static string IsoFileName(string partPathOrName)
+        {
+            string name = Path.GetFileNameWithoutExtension(partPathOrName ?? "");
+            var m = CutName.Match(name);
+            return (m.Success ? m.Groups[1].Value + "_wedm.cut" + m.Groups[2].Value : name) + Suffix + ".ISO";
+        }
+
+        public const string Suffix = "_autoedm";
+
+        /// <summary>Perfil da máquina: a cópia real em %LOCALAPPDATA%\AutoEDM\wedm\cut20.json, ou o modelo embutido.</summary>
+        public static PostProfile LoadProfile(out string source)
+        {
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoEDM", "wedm", "cut20.json");
+            if (File.Exists(path))
+            {
+                source = path;
+                return PostProfile.Load(path);
+            }
+            source = "modelo embutido (formato da amostra do Pitágoras)";
+            return PostProfile.Cut20Pitagoras();
+        }
+
+        /// <summary>Monta o programa a partir do contorno já extraído. Lógica pura.</summary>
+        public static WedmProgramResult Generate(WedmContourResult contour, string partName, string partPath, PostProfile profile, DateTime now)
+        {
+            var res = new WedmProgramResult { Contour = contour, PartName = partName, PartPath = partPath };
+            if (contour == null || !contour.Ok)
+                return Fail(res, contour?.Message ?? "Contorno não extraído.");
+            res.Warnings.AddRange(contour.Warnings);
+            if (!contour.SuggestedStart.HasValue)
+                return Fail(res, "O centro de área da base cai fora do contorno: o furo de partida não pode ser escolhido sozinho " +
+                                 "(contorno externo/macho fica para a F6).");
+            if (contour.Height <= 0)
+                res.Warnings.Add("Corte reto (um nível só): o programa sai com os dois planos iguais.");
+
+            var start = contour.SuggestedStart.Value;
+            res.Start = start;
+            var c = contour.Contour;
+            var shifted = new TwoPlaneContour(c.Lower.Select(s => Shift(s, start)), c.Upper.Select(s => Shift(s, start)));
+
+            try
+            {
+                var path = WirePathBuilder.Build(shifted, profile.Cut);
+                var job = new WireJob
+                {
+                    Title = Path.GetFileNameWithoutExtension(partName ?? "PECA") + " - 1",
+                    SourcePath = partPath ?? partName ?? "",
+                    Created = now,
+                    MainPlaneHeight = contour.LowerZ,
+                    PartHeight = contour.Height,
+                };
+                var program = Cut20Post.Generate(path, job, profile);
+                res.IsoBytes = IsoWriter.ToBytes(program, profile);
+                res.IsoText = profile.GetEncoding().GetString(res.IsoBytes);
+            }
+            catch (ArgumentException ex) { return Fail(res, ex.Message); }
+
+            // auto-conferência: o que vai para a máquina é relido como a simulação lê
+            res.Check = WireSimulation.Build(IsoReader.Parse(res.IsoText));
+            if (res.Check.Problems.Count > 0)
+                return Fail(res, "O programa gerado não passou na releitura:\n" + string.Join("\n", res.Check.Problems.Take(10)));
+
+            res.Ok = true;
+            return res;
+        }
+
+        static Segment Shift(Segment s, Point2 o)
+        {
+            return new Segment { Kind = s.Kind, Start = s.Start - o, End = s.End - o, Center = s.Center - o };
+        }
+
+        // ------------------------------------------------------------------ COM
+
+        /// <summary>Lê a peça de corte e monta o programa, SEM gravar.</summary>
+        public static WedmProgramResult Plan(object doc)
+        {
+            string why;
+            object part = ResolveCutPart(doc, out why);
+            if (part == null) return new WedmProgramResult { Message = why };
+
+            dynamic p = part;
+            string name = null, full = null;
+            try { name = (string)p.Name; } catch { }
+            try { full = (string)p.FullName; } catch { }
+
+            WedmContourResult contour = WedmContourExtractor.Extract(part);
+            string source;
+            PostProfile profile = LoadProfile(out source);
+            var res = Generate(contour, name, full, profile, DateTime.Now);
+            res.ProfileSource = source;
+            if (!string.IsNullOrWhiteSpace(full) && File.Exists(full))
+                res.IsoPath = Path.Combine(Path.GetDirectoryName(full), IsoFileName(full));
+            else if (res.Ok)
+                res.Warnings.Add("A peça de corte ainda não foi salva: o programa só pode ser gravado depois de salvar o .par.");
+            Log.Info("WEDM programa: " + (res.Ok
+                ? $"'{name}' → {IsoFileName(name)}, {res.Check.Moves.Count} movimento(s), {res.Check.PassCount} passada(s), caminho {res.Check.Length:0.###} mm."
+                : "recusado — " + res.Message));
+            return res;
+        }
+
+        /// <summary>Lê, monta e grava o .ISO ao lado do .par.</summary>
+        public static WedmProgramResult Write(object doc)
+        {
+            var res = Plan(doc);
+            if (!res.Ok) return res;
+            if (res.IsoPath == null) return Fail(res, "Salve a peça de corte (.par) antes: o programa é gravado ao lado dela.");
+            res.Replaced = File.Exists(res.IsoPath);
+            File.WriteAllBytes(res.IsoPath, res.IsoBytes);
+            res.Written = true;
+            Log.Info($"WEDM programa: gravado '{res.IsoPath}'{(res.Replaced ? " (substituído)" : "")}.");
+            return res;
+        }
+
+        /// <summary>
+        /// A peça de corte: a PEÇA ativa; numa MONTAGEM, a ocorrência selecionada ou, sem seleção, a única ocorrência
+        /// <c>*_WEDM.CUTnn</c>. Só leitura em contexto: nada de abrir, salvar ou fechar a peça (memória do projeto).
+        /// </summary>
+        public static object ResolveCutPart(object doc, out string why)
+        {
+            why = null;
+            dynamic d = doc;
+            int type = -1;
+            try { type = (int)d.Type; } catch { }
+            if (type == IgPartDocument) return doc;
+            if (type != IgAssemblyDocument)
+            {
+                why = "Abra a peça de corte (<peça>_WEDM.CUTnn.par) ou a montagem WEDM com ela.";
+                return null;
+            }
+
+            var picked = new List<dynamic>();
+            try
+            {
+                dynamic ss = d.SelectSet;
+                int n = ss.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    dynamic item = ss.Item(i);
+                    dynamic occ = AsOccurrence(item);
+                    if (occ != null) picked.Add(occ);
+                }
+            }
+            catch { }
+
+            if (picked.Count == 0)
+            {
+                try
+                {
+                    dynamic occs = d.Occurrences;
+                    int n = occs.Count;
+                    for (int i = 1; i <= n; i++)
+                    {
+                        dynamic occ = occs.Item(i);
+                        string f = null;
+                        try { f = (string)occ.OccurrenceFileName; } catch { }
+                        if (f != null && CutName.IsMatch(Path.GetFileNameWithoutExtension(f))) picked.Add(occ);
+                    }
+                }
+                catch { }
+                if (picked.Count == 0)
+                {
+                    why = "Nenhuma peça de corte (<peça>_WEDM.CUTnn.par) na montagem. Selecione a ocorrência da peça de corte.";
+                    return null;
+                }
+                if (picked.Count > 1)
+                {
+                    why = $"A montagem tem {picked.Count} peças de corte (CUTnn). Selecione a do programa a gerar.";
+                    return null;
+                }
+            }
+            else if (picked.Count > 1)
+            {
+                why = "Selecione UMA ocorrência (a peça de corte).";
+                return null;
+            }
+
+            object part = null;
+            try { part = picked[0].OccurrenceDocument; } catch { }
+            int ptype = -1;
+            try { ptype = (int)((dynamic)part).Type; } catch { }
+            if (part == null || ptype != IgPartDocument)
+            {
+                why = "A ocorrência escolhida não é uma peça (.par).";
+                return null;
+            }
+            return part;
+        }
+
+        /// <summary>Item da seleção como ocorrência (direto, ou o pai de uma face/aresta selecionada dentro dela).</summary>
+        static dynamic AsOccurrence(dynamic item)
+        {
+            try { string f = (string)item.OccurrenceFileName; return item; } catch { }
+            try { dynamic parent = item.ImmediateParent; string f = (string)parent.OccurrenceFileName; return parent; } catch { }
+            return null;
+        }
+
+        static WedmProgramResult Fail(WedmProgramResult res, string message)
+        {
+            res.Ok = false;
+            res.Message = message;
+            return res;
+        }
+    }
+}

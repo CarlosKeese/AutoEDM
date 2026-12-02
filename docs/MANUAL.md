@@ -52,7 +52,7 @@ Um add-in COM que vive **dentro do processo da Solid Edge** (`Edge.exe`) e autom
 | **Pegada** | Caixa envolvente XY da região de queima |
 | **Desbaste × acabamento** | Dois eletrodos do mesmo detalhe em Ra diferentes; o de desbaste é o mais grosso |
 | **Postiço** | Inserto do molde |
-| **WEDM** | Corte a fio. O AutoEDM exporta o perfil em `.igs`, um por altura Z |
+| **WEDM** | Corte a fio. O AutoEDM exporta o perfil em `.igs`, um por altura Z, e gera o programa ISO da GF CUT 20 a partir da peça de corte `CUTnn` |
 | **Pitágoras** | O CAM de corte a fio da casa, consumidor final dos `.igs` |
 | **Síncrono × ordenado** | Os dois ambientes de modelagem da SE. Métodos COM **diferentes**; o AutoEDM nunca troca no meio de uma operação — só `se_trocar_ambiente`, como passo à parte |
 | **Ponte** | O named pipe que liga um agente à Solid Edge viva |
@@ -68,6 +68,8 @@ Um add-in COM que vive **dentro do processo da Solid Edge** (`Edge.exe`) e autom
 | Catálogo de anéis de vedação | `%LOCALAPPDATA%\AutoEDM\oring-catalog.txt` |
 | Eletrodos gerados | subpasta `Eletrodos` ao lado da montagem |
 | Perfis WEDM | pasta da peça, `{peça} Z = XX.XX.igs` |
+| Programa CUT 20 | pasta da peça de corte, `{peça}_wedm.cutNN_autoedm.ISO` |
+| Perfil da máquina (CUT 20) | `%LOCALAPPDATA%\AutoEDM\wedm\cut20.json`, opcional; sem ele vale o modelo embutido (formato da amostra do Pitágoras) |
 | Folha de revisões | `.xlsx` onde o usuário escolher; estado em `{montagem}_revisoes.json` ao lado da montagem |
 
 ---
@@ -356,9 +358,9 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 **Lista tipada no `se_com_chamar` (2026-12-01):** `{"tipo":"Face","refs":["c1","c2"]}` ou `{"tipo":"Face","todos":"caminho da coleção"}` vira `Face[]` do interop (`Array.CreateInstance`), para membros que recusam `object[]` (`DISP_E_TYPEMISMATCH`). Tipos numa lista fixa (Face, Edge, Vertex, Body, Occurrence, objeto); cada elemento passa por `QueryInterface` antes da chamada. Validado: `Constructions.CopySurfaces.Add(n, Face[])` na própria peça cria o `CopySurface` (2 faces e as 19 do corpo).
 
-## 2.3 Referência das 50 ferramentas
+## 2.3 Referência das 52 ferramentas
 
-24 de leitura, 24 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
+25 de leitura, 25 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
 
 > **Criar eletrodos inteligente (2026-11-12).** `se_criar_eletrodos` (e o botão) agora: em PEÇA cria a montagem `<código>_EDM.asm` (origem na face de fechamento e no centro da peça); acha a queima em todas as peças — rosa "17 - EROS. CAVIDADES" (Ra 1,6), cores de Ra e roxo "16" que a fresa não faz (Ra 3,2); divide por aresta compartilhada, une o que cabe num perfil de cobre e dobra geometria idêntica; com `confirmar` constrói cada eletrodo como SÓLIDO (prisma sobre a pegada − corpo da peça até o plano exato de fechamento, e um pescoço RETO de 1 mm: a seção da ponta no fechamento extrudada na vertical) mais faixa, bloco e fixação. Argumentos: `confirmar`, `margemMm` (1), `unir` (true), `folgaUniaoMm` (5), `roxoNaoFresavel` (true). Só AVISA quando o eletrodo não é fresável; dividir, corte a fio, GAP e pintura ainda não estão no fluxo. Estado, rota e regras: `docs/PLANO_CRIAR_ELETRODOS.md`.
 
@@ -397,6 +399,8 @@ Parâmetros de `se_reconhecer_malha` — todos opcionais e **clampados** na faix
 
 > **Normal dos planos (corrigido em 2026-11-10):** `se_planos` lê `RefPlane.GetNormal` e `GetRootPoint` (`[out] double[3]`, via `ProfilePlaneFrame.OfRefPlane`). Antes chamava `GetNormalVector`, que é de `Plane` (geometria de face) e não existe no RefPlane — daí o `DISP_E_UNKNOWNNAME` nos três planos base. Sonda no SE 223.00.13.05, peça nova: **1 = +Z (XY), 2 = +X (YZ), 3 = −Y (XZ)**; o registro anterior dizia "XY = 1, XZ = 2", então o mapeamento **não é fixo** (versão/modelo de peça) e deve ser lido, não suposto. **Validado no SE pela ferramenta em 2026-11-10** (peça nova criada por `se_modelar`): os três planos base com normal e ponto, mais os planos que a extrusão síncrona deixa ocultos (uma caixa deixou 3).
 
+**`se_wedm_programa_plano`** — peça de corte `CUTnn` ativa, ou montagem WEDM (a ocorrência selecionada ou a única CUTnn). Monta o programa da CUT 20 (seção 4.5) e devolve o resumo e o texto do ISO, relido para conferir. Não grava nada.
+
 ### Escrita (recusadas em modo somente-leitura)
 
 **`se_modelar`** — exige **peça em ambiente SÍNCRONO** (verificado por dentro, porque com `novaPeca=true` o documento nasce durante a chamada).
@@ -415,6 +419,8 @@ Cada primitiva (`kind` e `heightMm` obrigatórios): `kind` `"caixa"`/`"cilindro"
 **`se_curvas_superficies`** — peça síncrona. Cria curvas derivadas sobre as extremidades paralelas a XY das superfícies (selecionadas, ou todas as de construção). Nascem como `WEDM Z = XX.XX`; rodar de novo **substitui** as anteriores.
 
 **`se_exportar_perfis_wedm`** — peça síncrona **já salva**. Grava um `.igs` por altura Z ao lado da peça. **Escreve em disco, não altera o modelo.**
+
+**`se_wedm_programa`** — o mesmo que `se_wedm_programa_plano`, e grava `{peça}_wedm.cutNN_autoedm.ISO` ao lado do `.par` da peça de corte (substitui se existir). **Escreve em disco, não altera o modelo.**
 
 **`se_dxf_cnc`** — o botão DXF CNC (seção 4.5f). Peça/chapa ativa, ou montagem com ocorrências selecionadas. Grava um `.dxf` por chapa em `CORTES CNC` ao lado do documento. **Escreve em disco, não altera o modelo.**
 
@@ -532,6 +538,8 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 | 14 | Alojamento de anel | Molde | peça | **ORDENADO** |
 | 18 | Curvas das superfícies | WEDM | peça | **SÍNCRONO** |
 | 17 | Exportar perfis (IGES) | WEDM | peça | **SÍNCRONO** |
+| 37 | Programa CUT 20 | WEDM | peça de corte, ou montagem WEDM | qualquer |
+| 38 | Simular programa | WEDM | qualquer (nem precisa de documento) | qualquer |
 | 30 | Des. 2D | Desenho | peça ou chapa | qualquer |
 | 36 | DXF CNC | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
 | 28 | Malha → sólido | Eng. Reversa | peça (com corpo de malha) | qualquer — cria peça nova **ordenada** |
@@ -736,6 +744,28 @@ Lê as curvas de construção **visíveis** (o sólido é ignorado), agrupa por 
 - Exige a peça **salva**: os `.igs` vão na pasta dela, com o nome dela.
 
 Cadeia validada ponta a ponta até o Pitágoras em 2026-09-16.
+
+### Programa CUT 20 — id 37 (peça de corte ou montagem WEDM, qualquer ambiente)
+CAM próprio da GF CUT 20 (plano e decisões em `docs/PLANO_WEDM_CAM.md`). Só lê o modelo.
+
+- **Peça de corte:** `<peça>_WEDM.CUTnn.par`, modelada já montada como vai na máquina (Carlos, 2026-12-02). Com a montagem WEDM ativa, vale a ocorrência selecionada ou, sem seleção, a única CUTnn dela; a peça é lida em contexto, sem abrir, salvar nem fechar.
+- **Parede:** nesta ordem, as curvas de perfil visíveis (leitor do id 17), as faces selecionadas ou as superfícies de construção (fase de leitura do id 18). O nível de Z mínimo é o **plano principal**, o de Z máximo o **plano de cima**; níveis do meio são ignorados com aviso; um nível só = corte reto.
+- **Contorno:** curvas encadeadas (folga até 0,01 mm, unidas no ponto médio). Contorno aberto ou mais de uma figura por nível é **recusado** com as pontas soltas. Base e topo no mesmo sentido (horário = furo), casados pela rotação que aproxima os inícios; reta só com reta e arco só com arco no mesmo sentido.
+- **Spline:** trocada por biarcos dentro de 0,001 mm, dividindo base e topo **juntos** (o topo acompanha a base pelo ponto mais próximo), para os dois planos saírem com o mesmo número de elementos do mesmo tipo.
+- **Entrada (hipótese até o Carlos confirmar):** círculo a 90°; contorno com retas, meio da reta mais longa; sem retas, meio do elemento mais longo; curva fechada única, ponto de Y máximo.
+- **Programa:** partida no centro de área da base (vira X0 Y0, como no Pitágoras); entrada/saída R0,5, ponte de 1 mm no plano mais longo, passadas C001–C003/H001–H003, pelo perfil da máquina (`cut20.json` em `%LOCALAPPDATA%\AutoEDM\wedm`, ou o embutido). O ISO é **relido** pelo interpretador antes de gravar; se a releitura acusar algo, nada é gravado.
+- **Arquivo:** `{peça}_wedm.cutNN_autoedm.ISO` ao lado do `.par`. O nome sem o sufixo é o que o Pitágoras grava na mesma pasta: o sufixo impede substituí-lo enquanto o AutoEDM não for validado na máquina.
+
+Conferido no SE em 2026-12-02 (sonda `tools/WireCamProbe --plano` na `15335.109_WEDM.asm`): a CUT01 dá o programa do Pitágoras a menos de 0,002 mm (topo R3,833 = 1,5° exato no modelo; o Pitágoras tem R3,835).
+
+### Simular programa — id 38 (qualquer documento)
+Janela sem modal (`WireSimulationForm`) com o ISO da peça de corte ativa, se já existir, ou o que o usuário abrir. Lê o **programa**, não o modelo.
+
+- Planta XY (base azul, plano de cima laranja, entradas tracejadas, M00 marcado) e vista 3D com os planos nas alturas do cabeçalho (`Altura do Plano Principal`, `Altura da Peça`) e as réguas do fio.
+- Reproduzir/pausar (Espaço), velocidade, setas ←/→ por movimento, barra de posição, filtro por passada; o rodapé mostra a linha do ISO em execução.
+- Resumo: movimentos, passadas (pelo registrador H), paradas, comprimento, inclinação máxima do fio (entradas incluídas, é o que se compara com o limite da máquina) e avisos de leitura.
+- O caminho é o **programado**: a compensação do fio (H) é aplicada pela máquina e não aparece.
+- Sem SE: `tools\WireCamProbe\bin\Release\net472\WireCamProbe.exe --simular arquivo.ISO`.
 
 ## 4.5b Nova peça (molde) — id 26 (montagem)
 

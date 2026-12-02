@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AutoEDM.Mcp
@@ -318,6 +318,25 @@ namespace AutoEDM.Mcp
                     "curvas de construção visíveis e grava na pasta da peça um .igs por altura Z, em milímetros e nas " +
                     "coordenadas da própria peça — retas e arcos exatos, B-splines com polos e nós originais, prontos para o " +
                     "Pitágoras. Rode 'se_curvas_superficies' antes se as curvas ainda não existirem."
+            },
+            new ToolSpec
+            {
+                Name = "se_wedm_programa_plano",
+                InputSchemaJson = NoArgs,
+                Description =
+                    "Só LEITURA. Programa ISO da CUT 20 a partir da peça de corte <peça>_WEDM.CUTnn.par (ativa, ou ocorrência " +
+                    "da montagem WEDM: selecionada ou a única CUTnn), modelada já montada como na máquina: borda de baixo = " +
+                    "plano principal, de cima = plano de cima. Devolve o resumo (planos, elementos, passadas, inclinação, " +
+                    "partida) e o texto do ISO, relido para conferir. Não grava nada; para gravar, 'se_wedm_programa'."
+            },
+            new ToolSpec
+            {
+                Name = "se_wedm_programa",
+                Writes = true,
+                InputSchemaJson = NoArgs,
+                Description =
+                    "GRAVA ARQUIVO (não altera o modelo). Mesmo que 'se_wedm_programa_plano', e grava <peça>_wedm.cutNN_autoedm.ISO " +
+                    "ao lado do .par da peça de corte (substitui se existir). A peça precisa estar salva."
             },
             new ToolSpec
             {

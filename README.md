@@ -129,14 +129,16 @@ A aba **AutoEDM** tem sete grupos. A coluna **Ambiente** é levada a sério: cad
 | **Desenho de processo** | qualquer | Peças `_CDU`/`_CDT` vinculadas à original numa montagem em `02 - PROCESSO`. |
 | **DXF CNC** | qualquer | DXF de corte para fresadora de chapa plástica (PVC, policarbonato) com canais de encaixe. Peça ou chapa aberta = 1 arquivo; na montagem, as peças selecionadas (subconjunto = todas as dele), com a quantidade da montagem inteira. Pasta `CORTES CNC`, nome `código - MATERIAL - esp mm - N pc.dxf`. Camada `CORTE` = contorno e passantes; `CANAL_PROF_<d>MM` = cada canal/rebaixo fechado, visto pelo lado dos canais. Gerado dos laços do modelo, não da exportação plana da SE. Não altera o modelo. |
 
-### WEDM — documento de peça
+### WEDM — documento de peça (ou a montagem WEDM)
 
-Corte a fio: preparar os perfis na peça e entregá-los ao programa da máquina (Pitágoras). Os dois botões são a mesma sequência em dois cliques — primeiro as curvas, depois os arquivos.
+Corte a fio. Os dois primeiros botões preparam os perfis na peça e os entregam ao Pitágoras (primeiro as curvas, depois os arquivos). Os dois últimos são o CAM próprio da **GF CUT 20**: do modelo ao programa ISO e à simulação, sem passar pelo Pitágoras. A peça de corte `<peça>_WEDM.CUTnn.par` é modelada já montada como vai na máquina, com a parede do corte (superfície de construção) indo do plano principal ao plano de cima.
 
 | Comando | Ambiente | O que faz |
 |---|---|---|
 | **Curvas das superfícies** | **síncrono** | Reconhece as superfícies (as **selecionadas**; sem seleção, todas as de construção da peça) e cria uma **curva derivada sobre cada extremidade paralela ao plano XY** — o contorno do fundo (Z mínimo) e o do topo (Z máximo) de cada superfície, que é por onde o fio corta. Contorno horizontal em altura intermediária fica de fora. As curvas nascem na árvore com o nome `WEDM Z = XX.XX`; rodar de novo substitui as da rodada anterior. Não exporta nada. |
 | **Exportar perfis (IGES)** | **síncrono** | Lê as **curvas de construção visíveis** da peça — o sólido é ignorado — e grava na pasta do `.par` **um `.igs` por altura Z**, com o nome da peça + `Z = XX.XX`. Retas e arcos saem exatos e as B-splines com os polos e nós originais, em milímetros e nas coordenadas da peça (Z real). Curva oculta fica de fora; curva que não está num plano horizontal é avisada em vez de sair torta. Não altera o modelo. |
+| **Programa CUT 20** | qualquer | Na peça de corte `<peça>_WEDM.CUTnn.par` (aberta, ou como ocorrência da montagem WEDM: a selecionada ou a única CUTnn), lê a parede do corte (curvas de perfil visíveis, faces selecionadas ou a superfície de construção), usa a borda de baixo como **plano principal** e a de cima como **plano de cima**, troca spline por retas e arcos (0,001 mm, casando base e topo) e gera o programa com entrada R0,5, ponte e as passadas do perfil da máquina. Partida no centro da figura (vira X0 Y0). Relê o próprio ISO para conferir e grava `<peça>_wedm.cutNN_autoedm.ISO` ao lado do `.par`; o sufixo evita substituir o programa que o Pitágoras grava na mesma pasta. Não altera o modelo. |
+| **Simular programa** | qualquer | Abre o ISO da peça de corte ativa (ou o que você escolher) e mostra a base e o plano de cima na planta e em 3D, a superfície cortada e o fio andando bloco a bloco, com a linha do programa em execução, as passadas, as paradas M00 e a inclinação máxima do fio. Lê o **programa**, não o modelo. |
 
 ### Eng. Reversa — documento de peça
 
@@ -217,7 +219,7 @@ pipe a cada chamada: se a SE fechar e voltar, a próxima ferramenta reconecta se
 
 O catálogo tem 50 ferramentas. As de leitura: `se_status`, `se_inspecionar_selecao`, `se_arvore`,
 `se_medir_selecao`, `se_analisar_z`, `se_coordenadas`, `se_planos`, `se_reconhecer_malha` e
-`se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies`, `se_exportar_perfis_wedm` e `se_dxf_cnc`. Além
+`se_log` — e `se_converter_malha`, que só lê sem `construir` e com ele cria uma peça nova. As de escrita: `se_modelar`, `se_curvas_superficies`, `se_exportar_perfis_wedm`, `se_wedm_programa` e `se_dxf_cnc` (`se_wedm_programa_plano` monta o mesmo programa sem gravar). Além
 delas, cada botão da ribbon tem a sua ferramenta (`se_criar_eletrodos`, `se_criar_base`,
 `se_aplicar_gap`, `se_alojamento_oring`...), com as perguntas das janelas viradas em argumentos,
 e `se_trocar_ambiente` alterna a peça entre síncrono e ordenado. Só os botões do grupo MCP ficam
@@ -298,6 +300,7 @@ Por isso cada botão declara o ambiente que exige, numa tabela única (`CommandS
 | **Aplicar GAP** | ordenado | `Model.FaceOffsets` — o GAP que fica **editável na árvore** — só existe em ordenado. |
 | **Alojamento de O'ring** | ordenado | Em ordenado o esboço é filho legítimo do recurso e some junto quando você apaga o canal. Em síncrono viraria órfão. |
 | **Curvas das superfícies** e **Exportar perfis (IGES)** | síncrono | É onde as superfícies copiadas vivem e onde os perfis de corte a fio são preparados. |
+| **Programa CUT 20** e **Simular programa** | qualquer | Só leem a peça de corte (ou nem precisam de documento, no caso da simulação). |
 
 Os comandos de montagem e os de diagnóstico não dependem do ambiente: eles só leem, ou criam documento próprio.
 
@@ -459,7 +462,7 @@ Para **rodar de verdade** é preciso o **Solid Edge 2023/2026** aberto com uma m
 
 ### Testes
 
-`tests/AutoEDM.Core.Tests` cobre a lógica que não depende do CAD: leitura de `config.json` e o fallback para os defaults, mapa de cor → Ra, política da tabela de offset por Ra, biblioteca de blanks padrão, conversão de unidades, guarda de ambiente de modelagem, encadeamento de arestas em contornos, cota do canal de O'ring, plano de corte na serra e, do WEDM, os níveis de Z, o formato do IGES e a escolha das extremidades da superfície. Rodam em `net8.0-windows`, sem Solid Edge instalado.
+`tests/AutoEDM.Core.Tests` cobre a lógica que não depende do CAD: leitura de `config.json` e o fallback para os defaults, mapa de cor → Ra, política da tabela de offset por Ra, biblioteca de blanks padrão, conversão de unidades, guarda de ambiente de modelagem, encadeamento de arestas em contornos, cota do canal de O'ring, plano de corte na serra e, do WEDM, os níveis de Z, o formato do IGES e a escolha das extremidades da superfície, além do CAM da CUT 20 (leitura e escrita do ISO contra o programa do Pitágoras, caminho do fio, extração e casamento base/topo, biarcos e simulação). Rodam em `net8.0-windows`, sem Solid Edge instalado.
 
 A ponte MCP também é testada sem CAD, e não só na parte pura: `McpBridgeTests` sobe o **servidor e o
 cliente num named pipe de verdade**, com um marshaler falso no lugar da Solid Edge, e verifica a ida
@@ -516,6 +519,8 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Lista de modificações (folha de revisões + .xlsx) | 🚧 construído e rodado no SE; layout e miniaturas em ajuste com o Carlos |
 | WEDM: exportar perfis (um `.igs` por altura Z) | ✅ validado no SE e no Pitágoras |
 | WEDM: curvas nas extremidades paralelas a XY das superfícies | ✅ validado no SE (2026-09-16) |
+| WEDM: programa da GF CUT 20 a partir da peça de corte (CAM próprio) | 🚧 construído; extração e programa conferidos no SE em 2026-12-02 (15335.109: a 0,002 mm do programa do Pitágoras); falta clicar o botão e cortar |
+| WEDM: simulação do programa (planta, 3D, fio bloco a bloco) | 🚧 construída; falta comparar com a simulação da CUT 20 |
 | Alojamento de O'ring pela ISO 3601 | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
 | Alívio de extratores (furos da face, guia pela convenção) | ✅ validado no SE (2026-11-09, MD-15428) — grupos num recurso só, presos aos furos |
 | Aplicar GAP (offset + cor + nome da feature) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |

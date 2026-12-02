@@ -57,6 +57,8 @@ namespace AutoEDM.AddIn
         // aposentados em 2026-11-09: viraram ferramentas MCP (se_inspecionar_selecao, se_gravador_*, se_sonda_*).
         private const int CmdAlivioExtratores = 35;  // MOLDE: alívio nos furos de extrator que abrem na face clicada (PEÇA ordenada)
         private const int CmdDxfCnc = 36;            // DESENHO: DXF de corte CNC de chapa plástica, canais em camada própria
+        private const int CmdProgramaCut20 = 37;     // WEDM: peça de corte CUTnn → programa ISO da CUT 20 (só lê o modelo)
+        private const int CmdSimularPrograma = 38;   // WEDM: janela de simulação de um ISO da CUT 20 (não toca no CAD)
 
         public ElectrodeRibbon() : base()
         {
@@ -82,6 +84,8 @@ namespace AutoEDM.AddIn
                 case CmdListaCorte: AbrirListaCorte(); break;
                 case CmdListaModificacoes: AbrirListaModificacoes(); break;
                 case CmdExportarPerfisWedm: ExportarPerfisWedm(); break;
+                case CmdProgramaCut20: ProgramaCut20(); break;
+                case CmdSimularPrograma: SimularPrograma(); break;
                 case CmdCurvasDasSuperficies: CurvasDasSuperficies(); break;
                 case CmdAnalisarZ: AnalisarZ(); break;
                 case CmdSpecSheet: GerarSpecSheet(); break;
@@ -1101,6 +1105,110 @@ namespace AutoEDM.AddIn
         }
 
         /// <summary>
+        /// Botão "Programa CUT 20" do grupo WEDM (F5 do CAM, docs/PLANO_WEDM_CAM.md): a peça de corte CUTnn vira o
+        /// programa ISO, gravado ao lado do .par. Casca fina sobre <see cref="WedmProgram"/>; só lê o modelo.
+        /// </summary>
+        private void ProgramaCut20()
+        {
+            const string title = "AutoEDM — Programa CUT 20";
+            Run(CmdProgramaCut20, (connector, doc, p) =>
+            {
+                WedmProgramResult plan = WedmProgram.Plan((object)doc);
+                if (!plan.Ok)
+                {
+                    MessageBox.Show(plan.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (plan.IsoPath == null)
+                {
+                    MessageBox.Show("Salve a peça de corte (.par) antes: o programa é gravado ao lado dela.", title,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (System.IO.File.Exists(plan.IsoPath) &&
+                    MessageBox.Show($"O programa já existe:\n{plan.IsoPath}\n\nSubstituir?", title,
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+
+                WedmProgramResult r = WedmProgram.Write((object)doc);
+                if (!r.Ok)
+                {
+                    MessageBox.Show(r.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine($"Programa gravado{(r.Replaced ? " (substituído)" : "")}:");
+                sb.AppendLine(r.IsoPath);
+                sb.AppendLine();
+                sb.AppendLine(r.Contour.Summary());
+                sb.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0} passada(s), caminho de {1:0.###} mm, inclinação máxima do fio {2:0.###}°. Partida (X0 Y0) na peça em {3}.",
+                    r.Check.PassCount, r.Check.Length, r.Check.MaxTaperDeg, r.Start));
+                sb.AppendLine("Perfil da máquina: " + r.ProfileSource);
+                if (r.Contour.Report != null)
+                    foreach (string n in r.Contour.Report.Notes) sb.AppendLine("Nota: " + n);
+                foreach (string w in System.Linq.Enumerable.Distinct(r.Warnings)) sb.AppendLine("ATENÇÃO: " + w);
+                sb.AppendLine();
+                sb.Append("Simular agora?");
+                if (MessageBox.Show(sb.ToString(), title, MessageBoxButtons.YesNo,
+                        r.Warnings.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information) == DialogResult.Yes)
+                    OpenSimulation(r.IsoPath);
+            });
+        }
+
+        private static WireSimulationForm _simForm;
+
+        /// <summary>
+        /// Botão "Simular programa" do grupo WEDM (F4/F5 do CAM): abre a simulação do ISO da peça de corte ativa, se já
+        /// existir; senão a janela abre vazia e o usuário escolhe o arquivo. Não toca no CAD.
+        /// </summary>
+        private void SimularPrograma()
+        {
+            string iso = null;
+            try
+            {
+                dynamic app = ElectrodeAddIn.Current?.App;
+                dynamic doc = null;
+                try { doc = app?.ActiveDocument; } catch { }
+                if (doc != null)
+                {
+                    string why;
+                    object part = WedmProgram.ResolveCutPart((object)doc, out why);
+                    string full = null;
+                    try { full = part == null ? null : (string)((dynamic)part).FullName; } catch { }
+                    if (!string.IsNullOrEmpty(full))
+                    {
+                        string candidate = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full), WedmProgram.IsoFileName(full));
+                        if (System.IO.File.Exists(candidate)) iso = candidate;
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Warn("SIMULAR PROGRAMA: peça de corte não resolvida — " + ex.Message); }
+            OpenSimulation(iso);
+        }
+
+        /// <summary>Janela de simulação (uma só, sem modal: o SE continua usável).</summary>
+        private static void OpenSimulation(string isoPath)
+        {
+            try
+            {
+                if (_simForm == null || _simForm.IsDisposed)
+                {
+                    Log.Info("===== SIMULAR PROGRAMA (janela aberta) =====" + (isoPath != null ? " " + isoPath : ""));
+                    _simForm = new WireSimulationForm(isoPath);
+                    _simForm.FormClosed += (s, e) => { _simForm = null; Log.Info("===== FIM (SIMULAR PROGRAMA) ====="); };
+                    _simForm.Show();
+                    return;
+                }
+                if (isoPath != null) _simForm.LoadProgram(isoPath);
+                _simForm.BringToFront();
+                _simForm.Activate();
+            }
+            catch (Exception ex) { Log.Error("SIMULAR PROGRAMA", ex); MessageBox.Show("Não consegui abrir a simulação: " + ex.Message, "AutoEDM"); }
+        }
+
+        /// <summary>
         /// Botão "DXF CNC" do grupo Desenho (revisão PVC/PC do SaltSpray, 2026-11-24): DXF de corte para a
         /// fresadora, gerado dos laços do modelo — CORTE (contorno + passantes) e CANAL_PROF_&lt;d&gt;MM (canais
         /// de encaixe e rebaixos), visto pelo lado dos canais. Peça aberta = 1 arquivo; montagem = as peças
@@ -1746,6 +1854,10 @@ namespace AutoEDM.AddIn
                 // Cria curva derivada a partir das arestas das superfícies: mesmo ambiente do
                 // resto do WEDM (é onde as superfícies copiadas vivem) e onde o Carlos trabalha.
                 { CmdCurvasDasSuperficies, new CommandSpec("CURVAS DAS SUPERFÍCIES (extremidades XY)", DocKind.Part, ModelingEnv.Synchronous) },
+                // CAM de fio: só LÊ a peça de corte (peça ativa ou ocorrência da montagem WEDM), em qualquer ambiente;
+                // a simulação nem precisa de documento (abre um ISO qualquer).
+                { CmdProgramaCut20,       new CommandSpec("PROGRAMA CUT 20 (WEDM)", DocKind.Any, ModelingEnv.Any) },
+                { CmdSimularPrograma,     new CommandSpec("SIMULAR PROGRAMA (WEDM)", DocKind.Any, ModelingEnv.Any) },
 
                 // Lê a malha em qualquer ambiente; constrói numa peça NOVA, que ele mesmo põe em ordenado.
                 { CmdMalhaParaSolido,     new CommandSpec("MALHA → SÓLIDO (ENG. REVERSA)", DocKind.Part, ModelingEnv.Any) },

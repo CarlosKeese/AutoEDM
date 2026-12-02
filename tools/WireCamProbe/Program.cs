@@ -67,6 +67,7 @@ namespace AutoEDM.Tools.WireCamProbe
                 string name = (string)doc.Name;
                 Console.WriteLine("Peça ativa: " + name);
                 if (Array.IndexOf(args, "--faces") >= 0) return ListFaces(doc);
+                if (Array.IndexOf(args, "--plano") >= 0) return PlanProgram(doc, args);
 
                 WedmContourResult res = WedmContourExtractor.Extract((object)doc);
                 Console.WriteLine();
@@ -120,6 +121,28 @@ namespace AutoEDM.Tools.WireCamProbe
                 }
                 return 0;
             }
+        }
+
+        /// <summary>O botão "Programa CUT 20" sem gravar: resolve a peça de corte (peça ou montagem WEDM) e monta o ISO.</summary>
+        static int PlanProgram(dynamic doc, string[] args)
+        {
+            WedmProgramResult r = WedmProgram.Plan((object)doc);
+            Console.WriteLine();
+            if (!r.Ok) { Console.WriteLine("RECUSADO: " + r.Message); return 2; }
+            Console.WriteLine("Peça de corte: " + r.PartName + "  (" + r.PartPath + ")");
+            Console.WriteLine(r.Contour.Summary());
+            Console.WriteLine("Seria gravado em: " + (r.IsoPath ?? "(peça não salva)"));
+            Console.WriteLine("Perfil: " + r.ProfileSource);
+            Console.WriteLine("Releitura: " + r.Check.Moves.Count + " movimento(s), " + r.Check.PassCount + " passada(s), " +
+                              r.Check.StopCount + " M00, " + r.Check.Problems.Count + " problema(s).");
+            string reference = args.FirstOrDefault(a => a.EndsWith(".ISO", StringComparison.OrdinalIgnoreCase) && File.Exists(a));
+            if (reference != null)
+            {
+                var enc = PostProfile.Cut20Pitagoras().GetEncoding();
+                var diffs = IsoComparer.Compare(IsoReader.Parse(enc.GetString(File.ReadAllBytes(reference))), IsoReader.Parse(r.IsoText));
+                Console.WriteLine(diffs.Count == 0 ? "IGUAL à referência." : diffs.Count + " diferença(s) com a referência (1ª: " + diffs[0] + ")");
+            }
+            return 0;
         }
 
         /// <summary>Faces do 1º corpo: tipo da geometria e faixa exata (mm), para escolher a parede a cortar.</summary>

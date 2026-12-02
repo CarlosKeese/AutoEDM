@@ -119,6 +119,14 @@
               screentip="Perfis de corte a fio: um arquivo .igs por altura Z (PEÇA, modelagem SÍNCRONA)"
               supertip="Na PEÇA (.par) já salva, em modelagem SÍNCRONA: lê as CURVAS DE CONSTRUÇÃO visíveis (interseção, projeção, derivada, por pontos-chave, 3D...) — o sólido é ignorado — e grava na pasta da peça um arquivo .igs por altura Z, com o nome da peça + 'Z = XX.XX'. Retas e arcos saem exatos e as B-splines com os polos e nós originais, em milímetros e nas coordenadas da própria peça (Z real), prontos para importar no Pitágoras. Curva oculta fica de fora; curva que não está num plano horizontal não é exportada e é avisada no fim. Não altera o modelo."
               imageId="7" showLabel="true" />
+      <button id="37" size="large" label="Programa CUT 20"
+              screentip="Programa ISO da GF CUT 20 a partir da peça de corte (CUTnn)"
+              supertip="Na peça de corte &lt;peça&gt;_WEDM.CUTnn.par (aberta sozinha, ou como ocorrência da montagem WEDM: selecionada, ou a única CUTnn dela), modelada já montada como vai na máquina: lê a parede (curvas de perfil, faces selecionadas ou a superfície de construção), usa a borda de baixo como plano principal e a de cima como plano de cima, troca spline por retas e arcos (0,001 mm) e gera o programa com entrada, ponte e passadas do perfil da máquina. Partida no centro da figura (X0 Y0). Grava &lt;peça&gt;_wedm.cutNN_autoedm.ISO ao lado do .par, relê o programa para conferir e oferece a simulação. Não altera o modelo."
+              imageId="32" showLabel="true" />
+      <button id="38" size="large" label="Simular programa"
+              screentip="Simula um programa ISO da CUT 20: planta, 3D e o fio bloco a bloco"
+              supertip="Abre a janela de simulação com o programa da peça de corte ativa (se já foi gerado) ou com o ISO que você escolher. Mostra a base e o plano de cima na planta e em 3D, a superfície cortada, o fio andando bloco a bloco com a linha do programa em execução, as passadas, as paradas M00 e a inclinação máxima do fio. Lê o PROGRAMA (o que vai para a máquina), não o modelo, e não altera nada."
+              imageId="33" showLabel="true" />
     </group>
     <group name="Eng. Reversa">
       <button id="28" size="large" label="Malha → sólido"
