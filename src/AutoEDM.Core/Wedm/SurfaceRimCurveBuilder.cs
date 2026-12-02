@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using AutoEDM.Com;
 using AutoEDM.Diagnostics;
 using AutoEDM.Electrode;
 using AutoEDM.Selection;
@@ -221,6 +222,58 @@ namespace AutoEDM.Wedm
             return res;
         }
 
+        /// <summary>
+        /// Só a FASE 1 do <see cref="Build"/>: as arestas das extremidades (Z mín e máx) das superfícies selecionadas ou,
+        /// sem seleção, de todas as superfícies de construção. Não cria curva nem troca o ambiente: é o que o CAM de fio
+        /// lê quando a peça não tem curvas de perfil. <paramref name="source"/> diz de onde vieram as superfícies.
+        /// </summary>
+        internal static List<object> ReadRimEdges(object partDoc, out string source, List<string> warnings)
+        {
+            var res = new SurfaceRimResult();
+
+            // FACES do sólido selecionadas (a parede de um furo que não tem superfície de construção): as arestas de
+            // todas juntas, e só as do Z mínimo e do máximo do conjunto. Face.Edges é propget sem parâmetro (dump).
+            List<object> faces = SelectedFaces(partDoc);
+            if (faces.Count > 0)
+            {
+                var raw = new List<object>();
+                foreach (object face in faces)
+                {
+                    object fe = Get(face, "Edges");
+                    int ne = Count(fe);
+                    for (int k = 1; k <= ne; k++) { object e = Item(fe, k); if (e != null) raw.Add(e); }
+                }
+                source = $"{faces.Count} face(s) selecionada(s)";
+                List<OpenEdgeSegment> segs = SegmentsOf(raw, $"Face.Edges ({raw.Count})", "faces selecionadas", res, null);
+                SurfaceRimPick pick = SurfaceRims.Pick(segs);
+                warnings.AddRange(res.Warnings);
+                Log.Info($"WEDM CAM: {source}, {segs.Count} aresta(s), {pick.Rims.Count} extremidade(s) horizontal(is)" +
+                         (pick.LevelCount > 2 ? $" ({pick.EdgesDropped} aresta(s) de níveis intermediários fora)" : "") + ".");
+                return pick.Rims.SelectMany(r => r.Edges).Select(e => e.Com).Where(c => c != null).ToList();
+            }
+            List<SurfaceRef> surfaces = CollectSurfaces(partDoc, out source);
+            var plans = new List<RimLoopPlan>();
+            foreach (SurfaceRef surf in surfaces) PlanSurface(surf, res, plans);
+            warnings.AddRange(res.Warnings);
+            Log.Info($"WEDM CAM: {surfaces.Count} superfície(s) ({source}), {plans.Count} contorno(s) de extremidade, " +
+                     $"{plans.Count(p => !p.Closed)} aberto(s).");
+            return plans.SelectMany(p => p.Cached).ToList();
+        }
+
+        /// <summary>Itens da seleção que são FACES (do sólido ou de superfície), não corpos nem features.</summary>
+        private static List<object> SelectedFaces(object partDoc)
+        {
+            var faces = new List<object>();
+            object selectSet = Get(partDoc, "SelectSet");
+            int n = Count(selectSet);
+            for (int i = 1; i <= n; i++)
+            {
+                object item = Unwrap(Item(selectSet, i));
+                if (item != null && ComDiagnostics.TypeNameOf(item) == "Face") faces.Add(item);
+            }
+            return faces;
+        }
+
         private static string BuildEmptyMessage(SurfaceRimResult res)
         {
             return $"Nenhuma curva foi criada a partir das {res.SurfacesRead} superfície(s) lidas." +
@@ -394,7 +447,13 @@ namespace AutoEDM.Wedm
         {
             string route;
             List<object> edges = ReadRawEdges(surf, out route);
+            return SegmentsOf(edges, route, label, res, identity);
+        }
 
+        /// <summary>Arestas cruas → segmentos em mm, sem repetir (a mesma aresta vem uma vez por face).</summary>
+        private static List<OpenEdgeSegment> SegmentsOf(List<object> edges, string route, string label, SurfaceRimResult res,
+            Dictionary<OpenEdgeSegment, EdgeKeys> identity)
+        {
             var segments = new List<OpenEdgeSegment>();
             var seen = new HashSet<string>();
             int noRange = 0, noEnds = 0, repeated = 0;

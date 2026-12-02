@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -127,35 +127,46 @@ namespace AutoEDM.Wedm
         private static void ReadEdges(object edges, string source, WedmCurveReadResult r)
         {
             int n = Count(edges);
-            for (int i = 1; i <= n; i++)
+            for (int i = 1; i <= n; i++) AddEdge(Item(edges, i), i, source, r);
+        }
+
+        /// <summary>
+        /// Arestas soltas (proxies já lidos por outra rota, como as extremidades das superfícies do botão 18) viram
+        /// curvas de perfil pelo mesmo leitor das features de curva.
+        /// </summary>
+        internal static void ReadEdgeObjects(IEnumerable<object> edges, string source, WedmCurveReadResult r)
+        {
+            int i = 0;
+            foreach (object edge in edges) AddEdge(edge, ++i, source, r);
+        }
+
+        private static void AddEdge(object edge, int i, string source, WedmCurveReadResult r)
+        {
+            try
             {
-                object edge = Item(edges, i);
-                try
-                {
-                    bool stroked = false;
-                    string why = "aresta nula";
-                    WireCurve c = edge == null ? null : ReadEdge(edge, out stroked, out why);
-                    if (c == null)
-                    {
-                        r.EdgesFailed++;
-                        r.Warnings.Add($"{source}: aresta {i} não lida");
-                        Log.Warn($"WEDM: '{source}' aresta {i} não lida.");
-                        continue;
-                    }
-                    c.Source = source;
-                    r.Curves.Add(c);
-                    if (stroked)
-                    {
-                        r.EdgesStroked++;
-                        Log.Warn($"WEDM: '{source}' aresta {i} exportada como polilinha de 0,001 mm — {why}.");
-                    }
-                }
-                catch (Exception ex)
+                bool stroked = false;
+                string why = "aresta nula";
+                WireCurve c = edge == null ? null : ReadEdge(edge, out stroked, out why);
+                if (c == null)
                 {
                     r.EdgesFailed++;
-                    r.Warnings.Add($"{source}: aresta {i} — {ex.GetBaseException().Message}");
-                    Log.Warn($"WEDM: '{source}' aresta {i} — {ex.GetBaseException().Message}");
+                    r.Warnings.Add($"{source}: aresta {i} não lida");
+                    Log.Warn($"WEDM: '{source}' aresta {i} não lida.");
+                    return;
                 }
+                c.Source = source;
+                r.Curves.Add(c);
+                if (stroked)
+                {
+                    r.EdgesStroked++;
+                    Log.Warn($"WEDM: '{source}' aresta {i} exportada como polilinha de 0,001 mm — {why}.");
+                }
+            }
+            catch (Exception ex)
+            {
+                r.EdgesFailed++;
+                r.Warnings.Add($"{source}: aresta {i} — {ex.GetBaseException().Message}");
+                Log.Warn($"WEDM: '{source}' aresta {i} — {ex.GetBaseException().Message}");
             }
         }
 

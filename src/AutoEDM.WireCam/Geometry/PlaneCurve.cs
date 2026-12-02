@@ -65,6 +65,17 @@ namespace AutoEDM.WireCam.Geometry
             return len;
         }
 
+        /// <summary>Espelho em torno do eixo X (Y troca de sinal): a peça virada na máquina por um giro de 180° em X.</summary>
+        public static PlaneCurve MirrorY(PlaneCurve c)
+        {
+            Func<Point2, Point2> m = p => new Point2(p.X, -p.Y);
+            var line = c as LineCurve;
+            if (line != null) return new LineCurve(m(line.A), m(line.B)) { Source = c.Source };
+            var arc = c as ArcCurve;
+            if (arc != null) return new ArcCurve(m(arc.Center), arc.Radius, -arc.StartAngle, -arc.Sweep) { Source = c.Source };
+            return new FreeCurve(s => m(c.PointAt(s)), 0, 1) { Source = c.Source };
+        }
+
         /// <summary>
         /// Curva fechada recomeçando em <paramref name="s0"/>: a mesma volta, com outro ponto de partida.
         /// O arco completo continua arco; a curva livre vira um embrulho periódico.

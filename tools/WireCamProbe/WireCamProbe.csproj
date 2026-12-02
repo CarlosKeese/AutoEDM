@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Sonda da F3 do CAM de fio (docs/PLANO_WEDM_CAM.md): se ANEXA à Solid Edge aberta, lê as curvas de perfil da
+    peça ativa (WedmContourExtractor, só leitura) e gera o ISO da CUT 20 numa pasta temporária. Fora do AutoEDM.sln.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <RootNamespace>AutoEDM.Tools.WireCamProbe</RootNamespace>
+    <AssemblyName>WireCamProbe</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <!-- x64 obrigatório: um build 32 bits não conecta na SE. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64;AnyCPU</Platforms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AutoEDM.Core\AutoEDM.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -70,6 +70,46 @@ namespace AutoEDM.WireCam.Fitting
             return new TwoPlaneContour(lo, up);
         }
 
+        /// <summary>
+        /// Leva o contorno das alturas em que foi lido (<paramref name="z0"/> base, <paramref name="z1"/> topo) para os planos
+        /// da máquina (<paramref name="newZ0"/>, <paramref name="newZ1"/>), prolongando a parede em linha reta: cada ponto,
+        /// centro de arco incluído, anda sobre a reta que liga o par base/topo. É exato na parede regrada que a CUT 20 corta
+        /// (o fio é uma reta entre os dois planos), e é o que o Pitágoras faz: os planos são escolhidos pelo usuário, não
+        /// são as bordas da face (amostra 15335.109: cone lido entre Z0 e Z62,691, programa no plano Z66 e 70 mm acima).
+        /// </summary>
+        public static TwoPlaneContour Restack(TwoPlaneContour c, double z0, double z1, double newZ0, double newZ1)
+        {
+            if (Math.Abs(z1 - z0) < 1e-9)
+            {
+                // corte reto: as alturas não mudam a forma
+                return new TwoPlaneContour(c.Lower, c.Upper);
+            }
+            double t0 = (newZ0 - z0) / (z1 - z0), t1 = (newZ1 - z0) / (z1 - z0);
+            var lo = new List<Segment>();
+            var up = new List<Segment>();
+            for (int i = 0; i < c.Count; i++)
+            {
+                lo.Add(Lerp(c.Lower[i], c.Upper[i], t0, i + 1));
+                up.Add(Lerp(c.Lower[i], c.Upper[i], t1, i + 1));
+            }
+            return new TwoPlaneContour(lo, up);
+        }
+
+        static Segment Lerp(Segment a, Segment b, double t, int index)
+        {
+            Func<Point2, Point2, Point2> at = (p, q) => p + (q - p) * t;
+            var s = new Segment { Kind = a.Kind, Start = at(a.Start, b.Start), End = at(a.End, b.End), Center = at(a.Center, b.Center) };
+            if (a.IsArc)
+            {
+                // o raio também é linear na parede cônica; se ele zera ou inverte, o canto some antes do plano
+                double r = a.Radius + (b.Radius - a.Radius) * t;
+                if (r <= 1e-6)
+                    throw new ArgumentException("Elemento " + index + ": o arco some (raio " + r.ToString("0.####") +
+                                                " mm) ao prolongar a parede até o plano pedido.");
+            }
+            return s;
+        }
+
         /// <summary>Uma curva fechada em cada plano: círculo, ou curva livre (spline fechada).</summary>
         static void SingleClosed(PlaneCurve lower, PlaneCurve upper, TwoPlaneOptions o, TwoPlaneReport rep,
             out List<Segment> lo, out List<Segment> up)
