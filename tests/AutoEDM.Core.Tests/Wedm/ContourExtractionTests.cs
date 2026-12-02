@@ -270,6 +270,20 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void NonRoundFigure_WithoutStartCircle_WarnsThatItIsCutAsADie()
+        {
+            var square = new[] { Line(0, 0, 10, 0, 0), Line(10, 0, 10, 10, 0), Line(10, 10, 0, 10, 0), Line(0, 10, 0, 0, 0) };
+            var res = WedmContours.Build(square);
+            Assert.True(res.Ok, res.Message);
+            Assert.False(res.Figures[0].Punch);
+            Assert.Contains(res.Warnings, w => w.Contains("MATRIZ") && w.Contains("FORA da figura"));
+
+            // furo redondo sem círculo é o caso normal: sem aviso
+            res = WedmContours.Build(new[] { Circle(0, 0, 4, 0) });
+            Assert.DoesNotContain(res.Warnings, w => w.Contains("MATRIZ"));
+        }
+
+        [Fact]
         public void SmallCircleAlone_IsTheFigure_NotAStartHole()
         {
             var res = WedmContours.Build(new[] { Circle(0, 0, 1, 0) });

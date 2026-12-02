@@ -168,6 +168,13 @@ namespace AutoEDM.Wedm
                         return Fail(res, $"Figura {index} (perto de {centroid}): o centro de área cai fora dela. Desenhe o furo de partida " +
                                          $"(um círculo até Ø{MaxStartHoleDiameter:0.#} na base da peça de corte).");
                     fig.Start = centroid;
+                    // furo redondo partindo do centro é o caso das amostras; outra forma sem furo desenhado pode ser um
+                    // corte externo (Carlos, 02/12: a 15335.211 saiu cortada por dentro) — avisa em vez de supor calado
+                    var only = b.Count == 1 ? b.Curves[0] as ArcCurve : null;
+                    if (only == null || !only.IsFull)
+                        res.Warnings.Add($"Figura {index} (centro em {centroid}): sem furo de partida desenhado, foi cortada como MATRIZ " +
+                                         "(por dentro), partindo do centro. Se for corte externo (macho), desenhe um círculo até " +
+                                         $"Ø{MaxStartHoleDiameter:0.#} FORA da figura, onde o fio entra.");
                 }
                 try { fig.Contour = TwoPlaneBuilder.Build(b, pair.Value, opt, fig.Report); }
                 catch (ArgumentException ex) { return Fail(res, (pairs.Count > 1 ? $"Figura {index}: " : "") + ex.Message); }
