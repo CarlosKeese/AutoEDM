@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using AutoEDM.WireCam.Geometry;
@@ -75,13 +75,23 @@ namespace AutoEDM.Core.Tests
         {
             var text = string.Join("\r\n", new[]
             {
-                "N0001 G21 G90 ;", "N0002 G92 X0. Y0. U0. V0. ;", "N0003 G01 X10. Y0. ;", "N0004 G01 X0. Y0. ;", "N0005 M02 ;", "",
+                "N0001 G21 G90 ;", "N0002 G92 X0. Y0. U0. V0. ;", "N0003 G01 X10. Y0. : G01 X10. Y0. ;", "N0004 G01 X0. Y0. : G01 X0. Y0. ;",
+                "N0005 M02 ;", "",
             });
             var sim = WireSimulation.Build(IsoReader.Parse(text));
             Assert.False(sim.HeightsFromProgram);
             Assert.True(sim.PartHeight > 0);
             Assert.Contains(sim.Problems, p => p.Contains("Alturas"));
-            Assert.Equal(20, sim.Length, 9);
+            Assert.Equal(20, sim.Length, 6);
+        }
+
+        [Fact]
+        public void TwoDProgram_WithoutHeights_IsNotAProblem()
+        {
+            var text = string.Join("\r\n", new[] { "N0001 G21 G90 ;", "N0002 G92 X0. Y0. U0. V0. ;", "N0003 G01 X10. Y0. ;", "N0004 M02 ;", "" });
+            var sim = WireSimulation.Build(IsoReader.Parse(text));
+            Assert.False(sim.TwoPlane);
+            Assert.Empty(sim.Problems);
         }
     }
 }

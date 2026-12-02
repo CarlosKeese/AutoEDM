@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using AutoEDM.WireCam.Geometry;
@@ -41,7 +41,7 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void ConicalHole_GeneratesThePitagorasProgram_ByteForByte()
         {
-            var profile = PostProfile.Cut20Pitagoras();
+            var profile = WedmTestProfiles.Sample109();
             var path = WirePathBuilder.Build(ConicalHole(), profile.Cut);
 
             var bytes = IsoWriter.ToBytes(Cut20Post.Generate(path, SampleJob(), profile), profile);
@@ -60,7 +60,7 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void ConicalHole_BridgeIsOneMillimetreOnTheLargerPlane()
         {
-            var path = WirePathBuilder.Build(ConicalHole(), PostProfile.Cut20Pitagoras().Cut);
+            var path = WirePathBuilder.Build(ConicalHole(), WedmTestProfiles.Sample109().Cut);
 
             var first = path.Passes[0];
             Assert.Equal(3, first.Contour.Count); // meia-volta + meia-volta cortada na ponte
@@ -110,7 +110,7 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void GeneratedProgram_ReadsBackClean()
         {
-            var profile = PostProfile.Cut20Pitagoras();
+            var profile = WedmTestProfiles.Sample109();
             var contour = TwoPlaneContour.Circles(new Point2(0, 0), 3.0, new Point2(0, 0), 3.0);
             var text = IsoWriter.Write(Cut20Post.Generate(WirePathBuilder.Build(contour, profile.Cut), SampleJob(), profile), profile);
 

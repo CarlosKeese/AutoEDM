@@ -1,20 +1,36 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using AutoEDM.Wedm;
-using AutoEDM.WireCam.Geometry;
 using AutoEDM.WireCam.Iso;
 using AutoEDM.WireCam.Post;
 using Xunit;
 
 namespace AutoEDM.Core.Tests
 {
-    /// <summary>F5 do CAM de fio (docs/PLANO_WEDM_CAM.md): da peça de corte CUTnn ao programa gravado.</summary>
+    /// <summary>
+    /// F5/F6 do CAM de fio (docs/PLANO_WEDM_CAM.md): da peça de corte CUTnn ao programa. Ouro: os programas do Pitágoras
+    /// 15335.109 (cônico), 15335.201 (2D, um furo) e as duas primeiras figuras da 15335.203 (2D, 30 furos).
+    /// </summary>
     public class WedmProgramTests
     {
         static WireCurve Circle(double cx, double cy, double r, double z)
         {
             var s = new[] { cx + r, cy, z };
             return WireCurve.HorizontalArc(new[] { cx, cy, z }, r, s, s, new[] { cx - r, cy, z });
+        }
+
+        static IsoProgram Golden(string name)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Wedm", "Golden", name));
+            return IsoReader.Parse(PostProfile.Cut20Pitagoras().GetEncoding().GetString(bytes));
+        }
+
+        static void AssertSameProgram(string golden, WedmProgramResult res)
+        {
+            Assert.True(res.Ok, res.Message);
+            var diffs = IsoComparer.Compare(Golden(golden), IsoReader.Parse(res.IsoText));
+            Assert.True(diffs.Count == 0, string.Join("\n", diffs.Take(20)) + "\n---\n" + res.IsoText);
         }
 
         [Theory]
@@ -27,29 +43,61 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
-        public void CutPartAnywhereOnTheTable_GivesTheSampleProgram_WithTheStartAtX0Y0()
+        public void Conical_15335109_StartAtTheOrigin_IsThePitagorasProgram()
         {
-            // a mesma CUT01 com o furo fora da origem da peça: o programa sai igual (partida = X0 Y0)
-            var contour = WedmContours.Build(new[] { Circle(12.5, -4, 2, 0), Circle(12.5, -4, 3.835, 70) });
-            var profile = PostProfile.Cut20Pitagoras();
-            var res = WedmProgram.Generate(contour, "PECA_WEDM.CUT01.par", @"X:\PECA_WEDM.CUT01.par", profile, new DateTime(2026, 12, 2));
-            Assert.True(res.Ok, res.Message);
-            Assert.Equal(0, res.Start.DistanceTo(new Point2(12.5, -4)), 9);
+            var contour = WedmContours.Build(new[] { Circle(0, 0, 2, 0), Circle(0, 0, 3.835, 70) }, WedmTestProfiles.Entry90());
+            var res = WedmProgram.Generate(contour, "PECA_WEDM.CUT01.par", @"X:\PECA_WEDM.CUT01.par", WedmTestProfiles.Sample109(), new DateTime(2026, 12, 2));
+            AssertSameProgram("furo_conico_3passadas.ISO", res);
             Assert.Equal(3, res.Check.PassCount);
-            Assert.Equal(70, res.Check.PartHeight, 6);
+            Assert.True(res.Check.TwoPlane);
+        }
 
-            var golden = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Wedm", "Golden", "furo_conico_3passadas.ISO"));
-            var diffs = IsoComparer.Compare(IsoReader.Parse(profile.GetEncoding().GetString(golden)), IsoReader.Parse(res.IsoText));
-            Assert.True(diffs.Count == 0, string.Join("\n", diffs));
+        [Fact]
+        public void Straight_15335201_OneHoleAwayFromTheOrigin_IsThePitagorasProgram()
+        {
+            // furo R2,5075 em (59; -15), um nível só: 2D, coordenadas absolutas, M50/G00/M60/FURO/G92 antes das passadas
+            var contour = WedmContours.Build(new[] { Circle(59, -15, 2.5075, 20) });
+            var res = WedmProgram.Generate(contour, "PECA_WEDM.CUT01.par", null, WedmTestProfiles.TwoPasses(), new DateTime(2026, 11, 26));
+            AssertSameProgram("furo_2d_2passadas.ISO", res);
+            Assert.False(res.Check.TwoPlane);
+        }
+
+        [Fact]
+        public void Straight_15335203_TwoHoles_IsThePitagorasProgram()
+        {
+            // as duas primeiras das 30 figuras da 15335.203, na ordem do Pitágoras (que é a do vizinho mais próximo aqui)
+            var contour = WedmContours.Build(new[] { Circle(0, 22.5, 2.5075, 20), Circle(0, -22.5, 2.5075, 20) });
+            Assert.Equal(-22.5, contour.Figures[0].Start.Y, 9);
+            var res = WedmProgram.Generate(contour, "PECA_WEDM.CUT01.par", null, WedmTestProfiles.TwoPasses(), new DateTime(2026, 11, 28));
+            AssertSameProgram("dois_furos_2d_2passadas.ISO", res);
+        }
+
+        [Fact]
+        public void Punch_EntersFromTheStartHoleOutside_WithG41()
+        {
+            var square = new[]
+            {
+                WireCurve.Line(new[] { 0.0, 0, 0 }, new[] { 10.0, 0, 0 }), WireCurve.Line(new[] { 10.0, 0, 0 }, new[] { 10.0, 10, 0 }),
+                WireCurve.Line(new[] { 10.0, 10, 0 }, new[] { 0.0, 10, 0 }), WireCurve.Line(new[] { 0.0, 10, 0 }, new[] { 0.0, 0, 0 }),
+                Circle(-3, 5, 0.5, 0),
+            };
+            var res = WedmProgram.Generate(WedmContours.Build(square), "P.par", null, PostProfile.Cut20Pitagoras(), DateTime.Now);
+            Assert.True(res.Ok, res.Message);
+            Assert.Contains("G41 H001", res.IsoText);
+            Assert.DoesNotContain("G42", res.IsoText);
+            Assert.Contains("G40 G00 X-3. Y5.", res.IsoText);
+            // o fio fica fora do quadrado em todo o contorno
+            var cutting = res.Check.Moves.Where(m => m.Compensated && m.Pass == 1).ToList();
+            Assert.NotEmpty(cutting);
         }
 
         [Fact]
         public void FailedExtraction_IsPassedOn()
         {
-            var contour = WedmContours.Build(new[] { Circle(0, 0, 2, 0), Circle(10, 0, 2, 0) });
+            var contour = WedmContours.Build(new[] { Circle(0, 0, 2, 0), Circle(10, 0, 2, 0), Circle(5, 0, 2, 10) });
             var res = WedmProgram.Generate(contour, "X.par", null, PostProfile.Cut20Pitagoras(), DateTime.Now);
             Assert.False(res.Ok);
-            Assert.Contains("contornos fechados", res.Message);
+            Assert.Contains("figura", res.Message);
         }
     }
 }

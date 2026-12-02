@@ -1,7 +1,7 @@
-{
-  // Formato do ISO da GF CUT 20 como o Pitágoras pós-processa (amostra de 2026-12-01,
-  // docs/PLANO_WEDM_CAM.md seção 2). O que cada código FAZ ainda é hipótese; a sequência
-  // é a que a máquina já aceita.
+﻿{
+  // Formato do ISO da GF CUT 20 como o Pitágoras pós-processa (amostras 15335.109 cônica, 15335.201 2D e
+  // 15335.203 com 30 furos; docs/PLANO_WEDM_CAM.md seção 2). O que cada código FAZ ainda é hipótese; a
+  // sequência é a que a máquina já aceita.
   "Name": "GF CUT 20 (formato do Pitágoras)",
   "Encoding": "iso-8859-1",
   "LineEnding": "\r\n",
@@ -21,34 +21,50 @@
       " {Title} ",
       " {SourcePath} ",
       " {Created} ",
-      "----------------------------------------------",
+      "----------------------------------------------"
+    ],
+    // só em programa com figura cônica (as alturas não aparecem no 2D)
+    "HeaderTaper": [
       " Altura do Plano Principal = {MainPlaneHeight}mm ",
       " Altura da Peça = {PartHeight}mm ",
       "----------------------------------------------"
     ],
     "Prologue": [
       { "Block": "G21 G90" },
-      { "Block": "G92 X{StartX} Y{StartY} U0. V0." },
-      { "Comment": "----------------------------------------------" },
-      { "Block": "( USINAGEM {Operation} )" },
-      { "Block": "G61" }
+      { "Block": "G92 X0. Y0. U0. V0." }
     ],
+    // furo fora da origem: corta o fio (M50), vai ao furo, passa o fio (M60), refaz o G92 no furo
+    "FigureTravel": [
+      { "Comment": "----------------------------------------------" },
+      { "Block": "M50" },
+      { "Block": "{G40}G00 X{StartX} Y{StartY}" },
+      { "Block": "M60" },
+      { "Comment": "----------------------------------------------" },
+      { "Block": "( FURO X{StartX1} Y{StartY1} )" },
+      { "Block": "G92 X{StartX} Y{StartY}" }
+    ],
+    "FigureAtOrigin": [
+      { "Comment": "----------------------------------------------" },
+      { "Block": "( USINAGEM {Operation} )" }
+    ],
+    "TaperOn": "G61",
+    "TaperOff": "G60",
     "FirstPassEntry": "C096",
     "FirstPassExit": "C097",
     "Stop": "M00",
     "Epilogue": [
-      { "Block": "G60" },
       { "Block": "M50" },
       { "Block": "M02" }
     ]
   },
 
-  // Padrões de corte da amostra: entrada R0,5, ponte de 1 mm no plano maior, 3 passadas.
+  // Padrões de corte das amostras: entrada R0,5, ponte de 1 mm no plano maior, 3 passadas. O Pitágoras guarda os
+  // elementos do CAD (a 15335.109 veio em meias-voltas, a 15335.201/203 em quartos); aqui o arco é dividido a cada 90°.
   "Cut": {
     "Side": "Right",
     "LeadRadius": 0.5,
     "BridgeLength": 1.0,
-    "MaxArcSweepDegrees": 180,
+    "MaxArcSweepDegrees": 90,
     "Passes": [
       { "Condition": 1, "Offset": 1, "Bridge": true },
       { "Condition": 2, "Offset": 2 },

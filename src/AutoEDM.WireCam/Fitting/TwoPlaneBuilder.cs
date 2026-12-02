@@ -15,8 +15,8 @@ namespace AutoEDM.WireCam.Fitting
         /// <summary>Sentido de percurso do contorno. Horário com G42 = furo, como na amostra.</summary>
         public bool Clockwise { get; set; } = true;
 
-        /// <summary>Entrada no círculo: 90° = ponto de Y máximo (amostra do Pitágoras).</summary>
-        public double CircleEntryAngleDeg { get; set; } = 90;
+        /// <summary>Entrada no círculo: 0° = ponto de X máximo, como nos 31 furos das amostras 2D (15335.201 e .203); a 15335.109 entrou a 90°.</summary>
+        public double CircleEntryAngleDeg { get; set; } = 0;
     }
 
     public sealed class TwoPlaneReport
@@ -33,7 +33,7 @@ namespace AutoEDM.WireCam.Fitting
     /// - reta com reta e arco com arco (no mesmo sentido); curva livre casa com qualquer uma e é ajustada por biarcos
     ///   junto com o par dela. Forma diferente entre base e topo é recusada com explicação (sincronizar é a F6);
     /// - entrada (hipótese até a pergunta 4): círculo no ângulo do perfil; contorno com retas, no meio da reta mais
-    ///   longa; sem retas, no meio do elemento mais longo; curva fechada única, no ponto de Y máximo.
+    ///   longa; sem retas, no meio do elemento mais longo; curva fechada única, no ponto de X máximo (0°, como os círculos).
     /// </summary>
     public static class TwoPlaneBuilder
     {
@@ -85,8 +85,8 @@ namespace AutoEDM.WireCam.Fitting
                 return;
             }
 
-            // recomeça a base no ponto de Y máximo e o topo no ponto dele mais perto desse
-            var l = PlaneCurve.Reseam(lower, ArgExtreme(lower, p => p.Y));
+            // recomeça a base no ponto de X máximo (0°, como os círculos das amostras 2D) e o topo no ponto dele mais perto desse
+            var l = PlaneCurve.Reseam(lower, ArgExtreme(lower, p => p.X));
             var start = l.Start;
             var u = PlaneCurve.Reseam(upper, ArgExtreme(upper, p => -p.DistanceTo(start)));
             lo = new List<Segment>();
@@ -95,7 +95,7 @@ namespace AutoEDM.WireCam.Fitting
             Merge(lo, up);
             Join(lo, o.JoinTolerance, "base");
             Join(up, o.JoinTolerance, "topo");
-            rep.Notes.Add("Curva fechada única: entrada no ponto de Y máximo da base (hipótese).");
+            rep.Notes.Add("Curva fechada única: entrada no ponto de X máximo da base (hipótese).");
         }
 
         /// <summary>Parâmetro que maximiza <paramref name="score"/> (amostra + refino local).</summary>

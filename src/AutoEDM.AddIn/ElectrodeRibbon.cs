@@ -1143,8 +1143,8 @@ namespace AutoEDM.AddIn
                 sb.AppendLine();
                 sb.AppendLine(r.Contour.Summary());
                 sb.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} passada(s), caminho de {1:0.###} mm, inclinação máxima do fio {2:0.###}°. Partida (X0 Y0) na peça em {3}.",
-                    r.Check.PassCount, r.Check.Length, r.Check.MaxTaperDeg, r.Start));
+                    "{0} passada(s), caminho de {1:0.###} mm, inclinação máxima do fio {2:0.###}°. Furo(s) de partida: {3}.",
+                    r.Check.PassCount, r.Check.Length, r.Check.MaxTaperDeg, WedmProgram.DescribeStarts(r.Contour)));
                 sb.AppendLine("Perfil da máquina: " + r.ProfileSource);
                 if (r.Contour.Report != null)
                     foreach (string n in r.Contour.Report.Notes) sb.AppendLine("Nota: " + n);

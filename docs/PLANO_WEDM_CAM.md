@@ -50,6 +50,17 @@ confirmação (seção 6) antes de virar regra.
   parede prolongada) de Z0 (plano principal) até o plano de cima (Z70 na 15335.109). As bordas da superfície SÃO os
   planos: o AutoEDM não vira peça nem prolonga parede.
 
+### Mais amostras (02/12, pasta `02 - PROCESSO` do MD-15335)
+O Pitágoras grava, por programa, `.cnc` (= o ISO), `.rel` (relatório de usinagem, texto) e o projeto binário `.ptg`/`.seq`.
+Os `.rel` dão o tipo de cada usinagem: **Dois perfis** (15335.109), **Paralela (2D)** matriz (15335.201, 1 furo; 15335.203,
+30 furos) e **Perfil aberto** (os "corte pino" e 15335.204–210/305). Nenhum **Punção**. Matriz = compensação Direita + Horário
+em todos. Fatos do 2D:
+- Um plano só (sem `:`), sem `G61`/`G60`, sem as alturas no cabeçalho.
+- `G92 X0. Y0. U0. V0.` é a origem da **peça**; coordenadas absolutas. Cada figura: separador, `M50`, `G00 X Y` (com `G40` só
+  na 1ª), `M60`, separador, `( FURO X.x Y.y )`, `G92 X Y`, passadas. Fim: `M50`, `M02`.
+- Furo no centro do círculo, entrada a 0°, círculo em quartos (os elementos do CAD), ponte de 1 mm, 2 passadas.
+- A ordem das 30 figuras é a do usuário no Pitágoras (nem a do CAD nem a do vizinho mais próximo).
+
 ### Hipóteses (não implementar como regra sem resposta)
 - `G61`/`G60`: liga/desliga o modo de dois planos (cônico).
 - `C0nn`: número do regime de corte da tecnologia da máquina; `C096`/`C097` são regimes especiais da entrada/saída da 1ª passada.
@@ -104,7 +115,7 @@ tests/AutoEDM.Core.Tests/Wedm/   testes do WireCam e de ouro
 | F3 ✅ 02/12 | Extração do SE: `WireCam/Fitting` (`ContourChainer`, `BiarcFitter`, `TwoPlaneBuilder`), `Core/Wedm/WedmContours` e `WedmContourExtractor`, que lê, nesta ordem, as curvas de perfil visíveis (leitor do botão 17), as FACES selecionadas ou as superfícies de construção (fase de leitura do botão 18), sem alterar a peça. Z mínimo = plano principal, Z máximo = plano de cima. Contorno aberto ou mais de uma figura por nível é recusado com as pontas soltas | Testes em `tests/.../Wedm/ContourExtractionTests.cs`. **No SE (02/12, sonda `tools/WireCamProbe --ocorrencia=2` na `15335.109_WEDM.asm`):** a `CUT01` gera o programa da amostra a menos de 0,002 mm (topo R3,833 = 1,5° exato no modelo; a amostra tem R3,835) |
 | F4 🟡 02/12 | Simulação: `WireCam/Simulation/WireSimulation` (caminho lido DO ISO, base e topo na mesma fração, passadas pelo H, alturas pelos comentários do cabeçalho, inclinação máxima do fio, posição exata a qualquer distância) e `AddIn/UI/WireSimulationForm` + `WireSimView` (planta XY dos dois planos, 3D giratório com a superfície cortada, reproduzir/pausar, setas por movimento, filtro de passada, bloco em execução). Não mexe no modelo. Até a F5 abre pela sonda: `WireCamProbe --simular arquivo.ISO` | `tests/.../Wedm/WireSimulationTests.cs` (amostra: 3 passadas, 1 M00, alturas 0/70). **Falta:** Carlos comparar com a simulação da CUT 20 |
 | F5 🟡 02/12 | Botões **37 "Programa CUT 20"** e **38 "Simular programa"** (qualquer ambiente; peça de corte CUTnn ativa ou ocorrência da montagem WEDM, selecionada ou a única CUTnn), `Core/Wedm/WedmProgram` (resolve a peça, partida no centro de área → X0 Y0, perfil `%LOCALAPPDATA%\AutoEDM\wedm\cut20.json` ou embutido, relê o ISO antes de gravar), MCP `se_wedm_programa_plano` (leitura) e `se_wedm_programa` (grava), MANUAL e README. Arquivo `<peça>_wedm.cutNN_autoedm.ISO`: o nome sem sufixo é o que o Pitágoras grava na mesma pasta | `tests/.../Wedm/WedmProgramTests.cs`; sonda `--plano` na `15335.109_WEDM.asm` acha a CUT01 sem seleção e relê o programa sem problemas. **Falta:** deploy e clicar os botões |
-| F6 | Contorno externo (macho, G41?), 2 eixos puro, topo com forma diferente da base, várias figuras por programa | Amostras de cada caso |
+| F6 🟡 02/12 | **Feito:** 2D (Paralela) no formato da 15335.201; coordenadas absolutas com M50/G00/M60/FURO/G92; várias figuras por programa (vizinho mais próximo); furo de partida = círculo até Ø3 na base da CUT (Carlos, 02/12), dentro = matriz, fora = **macho** (G41, hipótese); entrada a 0° e arcos em quartos (padrão das amostras 2D); `IsoComparer.CompareFigures`. **Falta:** topo com forma diferente da base; perfil aberto (corte de pino); amostra de punção | Ouro: 15335.109, 15335.201 e 2 figuras da 15335.203 (`WedmProgramTests`); no SE, as 30 figuras da CUT01 da 15335.203 iguais às do Pitágoras, figura a figura |
 
 Desenhar o caminho como curvas no modelo é opcional e vem depois da F4. A rota COM sai da skill `solid-edge-com` e da
 introspecção, **nunca** de `ProfileSets.Add` numa peça síncrona.

@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using AutoEDM.Diagnostics;
-using AutoEDM.WireCam.Geometry;
 using AutoEDM.WireCam.Iso;
 using AutoEDM.WireCam.Post;
 using AutoEDM.WireCam.Simulation;
@@ -21,9 +20,8 @@ namespace AutoEDM.Wedm
         public string PartName { get; set; }
         public string PartPath { get; set; }
 
+        /// <summary>As figuras extraídas (com o furo de partida de cada uma, nas coordenadas da peça).</summary>
         public WedmContourResult Contour { get; set; }
-        /// <summary>Furo de partida nas coordenadas da peça (vira X0 Y0 do programa).</summary>
-        public Point2 Start { get; set; }
 
         public string IsoText { get; set; }
         public byte[] IsoBytes { get; set; }
@@ -42,8 +40,8 @@ namespace AutoEDM.Wedm
     /// <summary>
     /// F5 do CAM de fio (docs/PLANO_WEDM_CAM.md): da peça de corte <c>&lt;peça&gt;_WEDM.CUTnn.par</c> ao programa da CUT 20.
     /// O Carlos modela essa peça já montada como vai na máquina (bordas da superfície = planos), sozinha ou como
-    /// ocorrência da montagem <c>&lt;peça&gt;_WEDM.asm</c>. Partida no centro de área da base, que vira X0 Y0 (como o
-    /// Pitágoras faz). O programa é relido pelo interpretador antes de sair, e o arquivo vai ao lado do .par com o nome
+    /// ocorrência da montagem <c>&lt;peça&gt;_WEDM.asm</c>. Uma ou várias figuras, cada uma com o seu furo de partida
+    /// (círculo desenhado ou centro de área), em coordenadas absolutas da peça. O programa é relido pelo interpretador antes de sair, e o arquivo vai ao lado do .par com o nome
     /// da amostra + sufixo (<c>&lt;peça&gt;_wedm.cutNN_autoedm.ISO</c>). Só lê o modelo.
     /// </summary>
     public static class WedmProgram
@@ -79,27 +77,31 @@ namespace AutoEDM.Wedm
             return PostProfile.Cut20Pitagoras();
         }
 
-        /// <summary>Monta o programa a partir do contorno já extraído. Lógica pura.</summary>
+        /// <summary>
+        /// Monta o programa a partir das figuras já extraídas. Lógica pura. Coordenadas absolutas da peça, como o Pitágoras
+        /// grava (amostras 15335.201/203): cada figura vai ao seu furo e refaz o G92 lá; furo na origem, sem deslocamento.
+        /// </summary>
         public static WedmProgramResult Generate(WedmContourResult contour, string partName, string partPath, PostProfile profile, DateTime now)
         {
             var res = new WedmProgramResult { Contour = contour, PartName = partName, PartPath = partPath };
             if (contour == null || !contour.Ok)
                 return Fail(res, contour?.Message ?? "Contorno não extraído.");
             res.Warnings.AddRange(contour.Warnings);
-            if (!contour.SuggestedStart.HasValue)
-                return Fail(res, "O centro de área da base cai fora do contorno: o furo de partida não pode ser escolhido sozinho " +
-                                 "(contorno externo/macho fica para a F6).");
-            if (contour.Height <= 0)
-                res.Warnings.Add("Corte reto (um nível só): o programa sai com os dois planos iguais.");
-
-            var start = contour.SuggestedStart.Value;
-            res.Start = start;
-            var c = contour.Contour;
-            var shifted = new TwoPlaneContour(c.Lower.Select(s => Shift(s, start)), c.Upper.Select(s => Shift(s, start)));
 
             try
             {
-                var path = WirePathBuilder.Build(shifted, profile.Cut);
+                var figures = new List<WireFigure>();
+                foreach (var f in contour.Figures)
+                {
+                    var cut = profile.Cut ?? new CutParameters();
+                    var mine = new CutParameters
+                    {
+                        StartX = f.Start.X, StartY = f.Start.Y, Side = f.Side,
+                        LeadRadius = cut.LeadRadius, BridgeLength = cut.BridgeLength,
+                        MaxArcSweepDegrees = cut.MaxArcSweepDegrees, Passes = cut.Passes,
+                    };
+                    figures.Add(new WireFigure { Path = WirePathBuilder.Build(f.Contour, mine), TwoPlane = contour.TwoPlane });
+                }
                 var job = new WireJob
                 {
                     Title = Path.GetFileNameWithoutExtension(partName ?? "PECA") + " - 1",
@@ -108,7 +110,7 @@ namespace AutoEDM.Wedm
                     MainPlaneHeight = contour.LowerZ,
                     PartHeight = contour.Height,
                 };
-                var program = Cut20Post.Generate(path, job, profile);
+                var program = Cut20Post.Generate(figures, job, profile);
                 res.IsoBytes = IsoWriter.ToBytes(program, profile);
                 res.IsoText = profile.GetEncoding().GetString(res.IsoBytes);
             }
@@ -123,9 +125,11 @@ namespace AutoEDM.Wedm
             return res;
         }
 
-        static Segment Shift(Segment s, Point2 o)
+        /// <summary>"3 figuras: (59; -15) matriz, (10; 2) macho" — para as mensagens.</summary>
+        public static string DescribeStarts(WedmContourResult contour)
         {
-            return new Segment { Kind = s.Kind, Start = s.Start - o, End = s.End - o, Center = s.Center - o };
+            if (contour == null || contour.Figures.Count == 0) return "";
+            return string.Join(", ", contour.Figures.Select(f => f.Start + (f.Punch ? " macho" : " matriz")));
         }
 
         // ------------------------------------------------------------------ COM

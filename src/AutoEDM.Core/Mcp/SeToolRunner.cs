@@ -971,8 +971,8 @@ namespace AutoEDM.Mcp
             var sb = new StringBuilder();
             sb.AppendLine($"Peça de corte: {r.PartName}");
             sb.AppendLine(r.Contour.Summary());
-            sb.AppendLine(string.Format(inv, "{0} movimento(s), {1} passada(s), {2} M00, caminho {3:0.###} mm, inclinação máx. {4:0.###}°; partida (X0 Y0) em {5}.",
-                r.Check.Moves.Count, r.Check.PassCount, r.Check.StopCount, r.Check.Length, r.Check.MaxTaperDeg, r.Start));
+            sb.AppendLine(string.Format(inv, "{0} movimento(s), {1} passada(s), {2} M00, caminho {3:0.###} mm, inclinação máx. {4:0.###}°; furo(s): {5}.",
+                r.Check.Moves.Count, r.Check.PassCount, r.Check.StopCount, r.Check.Length, r.Check.MaxTaperDeg, WedmProgram.DescribeStarts(r.Contour)));
             sb.AppendLine("Perfil: " + r.ProfileSource);
             if (r.Contour.Report != null) foreach (string n in r.Contour.Report.Notes) sb.AppendLine("Nota: " + n);
             foreach (string w in r.Warnings.Distinct()) sb.AppendLine("Aviso: " + w);

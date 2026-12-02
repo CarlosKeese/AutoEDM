@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AutoEDM.WireCam.Post
@@ -9,7 +9,13 @@ namespace AutoEDM.WireCam.Post
     /// (docs/PLANO_WEDM_CAM.md, seção 2), mas a sequência é a que a máquina já aceita.
     ///
     /// Marcadores aceitos nos textos: {Title}, {SourcePath}, {Created}, {MainPlaneHeight}, {PartHeight}, {Operation},
-    /// {StartX}, {StartY}.
+    /// {StartX}, {StartY} (furo de partida da figura, 4 casas), {StartX1}, {StartY1} (1 casa, para o comentário do furo) e
+    /// {G40} ("G40 " só na 1ª figura, como o Pitágoras faz no G00 até o 1º furo).
+    ///
+    /// Programa com várias figuras (amostra 15335.203, 30 furos, 2026-11-28): prólogo; para cada figura
+    /// <see cref="FigureTravel"/> (furo fora da origem) ou <see cref="FigureAtOrigin"/> (furo na origem, amostra 15335.109),
+    /// [<see cref="TaperOn"/>], as passadas, [<see cref="TaperOff"/>]; epílogo. Figura de dois planos (cônica) usa os
+    /// códigos de cônico e o cabeçalho ganha <see cref="HeaderTaper"/>; figura reta (2D) sai num plano só (amostra 15335.201).
     /// </summary>
     public sealed class ProgramFormat
     {
@@ -20,8 +26,21 @@ namespace AutoEDM.WireCam.Post
         /// <summary>Comentários do cabeçalho (sem parênteses). Linha com {SourcePath} some quando não há caminho.</summary>
         public List<string> Header { get; set; } = new List<string>();
 
-        /// <summary>Depois do cabeçalho e antes da 1ª passada.</summary>
+        /// <summary>Linhas do cabeçalho que só existem quando o programa tem figura de dois planos (alturas dos planos).</summary>
+        public List<string> HeaderTaper { get; set; } = new List<string>();
+
+        /// <summary>Depois do cabeçalho e antes da 1ª figura.</summary>
         public List<ProgramLine> Prologue { get; set; } = new List<ProgramLine>();
+
+        /// <summary>Abertura da figura cujo furo de partida NÃO está na origem: corta o fio, vai ao furo, passa o fio, refaz o G92.</summary>
+        public List<ProgramLine> FigureTravel { get; set; } = new List<ProgramLine>();
+
+        /// <summary>Abertura da figura com o furo na origem do programa (sem deslocamento).</summary>
+        public List<ProgramLine> FigureAtOrigin { get; set; } = new List<ProgramLine>();
+
+        /// <summary>Liga e desliga o modo de dois planos em volta das passadas de uma figura cônica (G61/G60 na amostra).</summary>
+        public string TaperOn { get; set; }
+        public string TaperOff { get; set; }
 
         /// <summary>Regime da entrada na 1ª passada (C096 na amostra); a passada troca para o próprio regime no contorno. Vazio = não usa.</summary>
         public string FirstPassEntry { get; set; }

@@ -1,22 +1,39 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using AutoEDM.WireCam.Geometry;
 using AutoEDM.WireCam.Iso;
 using AutoEDM.WireCam.Toolpath;
 
 namespace AutoEDM.WireCam.Post
 {
+    /// <summary>Uma figura do programa: o caminho do fio (com o furo de partida) e se é de dois planos (cônica).</summary>
+    public sealed class WireFigure
+    {
+        public WirePath Path { get; set; }
+        /// <summary>Dois planos (base e topo diferentes): blocos com ':' e G61/G60. Falso = corte reto, um plano só.</summary>
+        public bool TwoPlane { get; set; }
+    }
+
     /// <summary>
-    /// Pós da CUT 20 no formato do Pitágoras: transforma o <see cref="WirePath"/> num <see cref="IsoProgram"/>.
-    /// Ordem de uma passada (amostra de 2026-12-01):
-    /// regime da entrada, G42 H, reta e arco de entrada, [regime da passada], contorno, [M00 + regime + ponte],
+    /// Pós da CUT 20 no formato do Pitágoras: transforma as figuras num <see cref="IsoProgram"/>.
+    /// Ordem de uma passada (amostras de 2026-11-26 a 2026-12-01):
+    /// regime da entrada, G42/G41 H, reta e arco de entrada, [regime da passada], contorno, [M00 + regime + ponte],
     /// arco de saída, [código de saída da 1ª passada], G40, reta de volta ao furo.
+    /// Coordenadas absolutas da peça: o G92 X0 Y0 do prólogo é a origem da peça e cada figura refaz o G92 no seu furo.
     /// </summary>
     public static class Cut20Post
     {
+        /// <summary>Uma figura de dois planos (a forma da 1ª versão, amostra 15335.109).</summary>
         public static IsoProgram Generate(WirePath path, WireJob job, PostProfile profile)
         {
+            return Generate(new[] { new WireFigure { Path = path, TwoPlane = true } }, job, profile);
+        }
+
+        public static IsoProgram Generate(IList<WireFigure> figures, WireJob job, PostProfile profile)
+        {
+            if (figures == null || figures.Count == 0) throw new ArgumentException("Nenhuma figura para o programa.");
             var fmt = profile.Program ?? new ProgramFormat();
             var program = new IsoProgram();
             int n = 0;
@@ -26,23 +43,34 @@ namespace AutoEDM.WireCam.Post
             for (int i = 0; i < fmt.Registers; i++)
                 program.Lines.Add(new IsoRegisterLine { Address = reg, Index = i, Value = 0 });
 
-            foreach (var h in fmt.Header)
+            var first = figures[0].Path;
+            var header = new List<string>(fmt.Header);
+            if (figures.Any(f => f.TwoPlane)) header.AddRange(fmt.HeaderTaper ?? new List<string>());
+            foreach (var h in header)
             {
                 if (h.Contains("{SourcePath}") && string.IsNullOrEmpty(job.SourcePath))
                     continue;
-                program.Lines.Add(new IsoCommentLine { Text = Fill(h, job, path, fmt, profile) });
+                program.Lines.Add(new IsoCommentLine { Text = Fill(h, job, first, true, fmt, profile) });
             }
 
-            AddFixed(fmt.Prologue, program, numbered, job, path, fmt, profile);
+            AddFixed(fmt.Prologue, program, numbered, job, first, true, fmt, profile);
 
-            for (int p = 0; p < path.Passes.Count; p++)
-                AddPass(path.Passes[p], p == 0, fmt, numbered, profile);
+            for (int f = 0; f < figures.Count; f++)
+            {
+                var fig = figures[f];
+                bool atOrigin = fig.Path.Start.Length < 1e-9;
+                AddFixed(atOrigin ? fmt.FigureAtOrigin : fmt.FigureTravel, program, numbered, job, fig.Path, f == 0, fmt, profile);
+                if (fig.TwoPlane && !string.IsNullOrEmpty(fmt.TaperOn)) numbered(Parse(fmt.TaperOn));
+                for (int p = 0; p < fig.Path.Passes.Count; p++)
+                    AddPass(fig.Path.Passes[p], p == 0, fig.TwoPlane, fmt, numbered);
+                if (fig.TwoPlane && !string.IsNullOrEmpty(fmt.TaperOff)) numbered(Parse(fmt.TaperOff));
+            }
 
-            AddFixed(fmt.Epilogue, program, numbered, job, path, fmt, profile);
+            AddFixed(fmt.Epilogue, program, numbered, job, first, true, fmt, profile);
             return program;
         }
 
-        static void AddPass(WirePass pass, bool first, ProgramFormat fmt, Func<IsoBlock, IsoBlock> numbered, PostProfile profile)
+        static void AddPass(WirePass pass, bool first, bool twoPlane, ProgramFormat fmt, Func<IsoBlock, IsoBlock> numbered)
         {
             var condition = new IsoWord('C', pass.Parameters.Condition);
             bool specialEntry = first && !string.IsNullOrEmpty(fmt.FirstPassEntry);
@@ -51,7 +79,7 @@ namespace AutoEDM.WireCam.Post
             numbered(Words(new IsoWord('G', pass.Side == Compensation.Left ? 41 : 42), new IsoWord('H', pass.Parameters.Offset)));
 
             foreach (var mv in pass.LeadIn)
-                numbered(Motion(mv));
+                numbered(Motion(mv, twoPlane));
             if (specialEntry)
                 numbered(Words(condition));
 
@@ -62,23 +90,26 @@ namespace AutoEDM.WireCam.Post
                     numbered(Parse(fmt.Stop));
                     numbered(Words(condition));
                 }
-                numbered(Motion(pass.Contour[i]));
+                numbered(Motion(pass.Contour[i], twoPlane));
             }
 
             foreach (var mv in pass.LeadOut)
-                numbered(Motion(mv));
+                numbered(Motion(mv, twoPlane));
             if (first && !string.IsNullOrEmpty(fmt.FirstPassExit))
                 numbered(Parse(fmt.FirstPassExit));
             numbered(Words(new IsoWord('G', 40)));
-            numbered(Motion(pass.Return));
+            numbered(Motion(pass.Return, twoPlane));
         }
 
-        static IsoBlock Motion(WireMove mv)
+        static IsoBlock Motion(WireMove mv, bool twoPlane)
         {
             var b = new IsoBlock();
             AddMotion(b.Words, mv.Lower);
-            b.UpperWords = new List<IsoWord>();
-            AddMotion(b.UpperWords, mv.Upper);
+            if (twoPlane)
+            {
+                b.UpperWords = new List<IsoWord>();
+                AddMotion(b.UpperWords, mv.Upper);
+            }
             return b;
         }
 
@@ -103,15 +134,15 @@ namespace AutoEDM.WireCam.Post
         }
 
         static void AddFixed(List<ProgramLine> lines, IsoProgram program, Func<IsoBlock, IsoBlock> numbered,
-            WireJob job, WirePath path, ProgramFormat fmt, PostProfile profile)
+            WireJob job, WirePath path, bool firstFigure, ProgramFormat fmt, PostProfile profile)
         {
             if (lines == null) return;
             foreach (var l in lines)
             {
                 if (l.Comment != null)
-                    program.Lines.Add(new IsoCommentLine { Text = Fill(l.Comment, job, path, fmt, profile) });
+                    program.Lines.Add(new IsoCommentLine { Text = Fill(l.Comment, job, path, firstFigure, fmt, profile) });
                 else if (l.Block != null)
-                    numbered(Parse(Fill(l.Block, job, path, fmt, profile)));
+                    numbered(Parse(Fill(l.Block, job, path, firstFigure, fmt, profile)));
             }
         }
 
@@ -127,7 +158,7 @@ namespace AutoEDM.WireCam.Post
             return IsoReader.ParseBlockText(text);
         }
 
-        static string Fill(string template, WireJob job, WirePath path, ProgramFormat fmt, PostProfile profile)
+        static string Fill(string template, WireJob job, WirePath path, bool firstFigure, ProgramFormat fmt, PostProfile profile)
         {
             var inv = CultureInfo.InvariantCulture;
             return template
@@ -137,8 +168,11 @@ namespace AutoEDM.WireCam.Post
                 .Replace("{MainPlaneHeight}", job.MainPlaneHeight.ToString(fmt.HeightFormat, inv))
                 .Replace("{PartHeight}", job.PartHeight.ToString(fmt.HeightFormat, inv))
                 .Replace("{Operation}", job.Operation.ToString(fmt.OperationFormat, inv))
+                .Replace("{StartX1}", path.Start.X.ToString("0.0", inv))
+                .Replace("{StartY1}", path.Start.Y.ToString("0.0", inv))
                 .Replace("{StartX}", IsoNumber.FormatDecimal(path.Start.X, profile.Decimals))
-                .Replace("{StartY}", IsoNumber.FormatDecimal(path.Start.Y, profile.Decimals));
+                .Replace("{StartY}", IsoNumber.FormatDecimal(path.Start.Y, profile.Decimals))
+                .Replace("{G40}", firstFigure ? "G40 " : "");
         }
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using AutoEDM.WireCam.Geometry;
@@ -17,7 +17,7 @@ namespace AutoEDM.WireCam.Iso
     public static class IsoInterpreter
     {
         static readonly HashSet<int> KnownG = new HashSet<int> { 0, 1, 2, 3, 21, 40, 41, 42, 60, 61, 90, 92 };
-        static readonly HashSet<int> KnownM = new HashSet<int> { 0, 2, 30, 50 };
+        static readonly HashSet<int> KnownM = new HashSet<int> { 0, 2, 30, 50, 60 }; // M50 corta o fio, M60 passa (hipótese)
 
         public static IsoPath Interpret(IsoProgram program)
         {

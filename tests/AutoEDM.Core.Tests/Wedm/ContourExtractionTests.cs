@@ -127,14 +127,14 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void Circles_FromTheModel_GenerateThePitagorasProgram_ByteForByte()
         {
-            var res = WedmContours.Build(new[] { Circle(0, 0, 3.835, 70), Circle(0, 0, 2, 0) });
+            var res = WedmContours.Build(new[] { Circle(0, 0, 3.835, 70), Circle(0, 0, 2, 0) }, WedmTestProfiles.Entry90());
             Assert.True(res.Ok, res.Message);
             Assert.Equal(0, res.LowerZ, 6);
             Assert.Equal(70, res.Height, 6);
             Assert.True(res.SuggestedStart.HasValue);
             Assert.Equal(0, res.SuggestedStart.Value.DistanceTo(new Point2(0, 0)), 6);
 
-            var profile = PostProfile.Cut20Pitagoras();
+            var profile = WedmTestProfiles.Sample109();
             var path = WirePathBuilder.Build(res.Contour, profile.Cut);
             var job = new WireJob
             {
@@ -190,8 +190,8 @@ namespace AutoEDM.Core.Tests
             Assert.All(res.Contour.Lower, s => { Assert.True(s.IsArc); Assert.Equal(5, s.Radius, 6); Assert.True(s.Clockwise); });
             Assert.All(res.Contour.Upper, s => { Assert.True(s.IsArc); Assert.Equal(6, s.Radius, 6); });
             Assert.True(res.Report.Fit.MaxDeviation <= Tol);
-            // entrada no ponto de Y máximo, como no círculo do Pitágoras
-            Assert.Equal(5, res.Contour.Lower[0].Start.Y, 6);
+            // entrada no ponto de X máximo, como nos círculos 2D do Pitágoras (0°)
+            Assert.Equal(5, res.Contour.Lower[0].Start.X, 6);
         }
 
         [Fact]
@@ -237,11 +237,46 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
-        public void TwoFiguresOnOneLevel_AreRefused()
+        public void TwoFiguresOnOneLevel_AreCutInNearestOrder_FromThePartOrigin()
         {
-            var res = WedmContours.Build(new[] { Circle(0, 0, 2, 0), Circle(10, 0, 2, 0) });
-            Assert.False(res.Ok);
-            Assert.Contains("2 contornos fechados", res.Message);
+            var res = WedmContours.Build(new[] { Circle(30, 0, 4, 0), Circle(10, 0, 4, 0), Circle(20, 0, 4, 0) });
+            Assert.True(res.Ok, res.Message);
+            Assert.Equal(3, res.Figures.Count);
+            Assert.Equal(new[] { 10.0, 20.0, 30.0 }, res.Figures.Select(f => Math.Round(f.Start.X, 6)));
+            Assert.All(res.Figures, f => Assert.False(f.Punch));
+        }
+
+        [Fact]
+        public void StartCircle_InsideTheFigure_IsADie_OutsideIsAPunch()
+        {
+            // matriz: quadrado 10 x 10 com o furo Ø1 dentro, fora do centro
+            var die = new[] { Line(0, 0, 10, 0, 0), Line(10, 0, 10, 10, 0), Line(10, 10, 0, 10, 0), Line(0, 10, 0, 0, 0), Circle(2, 3, 0.5, 0) };
+            var res = WedmContours.Build(die);
+            Assert.True(res.Ok, res.Message);
+            var f = Assert.Single(res.Figures);
+            Assert.False(f.Punch);
+            Assert.True(f.StartFromCircle);
+            Assert.Equal(0, f.Start.DistanceTo(new Point2(2, 3)), 9);
+            Assert.Equal(Compensation.Right, f.Side);
+
+            // macho: o mesmo quadrado com o furo Ø1 a 3 mm do lado de fora
+            var punch = die.Take(4).Concat(new[] { Circle(-3, 5, 0.5, 0) });
+            res = WedmContours.Build(punch);
+            Assert.True(res.Ok, res.Message);
+            f = Assert.Single(res.Figures);
+            Assert.True(f.Punch);
+            Assert.Equal(Compensation.Left, f.Side);
+            Assert.Contains(res.Warnings, w => w.Contains("Macho"));
+        }
+
+        [Fact]
+        public void SmallCircleAlone_IsTheFigure_NotAStartHole()
+        {
+            var res = WedmContours.Build(new[] { Circle(0, 0, 1, 0) });
+            Assert.True(res.Ok, res.Message);
+            var f = Assert.Single(res.Figures);
+            Assert.False(f.StartFromCircle);
+            Assert.Equal(1, f.Contour.Lower[0].Radius, 9);
         }
 
         [Fact]

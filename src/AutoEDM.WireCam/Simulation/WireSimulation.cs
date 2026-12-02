@@ -65,6 +65,9 @@ namespace AutoEDM.WireCam.Simulation
         public double MaxTaperDeg { get; private set; }
         public int StopCount { get; private set; }
 
+        /// <summary>O programa tem blocos de dois planos (cônico). Falso = corte reto (2D).</summary>
+        public bool TwoPlane { get; private set; }
+
         /// <summary>Avisos do interpretador + arcos que não fecham.</summary>
         public List<string> Problems { get; } = new List<string>();
 
@@ -84,11 +87,14 @@ namespace AutoEDM.WireCam.Simulation
             sim.Problems.AddRange(IsoInterpreter.CheckArcs(sim.Path));
             if (!sim.Path.Ended) sim.Problems.Add("O programa não termina em M02/M30.");
             sim.Sample();
+            sim.TwoPlane = program.Blocks.Any(b => b.HasUpper);
             if (!sim.HeightsFromProgram)
             {
                 double size = Math.Max(sim.MaxX - sim.MinX, sim.MaxY - sim.MinY);
                 sim.PartHeight = size > 0 ? size / 3 : 10;
-                sim.Problems.Add("Alturas dos planos não achadas no cabeçalho: a vista 3D usa uma altura de desenho.");
+                // no 2D o Pitágoras não grava as alturas (amostra 15335.201): só é problema no programa cônico
+                if (sim.TwoPlane)
+                    sim.Problems.Add("Alturas dos planos não achadas no cabeçalho: a vista 3D usa uma altura de desenho.");
             }
             sim.MeasureTaper();
             return sim;

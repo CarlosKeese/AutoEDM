@@ -68,6 +68,15 @@ namespace AutoEDM.Tools.WireCamProbe
                 Console.WriteLine("Peça ativa: " + name);
                 if (Array.IndexOf(args, "--faces") >= 0) return ListFaces(doc);
                 if (Array.IndexOf(args, "--plano") >= 0) return PlanProgram(doc, args);
+                if (Array.IndexOf(args, "--ordem") >= 0)
+                {
+                    // ordem das curvas como o leitor as entrega (a ordem do CAD), pelo centro de cada círculo
+                    var read = WedmCurveReader.Read((object)doc);
+                    int k = 0;
+                    foreach (var wc in read.Curves)
+                        Console.WriteLine("  " + (++k) + ": " + (wc.Center != null ? wc.Center[0].ToString("0.####", CultureInfo.InvariantCulture) + " " + wc.Center[1].ToString("0.####", CultureInfo.InvariantCulture) : wc.Kind.ToString()));
+                    return 0;
+                }
 
                 WedmContourResult res = WedmContourExtractor.Extract((object)doc);
                 Console.WriteLine();
@@ -126,7 +135,22 @@ namespace AutoEDM.Tools.WireCamProbe
         /// <summary>O botão "Programa CUT 20" sem gravar: resolve a peça de corte (peça ou montagem WEDM) e monta o ISO.</summary>
         static int PlanProgram(dynamic doc, string[] args)
         {
-            WedmProgramResult r = WedmProgram.Plan((object)doc);
+            // --passadas=N: o número de passadas do programa de referência (o Pitágoras escolhe por peça)
+            string passArg = args.FirstOrDefault(a => a.StartsWith("--passadas="));
+            WedmProgramResult r;
+            if (passArg == null) r = WedmProgram.Plan((object)doc);
+            else
+            {
+                int passes = int.Parse(passArg.Substring(11));
+                string why;
+                object part = WedmProgram.ResolveCutPart((object)doc, out why);
+                if (part == null) { Console.WriteLine("RECUSADO: " + why); return 2; }
+                string source;
+                var profile = WedmProgram.LoadProfile(out source);
+                while (profile.Cut.Passes.Count > passes) profile.Cut.Passes.RemoveAt(profile.Cut.Passes.Count - 1);
+                r = WedmProgram.Generate(WedmContourExtractor.Extract(part), (string)((dynamic)part).Name, (string)((dynamic)part).FullName, profile, DateTime.Now);
+                r.ProfileSource = source + ", " + passes + " passada(s)";
+            }
             Console.WriteLine();
             if (!r.Ok) { Console.WriteLine("RECUSADO: " + r.Message); return 2; }
             Console.WriteLine("Peça de corte: " + r.PartName + "  (" + r.PartPath + ")");
@@ -139,8 +163,14 @@ namespace AutoEDM.Tools.WireCamProbe
             if (reference != null)
             {
                 var enc = PostProfile.Cut20Pitagoras().GetEncoding();
-                var diffs = IsoComparer.Compare(IsoReader.Parse(enc.GetString(File.ReadAllBytes(reference))), IsoReader.Parse(r.IsoText));
-                Console.WriteLine(diffs.Count == 0 ? "IGUAL à referência." : diffs.Count + " diferença(s) com a referência (1ª: " + diffs[0] + ")");
+                var expected = IsoReader.Parse(enc.GetString(File.ReadAllBytes(reference)));
+                var actual = IsoReader.Parse(r.IsoText);
+                var diffs = IsoComparer.Compare(expected, actual);
+                Console.WriteLine(diffs.Count == 0 ? "IGUAL à referência, bloco a bloco." : diffs.Count + " diferença(s) bloco a bloco (1ª: " + diffs[0] + ")");
+                // figura a figura, casando pelo furo: a ordem do Pitágoras é escolhida à mão
+                var byFigure = IsoComparer.CompareFigures(expected, actual);
+                Console.WriteLine(byFigure.Count == 0 ? "IGUAL à referência, figura a figura." : byFigure.Count + " diferença(s) figura a figura:");
+                foreach (var d in byFigure.Take(15)) Console.WriteLine("  " + d);
             }
             return 0;
         }
