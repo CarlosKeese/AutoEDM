@@ -322,18 +322,18 @@ namespace AutoEDM.Mcp
             new ToolSpec
             {
                 Name = "se_wedm_programa_plano",
-                InputSchemaJson = NoArgs,
+                InputSchemaJson = "{\"type\":\"object\",\"properties\":{\"passadas\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9,\"description\":\"Número de passadas (padrão 2).\"}},\"additionalProperties\":false}",
                 Description =
                     "Só LEITURA. Programa ISO da CUT 20 a partir da peça de corte <peça>_WEDM.CUTnn.par (ativa, ou ocorrência " +
                     "da montagem WEDM: selecionada ou a única CUTnn), modelada já montada como na máquina: borda de baixo = " +
-                    "plano principal, de cima = plano de cima. Devolve o resumo (planos, elementos, passadas, inclinação, " +
+                    "plano principal, de cima = plano de cima. Contorno aberto = perfil aberto (corte a partir da borda da chapa). Devolve o resumo (planos, elementos, passadas, inclinação, " +
                     "partida) e o texto do ISO, relido para conferir. Não grava nada; para gravar, 'se_wedm_programa'."
             },
             new ToolSpec
             {
                 Name = "se_wedm_programa",
                 Writes = true,
-                InputSchemaJson = NoArgs,
+                InputSchemaJson = "{\"type\":\"object\",\"properties\":{\"passadas\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9,\"description\":\"Número de passadas (padrão 2).\"}},\"additionalProperties\":false}",
                 Description =
                     "GRAVA ARQUIVO (não altera o modelo). Mesmo que 'se_wedm_programa_plano', e grava <peça>_wedm.cutNN_autoedm.ISO " +
                     "ao lado do .par da peça de corte (substitui se existir). A peça precisa estar salva."

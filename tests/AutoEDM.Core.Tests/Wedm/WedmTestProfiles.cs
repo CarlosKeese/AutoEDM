@@ -14,7 +14,7 @@ namespace AutoEDM.Core.Tests
         public static PostProfile Sample109()
         {
             var p = PostProfile.Cut20Pitagoras();
-            p.Cut.MaxArcSweepDegrees = 180;
+            p.Cut.FullCircleParts = 2;
             // a 109 não tinha furo definido no Pitágoras: "( USINAGEM 0002 )" em vez de "( FURO X0.0 Y0.0 )"
             p.Program.FigureAtOrigin[1].Block = "( USINAGEM {Operation} )";
             return p;

@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using AutoEDM.Wedm;
 using AutoEDM.WireCam.Iso;
+using AutoEDM.WireCam.Toolpath;
+using AutoEDM.WireCam.Geometry;
 using AutoEDM.WireCam.Post;
 using Xunit;
 
@@ -82,8 +84,55 @@ namespace AutoEDM.Core.Tests
             AssertSameProgram("dois_furos_2d_2passadas.ISO", res);
         }
 
+        static WireCurve Line(double x0, double y0, double x1, double y1, double z)
+        {
+            return WireCurve.Line(new[] { x0, y0, z }, new[] { x1, y1, z });
+        }
+
         [Fact]
-        public void Punch_EntersFromTheStartHoleOutside_WithG41()
+        public void OpenProfile_15335211_Pin_IsThePitagorasProgram()
+        {
+            // o pino sem a linha da borda (y = -62): entrada 2 mm na direção da corda, H000 nas retas de entrada/saída, 1 passada
+            Func<double, double, double, double, WireCurve> l = (a, b, c, d) => Line(a, b, c, d, 20);
+            var arc = WireCurve.HorizontalArc(new[] { 0.0, 0, 20 }, 3, new[] { -3.0, 0, 20 }, new[] { 3.0, 0, 20 }, new[] { 0.0, -3, 20 });
+            var pin = new[]
+            {
+                l(-6.5, -62, -6.5, -59), l(-6.5, -59, -6, -59), l(-6, -59, -6, 0), l(-6, 0, -3, 0), arc,
+                l(3, 0, 6, 0), l(6, 0, 6, -59), l(6, -59, 6.5, -59), l(6.5, -59, 6.5, -62),
+            };
+            var res = WedmProgram.Generate(WedmContours.Build(pin), "PECA_WEDM.CUT01.par", null, PostProfile.Cut20Pitagoras(),
+                new DateTime(2026, 12, 4), passes: 1);
+            AssertSameProgram("perfil_aberto_pino.ISO", res);
+        }
+
+        [Fact]
+        public void OpenProfile_15335211_StraightCuts_GoAndComeBack_AsThePitagorasProgram()
+        {
+            // as duas primeiras retas da cut02 (x = 6,5 e 5,5, da borda y = 1 à borda y = -63): entrada de 0,01 mm, sem H000,
+            // 2 passadas, a 2ª volta com o lado trocado. Reta solta não diz o lado: aqui ele é dado, como o operador escolheu.
+            var profile = PostProfile.Cut20Pitagoras();
+            profile.Cut.OpenLeadLength = 0.01;
+            profile.Cut.OpenLeadWithoutOffset = false;
+            var figures = new[] { new { X = 6.5, Side = Compensation.Left }, new { X = 5.5, Side = Compensation.Right } }
+                .Select(c =>
+                {
+                    var seg = Segment.Line(new Point2(c.X, 1), new Point2(c.X, -63));
+                    var cut = new CutParameters
+                    {
+                        Side = c.Side, OpenLeadLength = 0.01, OpenLeadWithoutOffset = false,
+                        Passes = WedmProgram.PassList(profile.Cut.Passes, 2),
+                    };
+                    var path = WirePathBuilder.Build(new TwoPlaneContour(new[] { seg }, new[] { seg }, open: true), cut);
+                    return new WireFigure { Path = path, Open = true };
+                }).ToList();
+            var program = Cut20Post.Generate(figures, new WireJob { Title = "T", Created = DateTime.Now }, profile);
+            var text = profile.GetEncoding().GetString(IsoWriter.ToBytes(program, profile));
+            var diffs = IsoComparer.Compare(Golden("perfis_abertos_retos.ISO"), IsoReader.Parse(text));
+            Assert.True(diffs.Count == 0, string.Join("\n", diffs.Take(20)) + "\n---\n" + text);
+        }
+
+        [Fact]
+        public void Punch_EntersFromTheStartHoleOutside_CounterClockwise_WithG42()
         {
             var square = new[]
             {
@@ -93,8 +142,8 @@ namespace AutoEDM.Core.Tests
             };
             var res = WedmProgram.Generate(WedmContours.Build(square), "P.par", null, PostProfile.Cut20Pitagoras(), DateTime.Now);
             Assert.True(res.Ok, res.Message);
-            Assert.Contains("G41 H001", res.IsoText);
-            Assert.DoesNotContain("G42", res.IsoText);
+            Assert.Contains("G42 H001", res.IsoText);
+            Assert.DoesNotContain("G41", res.IsoText);
             Assert.Contains("G40 G00 X-3. Y5.", res.IsoText);
             // o fio fica fora do quadrado em todo o contorno
             var cutting = res.Check.Moves.Where(m => m.Compensated && m.Pass == 1).ToList();

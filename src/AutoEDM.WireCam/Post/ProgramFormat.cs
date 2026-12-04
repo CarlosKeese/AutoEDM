@@ -10,7 +10,7 @@ namespace AutoEDM.WireCam.Post
     ///
     /// Marcadores aceitos nos textos: {Title}, {SourcePath}, {Created}, {MainPlaneHeight}, {PartHeight}, {Operation},
     /// {StartX}, {StartY} (furo de partida da figura, 4 casas), {StartX1}, {StartY1} (1 casa, para o comentário do furo) e
-    /// {G40} ("G40 " só na 1ª figura, como o Pitágoras faz no G00 até o 1º furo).
+    /// {G40} ("G40 " só na 1ª figura, como o Pitágoras faz no G00 até o 1º furo) e {Figure} (número da figura, 4 dígitos).
     ///
     /// Programa com várias figuras (amostra 15335.203, 30 furos, 2026-11-28): prólogo; para cada figura
     /// <see cref="FigureTravel"/> (furo fora da origem) ou <see cref="FigureAtOrigin"/> (furo na origem, amostra 15335.109),
@@ -37,6 +37,9 @@ namespace AutoEDM.WireCam.Post
 
         /// <summary>Abertura da figura com o furo na origem do programa (sem deslocamento).</summary>
         public List<ProgramLine> FigureAtOrigin { get; set; } = new List<ProgramLine>();
+
+        /// <summary>Abertura de um perfil aberto: igual à do furo, mas com "( USINAGEM {Figure} )" (amostras 15335.211).</summary>
+        public List<ProgramLine> FigureTravelOpen { get; set; } = new List<ProgramLine>();
 
         /// <summary>Liga e desliga o modo de dois planos em volta das passadas de uma figura cônica (G61/G60 na amostra).</summary>
         public string TaperOn { get; set; }

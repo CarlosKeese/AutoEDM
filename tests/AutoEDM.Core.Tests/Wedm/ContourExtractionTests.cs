@@ -119,9 +119,10 @@ namespace AutoEDM.Core.Tests
             var open = Assert.Single(chain.Open);
             Assert.Equal(3, open.Count);
 
+            // contorno aberto agora é perfil aberto (corte a partir da borda da chapa), não erro
             var res = WedmContours.Build(curves);
-            Assert.False(res.Ok);
-            Assert.Contains("aberto", res.Message);
+            Assert.True(res.Ok, res.Message);
+            Assert.True(Assert.Single(res.Figures).Open);
         }
 
         [Fact]
@@ -265,7 +266,8 @@ namespace AutoEDM.Core.Tests
             Assert.True(res.Ok, res.Message);
             f = Assert.Single(res.Figures);
             Assert.True(f.Punch);
-            Assert.Equal(Compensation.Left, f.Side);
+            Assert.Equal(Compensation.Right, f.Side);   // macho: anti-horário com G42, como o corte externo da 15335.211
+            Assert.False(new Contour(f.Contour.Lower.Select(sg => (PlaneCurve)new LineCurve(sg.Start, sg.End)), true).Clockwise);
             Assert.Contains(res.Warnings, w => w.Contains("Macho"));
         }
 
@@ -281,6 +283,37 @@ namespace AutoEDM.Core.Tests
             // furo redondo sem círculo é o caso normal: sem aviso
             res = WedmContours.Build(new[] { Circle(0, 0, 4, 0) });
             Assert.DoesNotContain(res.Warnings, w => w.Contains("MATRIZ"));
+        }
+
+        /// <summary>O pino da 15335.211 cut01, sem a linha da borda da chapa (y = -62): perfil aberto.</summary>
+        static WireCurve[] Pin(double z)
+        {
+            return new[]
+            {
+                Line(-6.5, -62, -6.5, -59, z), Line(-6.5, -59, -6, -59, z), Line(-6, -59, -6, 0, z), Line(-6, 0, -3, 0, z),
+                Arc(0, 0, 3, 180, 360, z), Line(3, 0, 6, 0, z), Line(6, 0, 6, -59, z), Line(6, -59, 6.5, -59, z), Line(6.5, -59, 6.5, -62, z),
+            };
+        }
+
+        [Fact]
+        public void OpenChain_IsAnOpenProfile_CutCounterClockwiseAroundTheKeptArea()
+        {
+            var res = WedmContours.Build(Pin(20));
+            Assert.True(res.Ok, res.Message);
+            var f = Assert.Single(res.Figures);
+            Assert.True(f.Open);
+            Assert.True(f.Contour.Open);
+            // anti-horário em volta do pino: começa na ponta da direita (6,5; -62), sobe, contorna e desce pela esquerda
+            Assert.Equal(0, f.Contour.Lower[0].Start.DistanceTo(new Point2(6.5, -62)), 9);
+            Assert.Equal(0, f.Contour.Lower[f.Contour.Count - 1].End.DistanceTo(new Point2(-6.5, -62)), 9);
+        }
+
+        [Fact]
+        public void StraightOpenProfile_IsRefused_BecauseTheSideIsUnknown()
+        {
+            var res = WedmContours.Build(new[] { Line(6.5, 1, 6.5, -63, 20) });
+            Assert.False(res.Ok);
+            Assert.Contains("reto", res.Message);
         }
 
         [Fact]

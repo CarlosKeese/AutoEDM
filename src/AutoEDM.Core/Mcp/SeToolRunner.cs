@@ -216,8 +216,8 @@ namespace AutoEDM.Mcp
                 case "se_curvas_superficies": return SurfaceRimCurves(doc, captured);
                 case "se_exportar_perfis_wedm": return ExportWedm(doc, captured);
                 case "se_dxf_cnc": return DxfCnc(doc);
-                case "se_wedm_programa_plano": return WedmProgramReport(WedmProgram.Plan((object)doc), withText: true);
-                case "se_wedm_programa": return WedmProgramReport(WedmProgram.Write((object)doc), withText: false);
+                case "se_wedm_programa_plano": return WedmProgramReport(WedmProgram.Plan((object)doc, ReadInt(argsJson, "passadas", 2, 1, 9)), withText: true);
+                case "se_wedm_programa": return WedmProgramReport(WedmProgram.Write((object)doc, ReadInt(argsJson, "passadas", 2, 1, 9)), withText: false);
                 case "se_reconhecer_malha": return RecognizeMesh(doc, argsJson);
                 case "se_converter_malha": return MeshToSolid(app, doc, argsJson);
                 default:

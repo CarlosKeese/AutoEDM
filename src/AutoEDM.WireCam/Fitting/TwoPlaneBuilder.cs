@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using AutoEDM.WireCam.Geometry;
 
 namespace AutoEDM.WireCam.Fitting
@@ -37,6 +38,43 @@ namespace AutoEDM.WireCam.Fitting
     /// </summary>
     public static class TwoPlaneBuilder
     {
+        /// <summary>
+        /// Perfil aberto (corte de pino a partir da borda da chapa, amostra 15335.211 cut01): o Carlos desenha o perfil sem a
+        /// linha da borda (02/12). O lado sai da área que o perfil fecha com a corda entre as pontas: o perfil é percorrido com
+        /// essa área à ESQUERDA (anti-horário) e o fio à direita (G42), por fora — exatamente como o Pitágoras fez. Reta solta
+        /// (sem área) não diz o lado e é recusada. Base e topo casados elemento a elemento, na mesma ordem.
+        /// </summary>
+        public static TwoPlaneContour BuildOpen(Contour lower, Contour upper, TwoPlaneOptions options = null, TwoPlaneReport report = null)
+        {
+            var o = options ?? new TwoPlaneOptions();
+            var rep = report ?? new TwoPlaneReport();
+            lower = OrientOpen(lower, "base");
+            upper = OrientOpen(upper, "topo");
+            if (lower.Count != upper.Count)
+                throw new ArgumentException("O perfil aberto tem " + lower.Count + " elemento(s) na base (" + lower.Describe() + ") e " +
+                                            upper.Count + " no topo (" + upper.Describe() + ").");
+            var lo = new List<Segment>();
+            var up = new List<Segment>();
+            for (int i = 0; i < lower.Count; i++)
+                Pair(lower.Curves[i], upper.Curves[i], i + 1, o, rep, lo, up);
+            Merge(lo, up);
+            Join(lo, o.JoinTolerance, "base", open: true);
+            Join(up, o.JoinTolerance, "topo", open: true);
+            rep.Notes.Add("Perfil aberto: o fio passa por fora da área fechada pelo perfil e a corda entre as pontas.");
+            return new TwoPlaneContour(lo, up, open: true);
+        }
+
+        /// <summary>Anti-horário em volta da área perfil + corda; reta solta não tem lado.</summary>
+        static Contour OrientOpen(Contour c, string name)
+        {
+            double area = c.SignedArea;
+            double size = c.Polygon(16).Select(p => p.DistanceTo(c.Start)).Max();
+            if (Math.Abs(area) <= 1e-6 * Math.Max(1, size * size))
+                throw new ArgumentException("Perfil aberto reto (" + name + ", de " + c.Start + " a " + c.End + "): uma reta solta não diz de " +
+                                            "que lado o fio passa. Desenhe o perfil inteiro da peça a manter (sem a linha da borda da chapa).");
+            return area > 0 ? c : c.Reversed();
+        }
+
         public static TwoPlaneContour Build(Contour lower, Contour upper, TwoPlaneOptions options = null, TwoPlaneReport report = null)
         {
             var o = options ?? new TwoPlaneOptions();
@@ -207,9 +245,9 @@ namespace AutoEDM.WireCam.Fitting
         }
 
         /// <summary>Une as pontas consecutivas no ponto médio (folgas de leitura do SE, ~1e-5 mm).</summary>
-        static void Join(List<Segment> plane, double tolerance, string name)
+        static void Join(List<Segment> plane, double tolerance, string name, bool open = false)
         {
-            for (int i = 0; i < plane.Count; i++)
+            for (int i = 0; i < (open ? plane.Count - 1 : plane.Count); i++)
             {
                 var a = plane[i];
                 var b = plane[(i + 1) % plane.Count];

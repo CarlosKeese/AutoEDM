@@ -13,12 +13,18 @@ namespace AutoEDM.Wedm
         public TwoPlaneContour Contour { get; set; }
         /// <summary>Furo de partida (coordenadas da peça).</summary>
         public Point2 Start { get; set; }
-        /// <summary>Macho: o furo fica FORA da figura e o fio corta por fora (G41, hipótese até haver amostra de punção).</summary>
+        /// <summary>
+        /// Macho: o furo fica FORA da figura e o fio corta por fora. Anti-horário com G42, a convenção do Pitágoras no corte
+        /// externo da 15335.211 (perfil aberto); macho FECHADO ainda sem amostra.
+        /// </summary>
         public bool Punch { get; set; }
+        /// <summary>Perfil aberto (corte a partir da borda da chapa): entra e sai além das pontas, sem furo nem ponte.</summary>
+        public bool Open { get; set; }
         /// <summary>O furo veio de um círculo desenhado na peça de corte (senão é o centro de área da figura).</summary>
         public bool StartFromCircle { get; set; }
         public TwoPlaneReport Report { get; set; }
-        public Compensation Side { get { return Punch ? Compensation.Left : Compensation.Right; } }
+        /// <summary>Sempre à direita (G42), como em todas as amostras com material a manter: o sentido decide o lado.</summary>
+        public Compensation Side { get { return Compensation.Right; } }
     }
 
     /// <summary>Figuras de dois planos tiradas das curvas de perfil da peça de corte, prontas para o gerador de caminho.</summary>
@@ -57,8 +63,12 @@ namespace AutoEDM.Wedm
             string s = TwoPlane
                 ? string.Format(inv, "Plano principal Z {0:0.###}, plano de cima Z {1:0.###} (altura {2:0.###} mm)", LowerZ, UpperZ, Height)
                 : string.Format(inv, "Corte reto (2D) em Z {0:0.###}", LowerZ);
+            int open = Figures.Count(f => f.Open);
+            var kinds = new List<string>();
+            if (punches > 0) kinds.Add($"{punches} macho(s)");
+            if (open > 0) kinds.Add($"{open} perfil(is) aberto(s)");
             s += string.Format(inv, "; {0} figura(s){1}, {2} elemento(s) por plano", Figures.Count,
-                punches == 0 ? "" : $" ({punches} macho(s))", Figures.Sum(f => f.Contour.Count));
+                kinds.Count == 0 ? "" : " (" + string.Join(", ", kinds) + ")", Figures.Sum(f => f.Contour.Count));
             int fitted = Figures.Sum(f => f.Report.Fit.Curves);
             if (fitted > 0)
                 s += string.Format(inv, "; {0} curva(s) livre(s) ajustada(s), desvio máx. {1:0.####} mm",
@@ -101,15 +111,17 @@ namespace AutoEDM.Wedm
             res.LowerZ = lowLevel.Z;
             res.UpperZ = highLevel.Z;
 
-            List<Contour> baseFigures, topFigures, starts, topStarts;
+            List<Contour> baseFigures, topFigures, starts, topStarts, baseOpen, topOpen;
             try
             {
-                Split(Closed(lowLevel, opt.JoinTolerance), out baseFigures, out starts);
-                if (levels.Count == 1) topFigures = baseFigures;
-                else Split(Closed(highLevel, opt.JoinTolerance), out topFigures, out topStarts);
+                Split(Chains(lowLevel, opt.JoinTolerance, out baseOpen), out baseFigures, out starts);
+                if (levels.Count == 1) { topFigures = baseFigures; topOpen = baseOpen; }
+                else Split(Chains(highLevel, opt.JoinTolerance, out topOpen), out topFigures, out topStarts);
             }
             catch (ArgumentException ex) { return Fail(res, ex.Message); }
 
+            if (baseOpen.Count != topOpen.Count)
+                return Fail(res, $"A base (Z = {lowLevel.Label}) tem {baseOpen.Count} perfil(is) aberto(s) e o topo (Z = {highLevel.Label}) {topOpen.Count}.");
             if (baseFigures.Count != topFigures.Count)
                 return Fail(res, $"A base (Z = {lowLevel.Label}) tem {baseFigures.Count} figura(s) e o topo (Z = {highLevel.Label}) " +
                                  $"{topFigures.Count}. Cada figura precisa estar nos dois níveis.");
@@ -176,8 +188,27 @@ namespace AutoEDM.Wedm
                                          "(por dentro), partindo do centro. Se for corte externo (macho), desenhe um círculo até " +
                                          $"Ø{MaxStartHoleDiameter:0.#} FORA da figura, onde o fio entra.");
                 }
-                try { fig.Contour = TwoPlaneBuilder.Build(b, pair.Value, opt, fig.Report); }
-                catch (ArgumentException ex) { return Fail(res, (pairs.Count > 1 ? $"Figura {index}: " : "") + ex.Message); }
+                // macho: anti-horário com G42 (o fio à direita do avanço fica por fora), como o Pitágoras faz por fora
+                var figOpt = fig.Punch
+                    ? new TwoPlaneOptions { FitTolerance = opt.FitTolerance, JoinTolerance = opt.JoinTolerance, Clockwise = false, CircleEntryAngleDeg = opt.CircleEntryAngleDeg }
+                    : opt;
+                try { fig.Contour = TwoPlaneBuilder.Build(b, pair.Value, figOpt, fig.Report); }
+                catch (ArgumentException ex) { return Fail(res, (pairs.Count + baseOpen.Count > 1 ? $"Figura {index}: " : "") + ex.Message); }
+                figures.Add(fig);
+            }
+
+            // perfis abertos: cada um com o do topo de centro mais perto; a 1ª ponta (depois de orientado) é a partida
+            var freeOpen = new List<Contour>(topOpen);
+            foreach (var b in baseOpen)
+            {
+                index++;
+                var cb = b.Centroid;
+                var t = freeOpen.OrderBy(x => x.Centroid.DistanceTo(cb)).First();
+                freeOpen.Remove(t);
+                var fig = new WedmFigure { Report = new TwoPlaneReport(), Open = true };
+                try { fig.Contour = TwoPlaneBuilder.BuildOpen(b, t, opt, fig.Report); }
+                catch (ArgumentException ex) { return Fail(res, (pairs.Count + baseOpen.Count > 1 ? $"Figura {index}: " : "") + ex.Message); }
+                fig.Start = fig.Contour.Lower[0].Start;
                 figures.Add(fig);
             }
 
@@ -195,21 +226,21 @@ namespace AutoEDM.Wedm
             if (levels.Count == 1)
                 res.Warnings.Add($"Um nível só (Z = {lowLevel.Label}): corte reto (2D).");
             if (res.Figures.Any(f => f.Punch))
-                res.Warnings.Add("Macho (furo fora da figura): G41 e sentido horário são hipótese até haver um programa de punção do Pitágoras para comparar.");
+                res.Warnings.Add("Macho fechado (furo fora da figura): anti-horário com G42 como o corte externo da 15335.211, mas ainda sem um programa de punção fechada do Pitágoras para comparar.");
             res.Ok = true;
             return res;
         }
 
-        /// <summary>Contornos fechados do nível; contorno aberto é recusado com as pontas soltas.</summary>
-        static List<Contour> Closed(WedmLevel level, double tolerance)
+        /// <summary>
+        /// Contornos do nível: os fechados (devolvidos) e os abertos (<paramref name="open"/>). Contorno aberto é PERFIL ABERTO
+        /// (Carlos, 02/12: o perfil do corte a partir da borda da chapa é desenhado sem a linha da borda).
+        /// </summary>
+        static List<Contour> Chains(WedmLevel level, double tolerance, out List<Contour> open)
         {
             var chain = ContourChainer.Chain(level.Curves.Select(ToPlaneCurve), tolerance);
-            if (chain.Open.Count > 0)
-                throw new ArgumentException($"Nível Z = {level.Label}: {chain.Open.Count} contorno(s) aberto(s). Pontas soltas: " +
-                                            string.Join("; ", chain.Open.Select(c => c.Start + " e " + c.End)) +
-                                            $" (encadeamento com folga de até {tolerance} mm). Feche o perfil no modelo.");
-            if (chain.Closed.Count == 0)
-                throw new ArgumentException($"Nível Z = {level.Label}: nenhum contorno fechado.");
+            open = chain.Open;
+            if (chain.Closed.Count == 0 && chain.Open.Count == 0)
+                throw new ArgumentException($"Nível Z = {level.Label}: nenhum contorno.");
             return chain.Closed;
         }
 
@@ -229,7 +260,7 @@ namespace AutoEDM.Wedm
                 if (small && !holdsSomething) starts.Add(c);
                 else figures.Add(c);
             }
-            if (figures.Count == 0)
+            if (figures.Count == 0 && closed.Count > 0)
             {
                 figures.AddRange(starts);
                 starts.Clear();

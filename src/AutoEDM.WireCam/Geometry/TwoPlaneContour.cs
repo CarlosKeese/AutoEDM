@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -14,12 +14,19 @@ namespace AutoEDM.WireCam.Geometry
     {
         public const double ClosureTolerance = 1e-6;
 
-        public TwoPlaneContour(IEnumerable<Segment> lower, IEnumerable<Segment> upper)
+        public TwoPlaneContour(IEnumerable<Segment> lower, IEnumerable<Segment> upper) : this(lower, upper, false) { }
+
+        /// <summary><paramref name="open"/> = perfil aberto (corte a partir da borda da chapa): as pontas não se ligam.</summary>
+        public TwoPlaneContour(IEnumerable<Segment> lower, IEnumerable<Segment> upper, bool open)
         {
+            Open = open;
             Lower = lower.Select(s => s.Clone()).ToList();
             Upper = upper.Select(s => s.Clone()).ToList();
             Validate();
         }
+
+        /// <summary>Perfil aberto: começa numa ponta e termina na outra (amostras 15335.211, "Perfil Aberto" do Pitágoras).</summary>
+        public bool Open { get; }
 
         public List<Segment> Lower { get; }
         public List<Segment> Upper { get; }
@@ -57,13 +64,13 @@ namespace AutoEDM.WireCam.Geometry
                 if (Lower[i].Kind == SegmentKind.Rapid)
                     throw new ArgumentException("Elemento " + (i + 1) + ": movimento rápido não faz parte de um contorno.");
             }
-            CheckChain(Lower, "base");
-            CheckChain(Upper, "topo");
+            CheckChain(Lower, "base", Open);
+            CheckChain(Upper, "topo", Open);
         }
 
-        static void CheckChain(List<Segment> plane, string name)
+        static void CheckChain(List<Segment> plane, string name, bool open)
         {
-            for (int i = 0; i < plane.Count; i++)
+            for (int i = 0; i < (open ? plane.Count - 1 : plane.Count); i++)
             {
                 var next = plane[(i + 1) % plane.Count];
                 if (plane[i].End.DistanceTo(next.Start) > ClosureTolerance)

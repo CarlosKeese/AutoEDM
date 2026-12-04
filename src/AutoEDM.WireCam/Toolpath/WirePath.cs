@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AutoEDM.WireCam.Geometry;
 
 namespace AutoEDM.WireCam.Toolpath
@@ -31,6 +31,9 @@ namespace AutoEDM.WireCam.Toolpath
 
         /// <summary>Índice em <see cref="Contour"/> onde a ponte começa, ou -1 se a passada não para na ponte.</summary>
         public int BridgeStart { get; set; } = -1;
+
+        /// <summary>Perfil aberto com a entrada e a saída sem offset: G4x H000 na entrada e G40 H000 no fim (15335.211 cut01).</summary>
+        public bool LeadWithoutOffset { get; set; }
     }
 
     /// <summary>O caminho completo do fio, antes do pós: independe do formato da máquina.</summary>

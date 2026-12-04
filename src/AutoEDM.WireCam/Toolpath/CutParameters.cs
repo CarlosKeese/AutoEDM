@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AutoEDM.WireCam.Geometry;
 
 namespace AutoEDM.WireCam.Toolpath
@@ -27,6 +27,18 @@ namespace AutoEDM.WireCam.Toolpath
         /// como na amostra). Hipótese: limite do controle ou costume do Pitágoras.
         /// </summary>
         public double MaxArcSweepDegrees { get; set; } = 180;
+
+        /// <summary>
+        /// Em quantas partes a volta inteira sai: 4 (quartos) nas amostras 2D 15335.201/203 e 15405.203; a 15335.109 veio em 2.
+        /// Arco que não é volta inteira fica inteiro até <see cref="MaxArcSweepDegrees"/> (a 15335.211 tem um de 180°).
+        /// </summary>
+        public int FullCircleParts { get; set; } = 4;
+
+        /// <summary>Perfil aberto: entrada e saída na direção da corda, além de cada ponta (mm). 2 na 15335.211 cut01, 0,01 na cut02.</summary>
+        public double OpenLeadLength { get; set; } = 2.0;
+
+        /// <summary>Perfil aberto: as retas de entrada e saída sem offset (H000), como a 15335.211 cut01; a cut02 entra já com H00n.</summary>
+        public bool OpenLeadWithoutOffset { get; set; } = true;
 
         public List<PassParameters> Passes { get; set; } = new List<PassParameters>
         {

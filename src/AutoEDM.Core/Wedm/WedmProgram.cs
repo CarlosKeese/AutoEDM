@@ -81,7 +81,8 @@ namespace AutoEDM.Wedm
         /// Monta o programa a partir das figuras já extraídas. Lógica pura. Coordenadas absolutas da peça, como o Pitágoras
         /// grava (amostras 15335.201/203): cada figura vai ao seu furo e refaz o G92 lá; furo na origem, sem deslocamento.
         /// </summary>
-        public static WedmProgramResult Generate(WedmContourResult contour, string partName, string partPath, PostProfile profile, DateTime now)
+        public static WedmProgramResult Generate(WedmContourResult contour, string partName, string partPath, PostProfile profile, DateTime now,
+            int? passes = null)
         {
             var res = new WedmProgramResult { Contour = contour, PartName = partName, PartPath = partPath };
             if (contour == null || !contour.Ok)
@@ -98,9 +99,11 @@ namespace AutoEDM.Wedm
                     {
                         StartX = f.Start.X, StartY = f.Start.Y, Side = f.Side,
                         LeadRadius = cut.LeadRadius, BridgeLength = cut.BridgeLength,
-                        MaxArcSweepDegrees = cut.MaxArcSweepDegrees, Passes = cut.Passes,
+                        MaxArcSweepDegrees = cut.MaxArcSweepDegrees, FullCircleParts = cut.FullCircleParts,
+                        OpenLeadLength = cut.OpenLeadLength, OpenLeadWithoutOffset = cut.OpenLeadWithoutOffset,
+                        Passes = PassList(cut.Passes, passes),
                     };
-                    figures.Add(new WireFigure { Path = WirePathBuilder.Build(f.Contour, mine), TwoPlane = contour.TwoPlane });
+                    figures.Add(new WireFigure { Path = WirePathBuilder.Build(f.Contour, mine), TwoPlane = contour.TwoPlane, Open = f.Open });
                 }
                 var job = new WireJob
                 {
@@ -125,17 +128,31 @@ namespace AutoEDM.Wedm
             return res;
         }
 
+        /// <summary>
+        /// As <paramref name="count"/> primeiras passadas do perfil; a mais, Cn/Hn em sequência. O número de passadas é escolha
+        /// por peça (1 na 15335.211 cut01, 2 nas 2D, 3 na 109), perguntado no botão.
+        /// </summary>
+        public static List<PassParameters> PassList(List<PassParameters> profilePasses, int? count)
+        {
+            var list = new List<PassParameters>(profilePasses ?? new List<PassParameters>());
+            if (!count.HasValue) return list;
+            if (count.Value < 1) throw new ArgumentException("O programa precisa de pelo menos uma passada.");
+            while (list.Count > count.Value) list.RemoveAt(list.Count - 1);
+            while (list.Count < count.Value) list.Add(new PassParameters { Condition = list.Count + 1, Offset = list.Count + 1, Bridge = list.Count == 0 });
+            return list;
+        }
+
         /// <summary>"3 figuras: (59; -15) matriz, (10; 2) macho" — para as mensagens.</summary>
         public static string DescribeStarts(WedmContourResult contour)
         {
             if (contour == null || contour.Figures.Count == 0) return "";
-            return string.Join(", ", contour.Figures.Select(f => f.Start + (f.Punch ? " macho" : " matriz")));
+            return string.Join(", ", contour.Figures.Select(f => f.Start + (f.Open ? " perfil aberto" : f.Punch ? " macho" : " matriz")));
         }
 
         // ------------------------------------------------------------------ COM
 
         /// <summary>Lê a peça de corte e monta o programa, SEM gravar.</summary>
-        public static WedmProgramResult Plan(object doc)
+        public static WedmProgramResult Plan(object doc, int? passes = null)
         {
             string why;
             object part = ResolveCutPart(doc, out why);
@@ -149,7 +166,7 @@ namespace AutoEDM.Wedm
             WedmContourResult contour = WedmContourExtractor.Extract(part);
             string source;
             PostProfile profile = LoadProfile(out source);
-            var res = Generate(contour, name, full, profile, DateTime.Now);
+            var res = Generate(contour, name, full, profile, DateTime.Now, passes);
             res.ProfileSource = source;
             if (!string.IsNullOrWhiteSpace(full) && File.Exists(full))
                 res.IsoPath = Path.Combine(Path.GetDirectoryName(full), IsoFileName(full));
@@ -162,9 +179,9 @@ namespace AutoEDM.Wedm
         }
 
         /// <summary>Lê, monta e grava o .ISO ao lado do .par.</summary>
-        public static WedmProgramResult Write(object doc)
+        public static WedmProgramResult Write(object doc, int? passes = null)
         {
-            var res = Plan(doc);
+            var res = Plan(doc, passes);
             if (!res.Ok) return res;
             if (res.IsoPath == null) return Fail(res, "Salve a peça de corte (.par) antes: o programa é gravado ao lado dela.");
             res.Replaced = File.Exists(res.IsoPath);

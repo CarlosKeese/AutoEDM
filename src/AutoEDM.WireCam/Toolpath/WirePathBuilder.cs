@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using AutoEDM.WireCam.Geometry;
@@ -26,8 +26,9 @@ namespace AutoEDM.WireCam.Toolpath
             if (cut.Passes == null || cut.Passes.Count == 0)
                 throw new ArgumentException("Nenhuma passada.");
 
-            var lower = SplitLongArcs(contour.Lower, cut.MaxArcSweepDegrees);
-            var upper = SplitLongArcs(contour.Upper, cut.MaxArcSweepDegrees);
+            if (contour.Open) return BuildOpen(contour, cut);
+            var lower = SplitLongArcs(contour.Lower, cut.MaxArcSweepDegrees, cut.FullCircleParts);
+            var upper = SplitLongArcs(contour.Upper, cut.MaxArcSweepDegrees, cut.FullCircleParts);
 
             int bridgeStart = cut.BridgeLength > 0 ? SplitBridge(lower, upper, cut.BridgeLength) : -1;
 
@@ -49,16 +50,82 @@ namespace AutoEDM.WireCam.Toolpath
             return path;
         }
 
-        static List<Segment> SplitLongArcs(List<Segment> plane, double maxSweepDeg)
+        /// <summary>
+        /// Perfil aberto (amostras 15335.211): entra pela borda na direção da corda (de uma ponta à outra), corta da 1ª ponta à
+        /// última e sai além dela; sem ponte. A passada seguinte volta no sentido contrário, do lado trocado (G41 ↔ G42), a
+        /// partir de onde a anterior terminou — o fio continua do mesmo lado do material.
+        /// </summary>
+        public static WirePath BuildOpen(TwoPlaneContour contour, CutParameters cut)
+        {
+            if (cut.Side == Compensation.None)
+                throw new ArgumentException("O corte precisa de um lado de compensação (G41/G42).");
+            if (cut.Passes == null || cut.Passes.Count == 0)
+                throw new ArgumentException("Nenhuma passada.");
+            if (cut.OpenLeadLength <= 0)
+                throw new ArgumentException("A entrada do perfil aberto precisa de comprimento positivo.");
+
+            var lower = SplitLongArcs(contour.Lower, cut.MaxArcSweepDegrees, cut.FullCircleParts);
+            var upper = SplitLongArcs(contour.Upper, cut.MaxArcSweepDegrees, cut.FullCircleParts);
+            Point2 lowerIn, lowerOut, upperIn, upperOut;
+            OpenLeads(lower, cut.OpenLeadLength, out lowerIn, out lowerOut);
+            OpenLeads(upper, cut.OpenLeadLength, out upperIn, out upperOut);
+
+            var path = new WirePath { Start = lowerIn };
+            for (int p = 0; p < cut.Passes.Count; p++)
+            {
+                bool forward = p % 2 == 0;
+                var side = forward ? cut.Side : (cut.Side == Compensation.Right ? Compensation.Left : Compensation.Right);
+                var pass = new WirePass { Parameters = cut.Passes[p], Side = side, LeadWithoutOffset = cut.OpenLeadWithoutOffset };
+                int n = lower.Count;
+                if (forward)
+                {
+                    pass.LeadIn.Add(new WireMove(Segment.Line(lowerIn, lower[0].Start), Segment.Line(upperIn, upper[0].Start)));
+                    for (int i = 0; i < n; i++)
+                        pass.Contour.Add(new WireMove(lower[i].Clone(), upper[i].Clone()));
+                    pass.Return = new WireMove(Segment.Line(lower[n - 1].End, lowerOut), Segment.Line(upper[n - 1].End, upperOut));
+                }
+                else
+                {
+                    pass.LeadIn.Add(new WireMove(Segment.Line(lowerOut, lower[n - 1].End), Segment.Line(upperOut, upper[n - 1].End)));
+                    for (int i = n - 1; i >= 0; i--)
+                        pass.Contour.Add(new WireMove(Reverse(lower[i]), Reverse(upper[i])));
+                    pass.Return = new WireMove(Segment.Line(lower[0].Start, lowerIn), Segment.Line(upper[0].Start, upperIn));
+                }
+                path.Passes.Add(pass);
+            }
+            return path;
+        }
+
+        /// <summary>Pontos de entrada e saída: cada ponta prolongada na direção da corda, para fora.</summary>
+        static void OpenLeads(List<Segment> plane, double length, out Point2 leadIn, out Point2 leadOut)
+        {
+            var first = plane[0].Start;
+            var last = plane[plane.Count - 1].End;
+            var chord = last - first;
+            if (chord.Length < 1e-9)
+                throw new ArgumentException("Perfil aberto com as pontas no mesmo lugar: é um contorno fechado.");
+            var dir = chord.Normalized();
+            leadIn = first - dir * length;
+            leadOut = last + dir * length;
+        }
+
+        static Segment Reverse(Segment s)
+        {
+            if (!s.IsArc) return Segment.Line(s.End, s.Start);
+            return Segment.Arc(s.End, s.Start, s.Center, !s.Clockwise);
+        }
+
+        static List<Segment> SplitLongArcs(List<Segment> plane, double maxSweepDeg, int fullCircleParts)
         {
             double max = maxSweepDeg * Math.PI / 180 + 1e-9;
             var result = new List<Segment>();
             foreach (var s in plane)
             {
-                if (s.IsArc && s.Sweep > max)
+                bool full = s.IsArc && s.Sweep >= 2 * Math.PI - 1e-9;
+                if (s.IsArc && (s.Sweep > max || (full && fullCircleParts > 1)))
                 {
                     // a decisão vem do ângulo, igual nos dois planos casados: base e topo dividem juntos
-                    int parts = (int)Math.Ceiling(s.Sweep / max);
+                    int parts = full && fullCircleParts > 1 ? fullCircleParts : (int)Math.Ceiling(s.Sweep / max);
                     var rest = s.Clone();
                     for (int k = parts; k > 1; k--)
                     {

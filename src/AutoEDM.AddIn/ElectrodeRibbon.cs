@@ -1113,7 +1113,9 @@ namespace AutoEDM.AddIn
             const string title = "AutoEDM — Programa CUT 20";
             Run(CmdProgramaCut20, (connector, doc, p) =>
             {
-                WedmProgramResult plan = WedmProgram.Plan((object)doc);
+                int? passes = PassCountDialog.Ask();
+                if (passes == null) return;
+                WedmProgramResult plan = WedmProgram.Plan((object)doc, passes);
                 if (!plan.Ok)
                 {
                     MessageBox.Show(plan.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1130,7 +1132,7 @@ namespace AutoEDM.AddIn
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                     return;
 
-                WedmProgramResult r = WedmProgram.Write((object)doc);
+                WedmProgramResult r = WedmProgram.Write((object)doc, passes);
                 if (!r.Ok)
                 {
                     MessageBox.Show(r.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);

@@ -44,6 +44,16 @@
       { "Block": "G92 X{StartX} Y{StartY}" }
     ],
     // furo na origem: só o comentário do furo (15405.203); a 15335.109, sem furo definido, tinha "( USINAGEM 0002 )"
+    // perfil aberto (15335.211): como o furo, mas numerado como usinagem
+    "FigureTravelOpen": [
+      { "Comment": "----------------------------------------------" },
+      { "Block": "M50" },
+      { "Block": "{G40}G00 X{StartX} Y{StartY}" },
+      { "Block": "M60" },
+      { "Comment": "----------------------------------------------" },
+      { "Block": "( USINAGEM {Figure} )" },
+      { "Block": "G92 X{StartX} Y{StartY}" }
+    ],
     "FigureAtOrigin": [
       { "Comment": "----------------------------------------------" },
       { "Block": "( FURO X{StartX1} Y{StartY1} )" }
@@ -60,12 +70,17 @@
   },
 
   // Padrões de corte das amostras: entrada R0,5, ponte de 1 mm no plano maior, 3 passadas. O Pitágoras guarda os
-  // elementos do CAD (a 15335.109 veio em meias-voltas, a 15335.201/203 em quartos); aqui o arco é dividido a cada 90°.
+  // elementos do CAD (a 15335.109 veio em meias-voltas, as 2D em quartos, a 15335.211 tem um arco de 180° inteiro): aqui a
+  // volta inteira sai em 4 e os outros arcos ficam inteiros até 180°. Perfil aberto: entrada/saída de 2 mm na direção da
+  // corda, sem offset (H000), como a 15335.211 cut01.
   "Cut": {
     "Side": "Right",
     "LeadRadius": 0.5,
     "BridgeLength": 1.0,
-    "MaxArcSweepDegrees": 90,
+    "MaxArcSweepDegrees": 180,
+    "FullCircleParts": 4,
+    "OpenLeadLength": 2.0,
+    "OpenLeadWithoutOffset": true,
     "Passes": [
       { "Condition": 1, "Offset": 1, "Bridge": true },
       { "Condition": 2, "Offset": 2 },
