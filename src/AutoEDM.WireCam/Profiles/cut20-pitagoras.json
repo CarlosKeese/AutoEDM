@@ -43,9 +43,10 @@
       { "Block": "( FURO X{StartX1} Y{StartY1} )" },
       { "Block": "G92 X{StartX} Y{StartY}" }
     ],
+    // furo na origem: só o comentário do furo (15405.203); a 15335.109, sem furo definido, tinha "( USINAGEM 0002 )"
     "FigureAtOrigin": [
       { "Comment": "----------------------------------------------" },
-      { "Block": "( USINAGEM {Operation} )" }
+      { "Block": "( FURO X{StartX1} Y{StartY1} )" }
     ],
     "TaperOn": "G61",
     "TaperOff": "G60",

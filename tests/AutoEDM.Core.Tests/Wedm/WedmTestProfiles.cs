@@ -1,4 +1,4 @@
-using AutoEDM.WireCam.Fitting;
+﻿using AutoEDM.WireCam.Fitting;
 using AutoEDM.WireCam.Post;
 
 namespace AutoEDM.Core.Tests
@@ -10,11 +10,13 @@ namespace AutoEDM.Core.Tests
     /// </summary>
     internal static class WedmTestProfiles
     {
-        /// <summary>Meias-voltas, como o CAD da 15335.109.</summary>
+        /// <summary>Meias-voltas e a usinagem sem furo, como a 15335.109.</summary>
         public static PostProfile Sample109()
         {
             var p = PostProfile.Cut20Pitagoras();
             p.Cut.MaxArcSweepDegrees = 180;
+            // a 109 não tinha furo definido no Pitágoras: "( USINAGEM 0002 )" em vez de "( FURO X0.0 Y0.0 )"
+            p.Program.FigureAtOrigin[1].Block = "( USINAGEM {Operation} )";
             return p;
         }
 

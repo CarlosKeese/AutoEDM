@@ -60,6 +60,9 @@ em todos. Fatos do 2D:
   na 1ª), `M60`, separador, `( FURO X.x Y.y )`, `G92 X Y`, passadas. Fim: `M50`, `M02`.
 - Furo no centro do círculo, entrada a 0°, círculo em quartos (os elementos do CAD), ponte de 1 mm, 2 passadas.
 - A ordem das 30 figuras é a do usuário no Pitágoras (nem a do CAD nem a do vizinho mais próximo).
+- **15405.203** (programa do operador, 04/12): matriz 2D R6,7575 com o furo **na origem**: sem `M50`/`G00`/`M60`, só
+  `( FURO X0.0 Y0.0 )` depois do separador. A 15335.109, sem furo definido no Pitágoras, tinha `( USINAGEM 0002 )`.
+  O AutoEDM sempre escreve `FURO` (golden `furo_2d_na_origem.ISO`, igual). Ainda **não há amostra de macho**.
 
 ### Hipóteses (não implementar como regra sem resposta)
 - `G61`/`G60`: liga/desliga o modo de dois planos (cônico).

@@ -63,6 +63,16 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void Straight_15405203_HoleAtTheOrigin_IsThePitagorasProgram()
+        {
+            // furo R6,7575 na origem (programa do operador, 2026-12-04): sem M50/G00/M60, só "( FURO X0.0 Y0.0 )"
+            var contour = WedmContours.Build(new[] { Circle(0, 0, 6.7575, 30) });
+            var res = WedmProgram.Generate(contour, "PECA_WEDM.CUT01.par", null, WedmTestProfiles.TwoPasses(), new DateTime(2026, 12, 4));
+            AssertSameProgram("furo_2d_na_origem.ISO", res);
+            Assert.Contains("( FURO X0.0 Y0.0 )", res.IsoText);
+        }
+
+        [Fact]
         public void Straight_15335203_TwoHoles_IsThePitagorasProgram()
         {
             // as duas primeiras das 30 figuras da 15335.203, na ordem do Pitágoras (que é a do vizinho mais próximo aqui)

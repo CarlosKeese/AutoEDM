@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -158,6 +158,14 @@ namespace AutoEDM.WireCam.Post
             return IsoReader.ParseBlockText(text);
         }
 
+        /// <summary>Uma casa, sem "-0.0" (o centro calculado pode sair -1e-16).</summary>
+        static string OneDecimal(double v)
+        {
+            double r = Math.Round(v, 1, MidpointRounding.AwayFromZero);
+            if (r == 0) r = 0;
+            return r.ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
         static string Fill(string template, WireJob job, WirePath path, bool firstFigure, ProgramFormat fmt, PostProfile profile)
         {
             var inv = CultureInfo.InvariantCulture;
@@ -168,8 +176,8 @@ namespace AutoEDM.WireCam.Post
                 .Replace("{MainPlaneHeight}", job.MainPlaneHeight.ToString(fmt.HeightFormat, inv))
                 .Replace("{PartHeight}", job.PartHeight.ToString(fmt.HeightFormat, inv))
                 .Replace("{Operation}", job.Operation.ToString(fmt.OperationFormat, inv))
-                .Replace("{StartX1}", path.Start.X.ToString("0.0", inv))
-                .Replace("{StartY1}", path.Start.Y.ToString("0.0", inv))
+                .Replace("{StartX1}", OneDecimal(path.Start.X))
+                .Replace("{StartY1}", OneDecimal(path.Start.Y))
                 .Replace("{StartX}", IsoNumber.FormatDecimal(path.Start.X, profile.Decimals))
                 .Replace("{StartY}", IsoNumber.FormatDecimal(path.Start.Y, profile.Decimals))
                 .Replace("{G40}", firstFigure ? "G40 " : "");
