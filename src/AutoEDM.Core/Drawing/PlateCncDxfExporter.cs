@@ -411,8 +411,19 @@ namespace AutoEDM.Drawing
             return r;
         }
 
-        private static string ReadProperty(dynamic doc, string set, string name)
+        internal static string ReadProperty(dynamic doc, string set, string name)
         {
+            dynamic pr = FindProperty(doc, set, name);
+            return pr == null ? null : Convert.ToString(pr.Value);
+        }
+
+        /// <summary>
+        /// A propriedade pelo nome — aceita nomes alternativos separados por '|' porque alguns vêm
+        /// traduzidos pela SE ("Título" na SE em português, "Title" em inglês). Null se não existir.
+        /// </summary>
+        internal static object FindProperty(dynamic doc, string set, string names)
+        {
+            string[] alt = names.Split('|');
             dynamic sets = doc.Properties;
             int ns = sets.Count;
             for (int i = 1; i <= ns; i++)
@@ -423,10 +434,37 @@ namespace AutoEDM.Drawing
                 for (int j = 1; j <= np; j++)
                 {
                     dynamic pr = s.Item(j);
-                    if ((string)pr.Name == name) return Convert.ToString(pr.Value);
+                    string n = null;
+                    try { n = (string)pr.Name; } catch { }
+                    if (n != null && alt.Contains(n)) return (object)pr;
                 }
             }
             return null;
+        }
+
+        /// <summary>Grava a propriedade (só no documento aberto: ele fica alterado, sem salvar).</summary>
+        internal static bool WriteProperty(dynamic doc, string set, string names, string value)
+        {
+            string[] alt = names.Split('|');
+            dynamic sets = doc.Properties;
+            int ns = sets.Count;
+            for (int i = 1; i <= ns; i++)
+            {
+                dynamic s = sets.Item(i);
+                if ((string)s.Name != set) continue;
+                int np = s.Count;
+                for (int j = 1; j <= np; j++)
+                {
+                    dynamic pr = s.Item(j);
+                    string n = null;
+                    try { n = (string)pr.Name; } catch { }
+                    if (n == null || !alt.Contains(n)) continue;
+                    pr.Value = value;
+                    s.Save();
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static double Dot(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -52,13 +52,50 @@ namespace AutoEDM.Drawing
             return (backSide ? "CANAL_VERSO_PROF_" : "CANAL_PROF_") + d + "MM";
         }
 
-        /// <summary>Material como vai no nome do arquivo: "PC" vira "POLICARBONATO"; vazio vira "SEM MATERIAL".</summary>
-        public static string MaterialName(string material)
+        /// <summary>
+        /// Material como vai no nome do arquivo: o nome em português de <see cref="MaterialLabel"/>, sem
+        /// acento ("PC" → "POLICARBONATO", "Acrylic, high impact grade" → "ACRILICO"); vazio → "SEM MATERIAL".
+        /// </summary>
+        public static string MaterialName(string material) => RemoveAccents(MaterialLabel(material));
+
+        /// <summary>
+        /// Nome do material em português, como no título da peça e nas notas do desenho ("ACRÍLICO",
+        /// "POLICARBONATO", "PVC", "PEAD"…). A biblioteca da SE traz nomes em inglês ("Acrylic, high
+        /// impact grade") — no SaltSpray (2026-12-04) cada DXF de acrílico teve de ser renomeado à mão.
+        /// Material que não está na lista vai como veio, em maiúsculas.
+        /// </summary>
+        public static string MaterialLabel(string material)
         {
             string m = (material ?? "").Trim();
             if (m.Length == 0) return "SEM MATERIAL";
-            if (string.Equals(m, "PC", StringComparison.OrdinalIgnoreCase)) return "POLICARBONATO";
+            string k = RemoveAccents(m).ToUpperInvariant();
+            if (k == "PC" || k.Contains("POLYCARBONATE") || k.Contains("POLICARBONATO")) return "POLICARBONATO";
+            if (k.Contains("ACRYL") || k.Contains("ACRIL") || k.Contains("PMMA")) return "ACRÍLICO";
+            if (k == "PVC" || k.StartsWith("PVC ") || k.Contains("POLYVINYL") || k.Contains("POLIVINIL")) return "PVC";
+            if (k.Contains("PEAD") || k.Contains("HDPE") || k.Contains("HIGH DENSITY POLYETHYLENE") || k.Contains("POLYETHYLENE, HIGH DENSITY")) return "PEAD";
+            if (k.Contains("POLYPROPYLENE") || k.Contains("POLIPROPILENO")) return "POLIPROPILENO";
+            if (k.Contains("NYLON") || k.Contains("POLYAMIDE") || k.Contains("POLIAMIDA")) return "NYLON";
+            if (k.Contains("ACETAL") || k == "POM") return "POLIACETAL";
             return m.ToUpperInvariant();
+        }
+
+        /// <summary>Plástico (corte em fresadora CNC) ou não (metal, corte a laser)?</summary>
+        public static bool IsPlastic(string materialLabel)
+        {
+            switch (RemoveAccents(materialLabel ?? "").ToUpperInvariant())
+            {
+                case "POLICARBONATO": case "ACRILICO": case "PVC": case "PEAD": case "POLIPROPILENO":
+                case "NYLON": case "POLIACETAL": return true;
+                default: return false;
+            }
+        }
+
+        public static string RemoveAccents(string s)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in (s ?? "").Normalize(NormalizationForm.FormD))
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+            return sb.ToString().Normalize(NormalizationForm.FormC);
         }
 
         /// <summary>"301.03 - POLICARBONATO - 8,0 mm - 1 pc.dxf" (o padrão dos arquivos de corte da casa).</summary>
