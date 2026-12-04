@@ -428,7 +428,7 @@ namespace AutoEDM.Mcp
         {
             TurnedProfile profile = TurnedProfileReader.Read((object)doc, new FinishCatalog());
             if (!profile.IsTurned)
-                return "Esta peça não é torneada — o 'Desenho 2D' por enquanto só cota peças de revolução.\n" +
+                return "Esta peça não é torneada — o 'Desenho 2D' por enquanto só cota peças de revolução (chatos paralelos ao eixo são aceitos).\n" +
                        string.Join("\n", profile.Rejected.Take(10).Select(r => "  • " + r));
 
             // Face zero: a pedida em "face_zero" (Face.ID) ou a ponta oposta à cabeça.

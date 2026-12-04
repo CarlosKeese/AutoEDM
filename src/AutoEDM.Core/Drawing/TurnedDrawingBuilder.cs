@@ -178,9 +178,13 @@ namespace AutoEDM.Drawing
 
             // --- cotas
             var dims = new DimensionWriter((object)sheet, map, options, result) { EndView = endView, IsoView = isoView, AllFaces = profile.Faces, DatumA = gdt.DatumA };
+            if (endView != null && profile.Flats.Count > 0)
+                try { dims.EndMap = new SideViewMap(endView, profile, frame); }
+                catch (Exception ex) { result.Failed.Add("vista de topo (chatos): " + Msg(ex)); }
             dims.CenterLine();
             dims.Stations(plan, zero != null ? zero.Z0 : OriginZ(profile, plan, gdt, map));
             dims.Diameters(plan);
+            dims.Flats(FlatPlan.Build(profile), profile);
             dims.Chamfers(plan);
             dims.Angles(plan);
             dims.Gdt(gdt);
@@ -299,6 +303,12 @@ namespace AutoEDM.Drawing
                 // Olha por um eixo do modelo perpendicular à peça (o "menos alinhado" com ela).
                 double[][] cands = { new double[] { 1, 0, 0 }, new double[] { 0, 1, 0 }, new double[] { 0, 0, 1 } };
                 double[] e = cands.OrderBy(c => Math.Abs(Dot(c, a))).First();
+                // Com chatos, olha DE FRENTE para o chato (o vetor de visada aponta para quem olha):
+                // ele aparece inteiro na lateral, a silhueta de cima/baixo continua redonda (as cotas
+                // de Ø pegam nela) e na vista de topo os chatos viram retas verticais.
+                FlatFace flat = p.Flats.Where(f => f.Offset > 0).OrderBy(f => f.Id).FirstOrDefault()
+                                ?? p.Flats.OrderBy(f => f.Id).FirstOrDefault();
+                if (flat != null) e = flat.Normal;
                 double[] v = Normalize(Sub(e, Mul(a, Dot(e, a))));
                 double[] x = Mul(a, headAtMaxZ ? -1 : 1);   // X local = da esquerda para a direita da vista
                 return new ViewFrame { View = v, LocalX = x, Up = Cross(v, x) };
@@ -382,6 +392,13 @@ namespace AutoEDM.Drawing
             }
 
             /// <summary>Local (mm) → folha (m), o espaço dos pontos de pega das cotas.</summary>
+            /// <summary>Ponto qualquer do modelo (mm) → local da vista (mm).</summary>
+            public void LocalOf(double[] ptMm, out double lx, out double ly)
+            {
+                object[] res = Call(_view, "ModelToView", new object[] { ptMm[0] / 1000.0, ptMm[1] / 1000.0, ptMm[2] / 1000.0, 0.0, 0.0 }, 3, 4);
+                lx = (double)res[3] * 1000; ly = (double)res[4] * 1000;
+            }
+
             public double SheetX(double lx) => OriginX + Scale * lx / 1000.0;
             public double SheetY(double ly) => OriginY + Scale * ly / 1000.0;
 
@@ -505,6 +522,7 @@ namespace AutoEDM.Drawing
                     origin = _dims.AddCoordinateOriginEx(originRef.Ref, originRef.X, originRef.Y, 0.0, originRef.KeyPoint,
                                                          originRef.X, textY, 0.0);
                     _r.Created++;
+                    _stationDims.Add(new StationDim { Z = o.Z, Dim = (object)origin, X = originRef.X });
                 }
                 catch (Exception ex) { _r.Failed.Add("origem das cotas no eixo: " + Msg(ex)); return; }
 
@@ -517,6 +535,7 @@ namespace AutoEDM.Drawing
                     try { d = _dims.AddCoordinateEx(origin, e.Ref, e.X, e.Y, 0.0, e.KeyPoint, e.X, textY, 0.0); }
                     catch (Exception ex) { _r.Failed.Add(what + ": " + Msg(ex)); continue; }
                     if (!Check((object)d, Math.Abs(s.Z - o.Z), what)) continue;
+                    _stationDims.Add(new StationDim { Z = s.Z, Dim = (object)d, X = e.X });
                     // Posição de face colorida leva a tolerância da cor (coluna de eixos/ressaltos) —
                     // só os afastamentos: classe de ajuste (g6/H7) é de Ø, não de comprimento.
                     ApplyTolerance((object)d, s.Finish, true, withFit: false);
@@ -524,6 +543,10 @@ namespace AutoEDM.Drawing
             }
 
             private sealed class StationRef { public object Ref; public double X, Y; public bool KeyPoint; }
+
+            /// <summary>Cota no eixo de cada estação e o X (folha) da linha de chamada dela.</summary>
+            private sealed class StationDim { public double Z; public object Dim; public double X; }
+            private readonly List<StationDim> _stationDims = new List<StationDim>();
 
             /// <summary>
             /// Onde pegar a estação: a aresta vertical (perfil de plano/transição) ou, quando a mudança
@@ -636,6 +659,134 @@ namespace AutoEDM.Drawing
                 if (double.IsNaN(attachX)) attachX = pickX;
                 // k4 = ponta da linha de cota; confere só o LADO e inverte se precisar.
                 PlaceAndVerify((object)d, attachX - lineX, kd => Math.Sign(KeyX(kd, 4) - attachX) == Math.Sign(lineX - attachX));
+            }
+
+            // ---------------------------------------------------------------- chatos
+
+            /// <summary>A vista de topo lida como a lateral (arestas e ModelToView).</summary>
+            public SideViewMap EndMap { get; set; }
+
+            /// <summary>
+            /// Cotas dos chatos na vista de topo, onde eles aparecem como retas (de lado): entre os dois
+            /// planos do par, ou do chato ao centro. Linha de cota para fora da vista, uma atrás da outra.
+            /// </summary>
+            public void Flats(List<FlatSpec> specs, TurnedProfile p)
+            {
+                if (specs.Count == 0) return;
+                if (EndMap == null) { foreach (FlatSpec s in specs) _r.Failed.Add($"chato {N(s.Value)}: sem vista de topo"); return; }
+                double[] c = Add(p.AxisPoint, Mul(p.AxisDir, (p.ZMin + p.ZMax) / 2));
+                EndMap.LocalOf(c, out double cx, out double cy);
+                double rSheet = p.RMax / 1000.0 * EndMap.Scale;
+                int row = 0;
+                foreach (FlatSpec s in specs)
+                {
+                    string what = s.B != null ? $"{N(s.Value)} {(s.External ? "entre chatos" : "largura do rasgo")}" : $"{N(s.Value)} do eixo ao chato";
+                    DvLine la = FlatLine(s.A, c, out double ux, out double uy);
+                    if (la == null) { _r.Failed.Add(what + ": reta do chato não achada na vista de topo"); continue; }
+                    double ax = (la.X1 + la.X2) / 2, ay = (la.Y1 + la.Y2) / 2;
+
+                    // Pares de cliques, em ordem (mesma regra da Chaparia, SheetMetalDrawingRules.PickOrder):
+                    // a SE escolhe o eixo da cota pelos cliques e às vezes mede o comprimento da reta
+                    // (12,845 em vez de 26 no 15428.309, 2026-12-04). Fica o 1º par cujo valor bate.
+                    object refB;
+                    var picks = new List<double[]>();   // ax, ay, aKey, bx, by, bKey (local, mm)
+                    if (s.B != null)
+                    {
+                        DvLine lb = FlatLine(s.B, c, out _, out _);
+                        if (lb == null) { _r.Failed.Add(what + ": reta do 2º chato não achada na vista de topo"); continue; }
+                        refB = lb.Ref;
+                        Foot(lb, ax, ay, out double fx, out double fy);
+                        picks.Add(new[] { ax, ay, 0, fx, fy, 0 });
+                        picks.Add(new[] { ax, ay, 0, lb.X1, lb.Y1, 1 });
+                        picks.Add(new[] { ax, ay, 0, lb.X2, lb.Y2, 1 });
+                        picks.Add(new[] { la.X1, la.Y1, 1, (lb.X1 + lb.X2) / 2, (lb.Y1 + lb.Y2) / 2, 0 });
+                        picks.Add(new[] { la.X2, la.Y2, 1, (lb.X1 + lb.X2) / 2, (lb.Y1 + lb.Y2) / 2, 0 });
+                    }
+                    else
+                    {
+                        DvArc arc = EndMap.Arcs.Where(a => Math.Abs(a.Cx - cx) < 0.01 && Math.Abs(a.Cy - cy) < 0.01)
+                                               .OrderByDescending(a => a.R).FirstOrDefault();
+                        if (arc == null) { _r.Failed.Add(what + ": arco do centro não achado na vista de topo"); continue; }
+                        refB = arc.Ref;
+                        picks.Add(new[] { ax, ay, 0, cx, cy, 1 });   // ponto-chave do arco = centro
+                    }
+
+                    dynamic d = null;
+                    var seen = new List<string>();
+                    foreach (double[] k in picks)
+                    {
+                        dynamic t;
+                        try
+                        {
+                            t = _dims.AddDistanceBetweenObjects(la.Ref, EndMap.SheetX(k[0]), EndMap.SheetY(k[1]), 0.0, k[2] > 0,
+                                                                refB, EndMap.SheetX(k[3]), EndMap.SheetY(k[4]), 0.0, k[5] > 0);
+                        }
+                        catch (Exception ex) { seen.Add(Msg(ex)); continue; }
+                        double got = Value(t);
+                        if (Math.Abs(got - s.Value) <= _o.CheckToleranceMm)
+                        {
+                            d = t;
+                            Log.Info($"Chato {what}: par de cliques {picks.IndexOf(k) + 1} de {picks.Count}.");
+                            break;
+                        }
+                        seen.Add(N(got));
+                        try { t.Delete(); } catch { }
+                    }
+                    if (d == null) { _r.Failed.Add($"{what}: a cota mediu {string.Join("/", seen)} — cotar à mão"); continue; }
+                    _r.Created++;
+                    SetStyle((object)d, StylePan);
+                    ApplyTolerance((object)d, s.Finish, s.External, withFit: false);
+
+                    // Linha de cota perpendicular à medida (u), para baixo (ou para a direita) e fora da vista.
+                    double wx = -uy, wy = ux;
+                    if (wy > 1e-6 || (Math.Abs(wy) <= 1e-6 && wx < 0)) { wx = -wx; wy = -wy; }
+                    double target = EndMap.SheetX(cx) * wx + EndMap.SheetY(cy) * wy + rSheet + 0.012 + row * Pitch;
+                    PlaceAcross((object)d, wx, wy, target);
+                    row++;
+                }
+            }
+
+            /// <summary>
+            /// Reta da vista de topo que é o chato visto de lado: as duas pontas a <see cref="FlatFace.Offset"/>
+            /// do centro na direção da normal. Devolve também essa direção (local, unitária).
+            /// </summary>
+            private DvLine FlatLine(FlatFace f, double[] c, out double ux, out double uy)
+            {
+                EndMap.LocalOf(Add(c, Mul(f.Normal, f.Offset)), out double fx, out double fy);
+                EndMap.LocalOf(Add(c, Mul(f.Normal, f.Offset + 10)), out double tx, out double ty);
+                ux = tx - fx; uy = ty - fy;
+                double len = Math.Sqrt(ux * ux + uy * uy);
+                if (len < 1e-6) return null;
+                ux /= len; uy /= len;
+                double ux0 = ux, uy0 = uy;
+                return EndMap.Lines.Where(l => Math.Abs((l.X1 - fx) * ux0 + (l.Y1 - fy) * uy0) < 0.01 &&
+                                               Math.Abs((l.X2 - fx) * ux0 + (l.Y2 - fy) * uy0) < 0.01)
+                                   .OrderByDescending(l => Math.Pow(l.X2 - l.X1, 2) + Math.Pow(l.Y2 - l.Y1, 2)).FirstOrDefault();
+            }
+
+            private static void Foot(DvLine l, double px, double py, out double x, out double y)
+            {
+                double dx = l.X2 - l.X1, dy = l.Y2 - l.Y1, len2 = dx * dx + dy * dy;
+                double t = len2 < 1e-12 ? 0 : ((px - l.X1) * dx + (py - l.Y1) * dy) / len2;
+                x = l.X1 + t * dx; y = l.Y1 + t * dy;
+            }
+
+            /// <summary>Linha de cota (ponto-chave 4) em <paramref name="target"/> na direção w; o sinal do TrackDistance é conferido.</summary>
+            private static void PlaceAcross(object dimObj, double wx, double wy, double target)
+            {
+                dynamic d = dimObj;
+                try
+                {
+                    double k1 = KeyX(dimObj, 1) * wx + KeyY(dimObj, 1) * wy;
+                    foreach (int sign in new[] { 1, -1 })
+                    {
+                        d.TrackDistance = sign * (target - k1);
+                        double k4 = KeyX(dimObj, 4) * wx + KeyY(dimObj, 4) * wy;
+                        if (Math.Abs(k4 - target) < 0.002) return;
+                    }
+                    d.TrackDistance = target - k1;
+                }
+                catch { }
             }
 
             /// <summary>Ø do flange na vista de topo: diâmetro circular no círculo de fora, acima dele.</summary>
@@ -883,21 +1034,54 @@ namespace AutoEDM.Drawing
             /// <summary>Patamar da linha de quebra entre a chamada e a caixa.</summary>
             private const double BreakLeg = 0.005;
 
+            /// <summary>
+            /// Símbolo de referência como no desenho tradicional: triângulo na feição, chamada e a
+            /// caixa com a letra FORA da peça (Carlos, 2026-12-04 — antes a caixa nascia colada na
+            /// aresta, por cima da peça). Medido no SE 2023: com <c>AddVertex</c> o DatumFrame ganha
+            /// a chamada e o triângulo, e a chamada sai sempre PERPENDICULAR ao elemento preso (o Y do
+            /// vértice é ignorado). Por isso a face plana prende na linha de chamada da COTA NO EIXO
+            /// dela, acima da peça, e a chamada corre na horizontal para o lado de fora.
+            /// </summary>
             private void DatumSymbol(RevolvedFace face, string letter)
             {
                 try
                 {
-                    double x, y; object target;
-                    if (_diamDims.TryGetValue(face, out object dim))
-                    { target = dim; x = KeyX(dim, 5); y = KeyY(dim, 5); }
-                    else if (!AnchorOnFace(face, below: true, out target, out x, out y)) { _r.Failed.Add($"referência {letter}: aresta não achada"); return; }
-
-                    dynamic df = _sheet.DatumFrames.AddByTerminator(target, x, y, 0.0, false);
-                    df.Datum = letter;
+                    double mid = _m.SheetX((_m.LeftLocalX + _m.RightLocalX) / 2);
+                    dynamic df;
+                    StationDim st = face.Kind == RevolvedKind.Plane
+                        ? _stationDims.FirstOrDefault(s => Math.Abs(s.Z - face.Z0) < SideViewMap.Tol) : null;
+                    if (st != null)
+                    {
+                        double y = _m.SheetY(_m.TopLocalY) + DatumLift;
+                        int side = st.X < mid ? -1 : +1;
+                        df = _sheet.DatumFrames.AddByTerminator(st.Dim, st.X, y, 0.0, false);
+                        df.Datum = letter;
+                        df.AddVertex(st.X + side * DatumLeader, y, 0.0);
+                    }
+                    else if (_diamDims.TryGetValue(face, out object dim))
+                    {
+                        // Eixo: triângulo na ponta de baixo da linha de cota do Ø, chamada para baixo.
+                        double x = KeyX(dim, 5), y = KeyY(dim, 5);
+                        df = _sheet.DatumFrames.AddByTerminator(dim, x, y, 0.0, false);
+                        df.Datum = letter;
+                        df.AddVertex(x, y - DatumLeader, 0.0);
+                    }
+                    else
+                    {
+                        if (!AnchorOnFace(face, below: true, out object target, out double x, out double y))
+                        { _r.Failed.Add($"referência {letter}: aresta não achada"); return; }
+                        int side = x < mid ? -1 : +1;
+                        df = _sheet.DatumFrames.AddByTerminator(target, x, y, 0.0, false);
+                        df.Datum = letter;
+                        df.AddVertex(x + side * DatumLeader, y - DatumLeader, 0.0);
+                    }
                     _r.Created++;
                 }
                 catch (Exception ex) { _r.Failed.Add($"referência {letter}: {Msg(ex)}"); }
             }
+
+            /// <summary>Símbolo de referência: altura acima da peça e comprimento da chamada (m de folha).</summary>
+            private const double DatumLift = 0.006, DatumLeader = 0.010;
 
             /// <summary>
             /// Onde a chamada do quadro pega: Ø da lateral na ponta de CIMA da linha de cota (é o
@@ -1188,6 +1372,7 @@ namespace AutoEDM.Drawing
         private static double Dot(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         private static double[] Sub(double[] a, double[] b) => new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
         private static double[] Mul(double[] a, double k) => new[] { a[0] * k, a[1] * k, a[2] * k };
+        private static double[] Add(double[] a, double[] b) => new[] { a[0] + b[0], a[1] + b[1], a[2] + b[2] };
         private static double[] Cross(double[] a, double[] b) =>
             new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
         private static double[] Normalize(double[] v)

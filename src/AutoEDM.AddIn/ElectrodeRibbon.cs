@@ -704,7 +704,7 @@ namespace AutoEDM.AddIn
             if (!profile.IsTurned)
             {
                 MessageBox.Show(
-                    "Esta peça não é torneada — o Des. 2D (Torno) só cota peças de revolução (um eixo só)." +
+                    "Esta peça não é torneada — o Des. 2D (Torno) só cota peças de revolução (um eixo só; chatos paralelos ao eixo são aceitos)." +
                     Environment.NewLine + Environment.NewLine +
                     string.Join(Environment.NewLine, System.Linq.Enumerable.Take(profile.Rejected, 8)),
                     title, MessageBoxButtons.OK, MessageBoxIcon.Information);

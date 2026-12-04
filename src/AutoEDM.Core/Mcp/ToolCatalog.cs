@@ -538,7 +538,7 @@ namespace AutoEDM.Mcp
                     "toro) no sistema do eixo, resolve a cor pela tabela da ferramentaria (estilo de face '11 - MED CALIB', " +
                     "'20 - VEDAÇÃO'... ou o RGB) e lista as cotas que 'se_desenho_2d' criaria — posições no eixo a partir da face zero, diâmetros, " +
                     "raios, chanfros e ângulos — com a tolerância de cada uma — e o GD&T (referências A/B e quadros de 0,01). " +
-                    "No fim lista as faces planas que podem ser a face zero, com o número de cada uma. Recusa peça que não é de revolução. Nada é alterado."
+                    "No fim lista as faces planas que podem ser a face zero, com o número de cada uma. Chatos (planos paralelos ao eixo) são aceitos e viram cota entre chatos na vista de topo; outra face fora do eixo recusa a peça. Nada é alterado."
             },
             new ToolSpec
             {

@@ -63,6 +63,13 @@ namespace AutoEDM.Drawing
 
             foreach (RawFace r in raw)
             {
+                FlatFace flat = ToFlat(r, profile);
+                if (flat != null)
+                {
+                    flat.Finish = catalog.Resolve(r.StyleName, r.Color);
+                    profile.Flats.Add(flat);
+                    continue;
+                }
                 string why = CheckRevolved(r, profile);
                 if (why != null) { profile.Rejected.Add($"face {r.Id} ({r.Kind}): {why}"); continue; }
 
@@ -74,6 +81,7 @@ namespace AutoEDM.Drawing
             Log.Info($"Peça torneada: {profile.Faces.Count} face(s) de revolução, {profile.Rejected.Count} recusada(s); " +
                      $"eixo ({Fmt(profile.AxisDir)}) por ({Fmt(profile.AxisPoint)}) mm; comprimento {profile.Length:0.###} mm, Ø máx {2 * profile.RMax:0.###} mm.");
             foreach (RevolvedFace f in profile.Faces.OrderBy(x => x.Z0)) Log.Info("  " + f);
+            foreach (FlatFace f in profile.Flats) Log.Info("  " + f);
             foreach (string r in profile.Rejected) Log.Warn("  recusada: " + r);
             return profile;
         }
@@ -193,6 +201,22 @@ namespace AutoEDM.Drawing
                 default:
                     return "superfície que não é de revolução";
             }
+        }
+
+        /// <summary>
+        /// Plano PARALELO ao eixo = chato (normal perpendicular ao eixo). Null para qualquer outra face.
+        /// A normal vem do meio da face (sai do material); sem ela, a do plano.
+        /// </summary>
+        private static FlatFace ToFlat(RawFace r, TurnedProfile p)
+        {
+            if (r.Kind != RevolvedKind.Plane || r.PlaneNormal == null || r.PlaneRoot == null) return null;
+            double[] n = Normalize(r.MidNormal ?? r.PlaneNormal);
+            if (Math.Abs(Dot(n, p.AxisDir)) > AxisTol) return null;
+            return new FlatFace
+            {
+                Id = r.Id, Normal = n, StyleName = r.StyleName,
+                Offset = Dot(Sub(r.PlaneRoot, p.AxisPoint), n),
+            };
         }
 
         private static RevolvedFace ToAxisFrame(RawFace r, TurnedProfile p)

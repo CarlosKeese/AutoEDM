@@ -867,6 +867,10 @@ A montagem ativa **não é salva**; a pasta `Porta Molde` e os arquivos dela sã
 
 O botão abre a escolha **Torno / Chaparia (dobra)** com a opção do documento já marcada (`.par` → torno, `.psm` → chaparia; tipos 4 e 9 contam como chapa). A outra fica desabilitada com o motivo. Nos dois o desenho nasce do template da casa e fica **aberto, sem salvar**.
 
+**Torno com chatos** (2026-12-04, 15428.309-CDT) — plano PARALELO ao eixo não recusa mais a peça: vira `FlatFace` em `TurnedProfile.Flats` (`TurnedProfileReader.ToFlat`). Regra pura em `FlatPlan` (`FlatPlanTests`): par de normais opostas = uma cota entre os planos (material entre eles = coluna de eixos; rasgo = coluna de furos), chato sozinho = eixo até o chato, valores iguais (sextavado) uma vez só. No desenho a vista lateral olha de frente para o chato (`ViewFrame.For`), na vista de topo os chatos viram retas e a cota sai embaixo dela, com a tolerância da cor; os cliques seguem a ordem da Chaparia (o 1º par mediu o comprimento da reta, 12,845 em vez de 26). Comprimento do chato no eixo ainda não é cotado. Plano inclinado em relação ao eixo continua recusando. Faces de revolução partidas pelo chato (mesmo tipo, Z, raio e cor) contam uma vez (`TurnedDimensionPlan.Unsplit`): antes saía "2x Ø30" e "6x" chanfro.
+
+**Símbolo de referência (A/B)** — triângulo na feição, chamada e caixa fora da peça (`DatumSymbol`). Medido no SE 2023: `DatumFrames.AddByTerminator` sozinho dá só a caixa colada; `AddVertex` liga chamada e triângulo, e a chamada sai sempre perpendicular ao elemento preso (o Y do vértice é ignorado, `BreakLine` não aparece). Face plana: preso na linha de chamada da cota no eixo dela, 6 mm acima da peça, chamada de 10 mm para o lado de fora. Eixo: ponta de baixo da cota de Ø, chamada para baixo (ainda não visto no SE). Peça vinda de Cópia de peça não traz a rosca: o furo roscado sai como Ø da broca.
+
 **Chaparia** — `Drawing/SheetMetalDrawingBuilder.cs` (regras puras em `SheetMetalDrawingRules`, cobertas por `SheetMetalDrawingRulesTests`):
 
 | Passo | Regra / valor | Onde |

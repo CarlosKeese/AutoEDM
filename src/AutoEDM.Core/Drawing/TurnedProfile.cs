@@ -54,10 +54,33 @@ namespace AutoEDM.Drawing
             (Finish != null ? " " + Finish : "");
     }
 
+    /// <summary>
+    /// Chato: face plana PARALELA ao eixo (fresada no centro de torneamento). Não é de revolução,
+    /// mas não impede o desenho de torno (Carlos, 2026-12-04): vira cota "entre chatos" na vista de topo.
+    /// </summary>
+    public sealed class FlatFace
+    {
+        public int Id { get; set; }
+        /// <summary>Normal unitária no modelo, saindo do MATERIAL (perpendicular ao eixo).</summary>
+        public double[] Normal { get; set; }
+        /// <summary>Posição do plano ao longo da normal, a partir do eixo (mm, com sinal).</summary>
+        public double Offset { get; set; }
+        public string StyleName { get; set; }
+        public FinishClass Finish { get; set; }
+
+        /// <summary>Distância do eixo ao plano (mm).</summary>
+        public double Distance => Math.Abs(Offset);
+
+        public override string ToString() =>
+            $"Flat id={Id} a {Distance:0.###} mm do eixo" + (Finish != null ? " " + Finish : "");
+    }
+
     /// <summary>A peça torneada inteira: faces no sistema do eixo, ordenáveis por Z.</summary>
     public sealed class TurnedProfile
     {
         public List<RevolvedFace> Faces { get; } = new List<RevolvedFace>();
+        /// <summary>Chatos (planos paralelos ao eixo) — não entram em <see cref="Faces"/>.</summary>
+        public List<FlatFace> Flats { get; } = new List<FlatFace>();
         /// <summary>Faces que não são de revolução em torno do eixo (furo transversal, plano lateral...).</summary>
         public List<string> Rejected { get; } = new List<string>();
         /// <summary>Eixo da peça no sistema do modelo (unitário) e um ponto dele, em mm.</summary>

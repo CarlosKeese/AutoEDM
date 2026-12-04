@@ -93,7 +93,7 @@ namespace AutoEDM.Drawing
 
         private void Compute(TurnedProfile p)
         {
-            List<RevolvedFace> faces = p.Faces;
+            List<RevolvedFace> faces = Unsplit(p.Faces);
 
             // --- estações
             foreach (RevolvedFace f in faces.Where(f => f.Kind == RevolvedKind.Plane))
@@ -153,6 +153,27 @@ namespace AutoEDM.Drawing
             }
 
             foreach (RevolvedFace f in faces.Where(f => f.Kind == RevolvedKind.Other)) Skipped.Add(f);
+        }
+
+        /// <summary>
+        /// Faces de revolução PARTIDAS (o chato corta o cilindro do flange e os chanfros em duas
+        /// faces iguais — 15428.309-CDT, 2026-12-04) contam uma vez só: sem isso saía "2x Ø30" e
+        /// "6x 0,5 x 45°" numa peça com um Ø30 e quatro chanfros.
+        /// </summary>
+        internal static List<RevolvedFace> Unsplit(List<RevolvedFace> faces)
+        {
+            var kept = new List<RevolvedFace>();
+            foreach (RevolvedFace f in faces)
+            {
+                bool twin = f.Kind != RevolvedKind.Plane && kept.Any(k =>
+                    k.Kind == f.Kind && k.External == f.External &&
+                    Math.Abs(k.Z0 - f.Z0) < Eps && Math.Abs(k.Z1 - f.Z1) < Eps &&
+                    Math.Abs(k.R0 - f.R0) < Eps && Math.Abs(k.R1 - f.R1) < Eps &&
+                    Math.Abs(k.MinorRadius - f.MinorRadius) < Eps && Math.Abs(k.HalfAngleDeg - f.HalfAngleDeg) < 0.01 &&
+                    ReferenceEquals(k.Finish, f.Finish));
+                if (!twin) kept.Add(f);
+            }
+            return kept;
         }
 
         /// <summary>

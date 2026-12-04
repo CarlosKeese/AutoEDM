@@ -37,6 +37,15 @@ namespace AutoEDM.Drawing
             sb.AppendLine($"Ângulos de cone: {plan.Angles.Count}");
             foreach (AngleSpec a in plan.Angles) sb.AppendLine($"  {N(a.IncludedDeg)}°{Why("cone de saída", a.Face.Finish)}");
 
+            if (profile.Flats.Count > 0)
+            {
+                var flats = FlatPlan.Build(profile);
+                sb.AppendLine($"Chatos: {profile.Flats.Count} face(s), {flats.Count} cota(s) na vista de topo");
+                foreach (FlatSpec f in flats)
+                    sb.AppendLine($"  {N(f.Value)}{Tol(f.Finish, f.External)}" +
+                                  Why(f.B == null ? $"eixo até o chato, face {f.A.Id}" : $"{(f.External ? "entre chatos" : "rasgo")}, faces {f.A.Id} e {f.B.Id}", f.Finish));
+            }
+
             GdtPlan gdt = GdtPlan.Build(profile);
             sb.AppendLine($"GD&T (posição 0,01 — nota da tabela): {gdt.Frames.Count} quadro(s)");
             if (gdt.DatumA != null) sb.AppendLine($"  referência A = eixo do Ø{N(2 * gdt.DatumA.R0)} ({gdt.DatumA.Finish.ColorName})");
@@ -49,10 +58,11 @@ namespace AutoEDM.Drawing
                 foreach (RevolvedFace f in plan.Skipped) sb.AppendLine("  " + f);
             }
 
-            var colors = profile.Faces.Where(f => f.Finish != null).GroupBy(f => f.Finish.ToString());
+            var finishes = profile.Faces.Select(f => f.Finish).Concat(profile.Flats.Select(f => f.Finish)).ToList();
+            var colors = finishes.Where(f => f != null).GroupBy(f => f.ToString());
             sb.AppendLine("Cores encontradas:");
             foreach (var g in colors) sb.AppendLine($"  {g.Key}: {g.Count()} face(s)");
-            int plain = profile.Faces.Count(f => f.Finish == null);
+            int plain = finishes.Count(f => f == null);
             if (plain > 0) sb.AppendLine($"  sem cor da tabela: {plain} face(s) — tolerância geral do carimbo");
             return sb.ToString();
         }
