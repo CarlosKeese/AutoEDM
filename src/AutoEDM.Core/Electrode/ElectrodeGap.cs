@@ -49,7 +49,7 @@ namespace AutoEDM.Electrode
     public static class ElectrodeGap
     {
         private const int igPlane = -1909484335;
-        private const uint igFeatureOK = 1216476310;
+        private const long igFeatureOK = 1216476310;
 
         /// <summary>
         /// (FaceOffsetType, BlendRecreation) em ordem. A 1ª é a do "Aplicar GAP", lida de um offset feito à mão
@@ -151,7 +151,7 @@ namespace AutoEDM.Electrode
             public string Failure;
             public double GapMm, Ra;
             public int Faces, Matched;
-            public uint Status;
+            public long Status;
             public string FeatureName, Variant;
             public double VolumeBeforeMm3, VolumeAfterMm3, SwitchSeconds, ExpectedRemovedMm3;
             public readonly List<string> Notes = new List<string>();
@@ -174,6 +174,7 @@ namespace AutoEDM.Electrode
                 if (mode != 2)
                 {
                     var sw = System.Diagnostics.Stopwatch.StartNew();
+                    // se-allow: modelingmode-set — peça nova do Criar Eletrodos (único chamador: Smart)
                     partDoc.ModelingMode = 2;   // peça recém-criada pela ferramenta: a única exceção à regra do ambiente
                     r.SwitchSeconds = sw.Elapsed.TotalSeconds;
                 }
@@ -187,8 +188,8 @@ namespace AutoEDM.Electrode
                     if (hit.Count == 0) { r.Failure = "nenhuma face de queima reencontrada depois da troca para ordenado."; return r; }
                     object model = (object)partDoc.Models.Item(1);
                     object feature = SurfaceBlockBuilder.TryApplyGapOffset(hit.Select(i => coms[i]).ToList(), choice, model, v[0], v[1]);
-                    uint status = 0;
-                    if (feature != null) { try { status = Convert.ToUInt32(((dynamic)feature).Status); } catch { } }
+                    long status = 0;
+                    if (feature != null) { try { status = Convert.ToInt64(((dynamic)feature).Status); } catch { } }
                     double vol = ElectrodeTipBuilder.Volume(partDoc);
                     string what = $"FaceOffsetType {v[0]}, BlendRecreation {v[1]}";
                     // Guarda (medido no 15428.100, 2026-11-13): com status OK o recuo chegou a cortar o corpo inteiro por um plano

@@ -963,7 +963,7 @@ namespace AutoEDM.Electrode
                 // dos passos seguintes (fechar/costurar, Criar Base, Unir superfícies).
                 if (burnSources != null && burnSources.Count > 0)
                 {
-                    try { if ((int)partDoc.ModelingMode != 1) partDoc.ModelingMode = 1; }
+                    try { if ((int)partDoc.ModelingMode != 1) partDoc.ModelingMode = 1; }  // se-allow: modelingmode-set — peça nova criada neste fluxo (HouseTemplates.Add)
                     catch (Exception me) { Log.Warn($"Eletrodo {e.Index}: não consegui pôr a peça em síncrono ({me.GetBaseException().Message})."); }
                     BurnCopyResult copied = BurnSurfaceCopier.Copy((object)partDoc, burnSources);
                     if (burnCopy != null)

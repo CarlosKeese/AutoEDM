@@ -42,10 +42,10 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     PrimitiveModeler.Build(doc, new List<Primitive> {
                         new Primitive { Kind = "caixa", Name = "placa", SizeXMm = 160, SizeYMm = 100, HeightMm = TopMm, PlaneIndex = 1 } });
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
 
                     object top = TopPlane(doc, out int side);

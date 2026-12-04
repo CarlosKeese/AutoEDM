@@ -672,7 +672,7 @@ namespace AutoEDM.Experiments
 
         private static void TrySetModelingMode(dynamic part, int mode)
         {
-            try { part.ModelingMode = mode; }
+            try { part.ModelingMode = mode; }  // se-allow: modelingmode-set — sonda/experimento
             catch (Exception ex) { Log.Warn($"  ModelingMode={mode} recusado: " + Msg(ex)); }
         }
 

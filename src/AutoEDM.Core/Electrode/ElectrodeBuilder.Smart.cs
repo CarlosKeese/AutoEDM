@@ -487,7 +487,7 @@ namespace AutoEDM.Electrode
                     Units.MmToM(e.CenterXMm), Units.MmToM(e.CenterYMm), Units.MmToM(e.DeepestZMm));
 
                 partDoc = HouseTemplates.Add((object)app, HouseDocumentKind.Part);
-                try { if ((int)partDoc.ModelingMode != 1) partDoc.ModelingMode = 1; } catch { }
+                try { if ((int)partDoc.ModelingMode != 1) partDoc.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — peça nova criada na linha anterior
                 RaVariableStore.TryWrite(partDoc, e.Ra);
 
                 BoundingBox fp = e.PlanFootprint(o.Plan.MarginMm);

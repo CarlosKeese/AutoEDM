@@ -681,7 +681,7 @@ namespace AutoEDM.Electrode
                     var arr = new SolidEdgePart.Profile[] { (SolidEdgePart.Profile)prof };
                     hole = tapped // side=1 (–normal), 13 = igFinite
                         ? (object)holes.AddSyncEx(1, arr, 1, 13, (object)depthM, holeData, true)
-                        : (object)holes.AddSync(1, arr, 1, 13, (object)depthM, holeData);
+                        : (object)holes.AddSync(1, arr, 1, 13, (object)depthM, holeData);  // se-allow: holes-addsync-stale-doc — doc relido de app.ActiveDocument antes do furo; depois só por app.ActiveDocument
                 }
 
                 try { plane.Visible = false; } catch { }
@@ -738,7 +738,7 @@ namespace AutoEDM.Electrode
                     prof.End(1);
                     profs[i] = (SolidEdgePart.Profile)(object)prof;
                 }
-                hole = (object)doc.Models.Item(1).Holes.AddSync(profs.Length, profs, 1, 13, (object)Units.MmToM(depthMm), holeData);
+                hole = (object)doc.Models.Item(1).Holes.AddSync(profs.Length, profs, 1, 13, (object)Units.MmToM(depthMm), holeData);  // se-allow: holes-addsync-stale-doc — doc relido de app.ActiveDocument antes do furo; depois só por app.ActiveDocument
                 try { plane.Visible = false; } catch { }
                 if (FeatureFailed(hole))
                 {

@@ -107,7 +107,7 @@ namespace AutoEDM.Mcp
             try { alertsWere = (bool)app.DisplayAlerts; app.DisplayAlerts = false; alertsTouched = true; } catch { }
 
             Log.Info($"MCP: trocando '{name}' de {ModelingEnvironment.Name(before)} para {ModelingEnvironment.Name(target)}.");
-            try { doc.ModelingMode = (int)target; }
+            try { doc.ModelingMode = (int)target; }  // se-allow: modelingmode-set — ferramenta MCP de troca: o usuário pediu a troca
             catch (Exception ex)
             {
                 Log.Warn("MCP: a SE recusou a troca de ambiente — " + ex.GetBaseException().Message);

@@ -42,7 +42,7 @@ namespace AutoEDM.Tools.ElectrodeCopyProbe
                     dynamic part = app.Documents.Add("SolidEdge.PartDocument");
                     try
                     {
-                        try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                        try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                         PrimitiveModeler.Build(part, new List<Primitive> { new Primitive { Kind = "caixa", Name = "b", SizeXMm = 20, SizeYMm = 10, HeightMm = 5, PlaneIndex = 1 } });
                         dynamic all = part.Models.Item(1).Body.Faces[1];
                         var boxes = new List<(object f, double[] mn, double[] mx)>();
@@ -500,7 +500,7 @@ namespace AutoEDM.Tools.ElectrodeCopyProbe
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
             try
             {
-                try { if ((int)part.ModelingMode != mode) part.ModelingMode = mode; } catch (Exception ex) { Console.WriteLine("  ModelingMode: " + Msg(ex)); }
+                try { if ((int)part.ModelingMode != mode) part.ModelingMode = mode; } catch (Exception ex) { Console.WriteLine("  ModelingMode: " + Msg(ex)); }  // se-allow: modelingmode-set — sonda/experimento
                 Console.WriteLine($"  ModelingMode = {(int)part.ModelingMode}");
 
                 object cs = Type.Missing;
@@ -612,7 +612,7 @@ namespace AutoEDM.Tools.ElectrodeCopyProbe
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
             try
             {
-                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                 var prims = new List<Primitive>
                 {
                     new Primitive { Kind = "caixa", Name = "base",     SizeXMm = 100, SizeYMm = 80, HeightMm = 30, PlaneIndex = 1 },

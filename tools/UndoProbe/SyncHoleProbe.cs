@@ -37,7 +37,7 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc0 = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc0.ModelingMode = 1;
+                    doc0.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     PrimitiveModeler.Build(doc0, new List<Primitive> {
                         new Primitive { Kind = "caixa", Name = "placa", SizeXMm = 80, SizeYMm = 60, HeightMm = TopMm, PlaneIndex = 1 } });
                     try { app.DoIdle(); } catch { }
@@ -107,7 +107,7 @@ namespace AutoEDM.Tools.UndoProbe
             }
             Console.WriteLine($"  AddSync({profs.Count}, Profile[], lado 1, igFinite, 9 mm, Ø4) …  [desfazer antes: {Undo(app)}]");
             Console.Out.Flush();
-            object h = doc.Models.Item(1).Holes.AddSync(profs.Count, profs.ToArray(), 1, 13, (object)(Pin ? 0.007 : 0.009), hd);
+            object h = doc.Models.Item(1).Holes.AddSync(profs.Count, profs.ToArray(), 1, 13, (object)(Pin ? 0.007 : 0.009), hd);  // se-allow: holes-addsync-stale-doc — sonda/experimento
             if (Pin) ReadBack(app);
             Console.WriteLine($"  [desfazer depois do furo: {Undo(app)}] {Sets(app)}");
             Console.WriteLine($"  → {Try(() => Convert.ToString(((dynamic)h).Name))}, Status {Try(() => Convert.ToString(((dynamic)h).Status))}");
@@ -148,7 +148,7 @@ namespace AutoEDM.Tools.UndoProbe
                 profs.Add((SolidEdgePart.Profile)(object)prof);
             }
             Console.WriteLine($"  Sketch.Profiles.Count = {Try(() => Convert.ToString(sk.Profiles.Count))}; {Sets(app)}");
-            object h = doc.Models.Item(1).Holes.AddSync(profs.Count, profs.ToArray(), 1, 13, (object)0.009, hd);
+            object h = doc.Models.Item(1).Holes.AddSync(profs.Count, profs.ToArray(), 1, 13, (object)0.009, hd);  // se-allow: holes-addsync-stale-doc — sonda/experimento
             Console.WriteLine($"  AddSync → {Try(() => Convert.ToString(((dynamic)h).Name))}, Status {Try(() => Convert.ToString(((dynamic)h).Status))}");
             dynamic fresh = app.ActiveDocument;
             Console.WriteLine($"  depois: Sketches = {Try(() => Convert.ToString(fresh.Sketches.Count))}; {Sets(app)}; desfazer {Undo(app)}");

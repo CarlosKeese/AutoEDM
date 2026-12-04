@@ -268,7 +268,7 @@ namespace AutoEDM.Electrode
         /// <summary>Peça em SÍNCRONO (documento nosso, recém-criado) e a cópia da queima dentro dela.</summary>
         private static string CopyIntoSync(dynamic doc, List<BurnSource> sources, BurnCopyResult into)
         {
-            try { if ((int)doc.ModelingMode != 1) doc.ModelingMode = 1; }
+            try { if ((int)doc.ModelingMode != 1) doc.ModelingMode = 1; }  // se-allow: modelingmode-set — peça nova criada neste fluxo (Documents.Add/HouseTemplates.Add)
             catch (Exception me) { Log.Warn($"{InterpTag}: não consegui pôr a peça em síncrono ({me.GetBaseException().Message})."); }
 
             BurnCopyResult copied = BurnSurfaceCopier.Copy((object)doc, sources);

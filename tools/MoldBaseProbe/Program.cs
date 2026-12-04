@@ -83,7 +83,7 @@ namespace AutoEDM.Tools.MoldBaseProbe
         private static int Vars(dynamic app)
         {
             dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
-            T("ModelingMode = 2 (ordenado, peça nossa)", () => { doc.ModelingMode = 2; return (int)doc.ModelingMode; });
+            T("ModelingMode = 2 (ordenado, peça nossa)", () => { doc.ModelingMode = 2; return (int)doc.ModelingMode; });  // se-allow: modelingmode-set — sonda/experimento
             dynamic vars = doc.Variables;
             Console.WriteLine($"Variables.Count na peça nova: {(int)vars.Count}");
 
@@ -268,7 +268,7 @@ namespace AutoEDM.Tools.MoldBaseProbe
         private static int Holes(dynamic app)
         {
             dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
-            doc.ModelingMode = 2;
+            doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
             dynamic vars = doc.Variables;
             vars.Add("Comprimento", "296", 1); vars.Add("Largura", "246", 1); vars.Add("Espessura", "46", 1);
             vars.Add("EntreX", "250", 1); vars.Add("EntreY", "196", 1); vars.Add("DiamFuro", "25", 1);
@@ -372,7 +372,7 @@ namespace AutoEDM.Tools.MoldBaseProbe
             foreach (var pl in plates)
             {
                 dynamic d = app.Documents.Add("SolidEdge.PartDocument");
-                d.ModelingMode = 2;
+                d.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                 dynamic v = d.Variables;
                 v.Add("Comprimento", pl.Item2.ToString(CultureInfo.InvariantCulture), 1);
                 v.Add("Largura", pl.Item3.ToString(CultureInfo.InvariantCulture), 1);
@@ -643,7 +643,7 @@ namespace AutoEDM.Tools.MoldBaseProbe
         private static void MakePlate(dynamic app, string path, double c, double a, double t)
         {
             dynamic d = app.Documents.Add("SolidEdge.PartDocument");
-            d.ModelingMode = 2;
+            d.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
             dynamic v = d.Variables;
             v.Add("Comprimento", c.ToString(CultureInfo.InvariantCulture), 1);
             v.Add("Largura", a.ToString(CultureInfo.InvariantCulture), 1);

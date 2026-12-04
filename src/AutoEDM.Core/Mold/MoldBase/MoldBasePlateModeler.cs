@@ -68,7 +68,7 @@ namespace AutoEDM.Mold.MoldBase
         public static bool Create(dynamic doc, PlateSpec plate, bool rotated, out string error)
         {
             error = null;
-            try { doc.ModelingMode = 2; } catch (Exception e) { error = "não deu para pôr a peça nova em ordenado: " + Msg(e); return false; }
+            try { doc.ModelingMode = 2; } catch (Exception e) { error = "não deu para pôr a peça nova em ordenado: " + Msg(e); return false; }  // se-allow: modelingmode-set — peça nova criada pelo MoldBaseBuilder
             dynamic vars = doc.Variables;
             SetVar(vars, VarWidth, plate.Width, UnitDistance);
             SetVar(vars, VarLength, plate.Length, UnitDistance);

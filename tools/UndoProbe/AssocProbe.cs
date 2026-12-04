@@ -42,10 +42,10 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     PrimitiveModeler.Build(doc, new List<Primitive> {
                         new Primitive { Kind = "caixa", Name = "placa", SizeXMm = 160, SizeYMm = 100, HeightMm = 40, PlaneIndex = 1 } });
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     dynamic sk = doc.Sketches3D.Add();
                     double[][] seg =
@@ -155,13 +155,13 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     // "face": placa (caixa 120 × 80 × 40), para a boca numa face PLANA como a do molde —
                     // a parede do cilindro como "de" no AddFromTo não furou nada (rodada 4).
                     PrimitiveModeler.Build(doc, new List<Primitive> { extent == "face"
                         ? new Primitive { Kind = "caixa", Name = "base", SizeXMm = 120, SizeYMm = 80, HeightMm = 40, PlaneIndex = 1 }
                         : new Primitive { Kind = "cilindro", Name = "base", DiameterMm = 120, HeightMm = 40, PlaneIndex = 1, LiftMm = 0 } });
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     Console.WriteLine($"corpo: {BodyRange(doc)}; volume {Volume(doc):0}");
 

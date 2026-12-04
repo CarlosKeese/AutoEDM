@@ -107,7 +107,7 @@ namespace AutoEDM.Electrode
     public static class ElectrodeTipBuilder
     {
         private const int seBooleanSubtract = 2;
-        private const uint igFeatureOK = 1216476310;
+        private const long igFeatureOK = 1216476310;
 
         public static TipResult Build(object partDoc, TipRequest r)
         {
@@ -158,7 +158,7 @@ namespace AutoEDM.Electrode
                                                   (k & 4) == 0 ? Math.Min(0.0, r.BottomZMm) : r.RefZMm) > 1e-4;
                         if (!reaches) { res.CutLog.Add("quina: " + cp.Describe() + " — fora do prisma desta parte, nada a tirar"); continue; }
                         double before = Volume(part);
-                        string w; uint st = 0;
+                        string w; long st = 0;
                         try { w = CutHalfSpace(part, cp, ext, tag, out st); }
                         catch (Exception ex) { Log.Warn($"{tag}: [quina] exceção fora do recorte — {ex}"); w = Describe(ex); }
                         double removed = before - Volume(part);
@@ -299,7 +299,7 @@ namespace AutoEDM.Electrode
                     }
                 }
                 totalEdges += edges.Count;
-                string why = ExtrudeNeck(part, planeIndex, r, tag, edges, out end, out uint status);
+                string why = ExtrudeNeck(part, planeIndex, r, tag, edges, out end, out long status);
                 if (why != null) return why;
                 if (status != igFeatureOK) return $"a extrusão do pescoço não vingou (status {status}, End {end}).";
             }
@@ -334,7 +334,7 @@ namespace AutoEDM.Electrode
         }
 
         /// <summary>Um perfil no plano RefZ com as arestas dadas (<c>Profile.IncludeEdge</c>) extrudado NeckMm para +Z.</summary>
-        private static string ExtrudeNeck(dynamic part, int planeIndex, TipRequest r, string tag, List<object> edges, out int end, out uint status)
+        private static string ExtrudeNeck(dynamic part, int planeIndex, TipRequest r, string tag, List<object> edges, out int end, out long status)
         {
             end = 0; status = 0;
             dynamic plane = part.RefPlanes.AddParallelByDistance(part.RefPlanes.Item(planeIndex), Units.MmToM(r.RefZMm), 2,
@@ -359,7 +359,7 @@ namespace AutoEDM.Electrode
                 try
                 {
                     dynamic eps = part.Models.Item(1).ExtrudedProtrusions;
-                    status = Convert.ToUInt32(eps.Item((int)eps.Count).Status);
+                    status = Convert.ToInt64(eps.Item((int)eps.Count).Status);
                 }
                 catch { }
                 return null;
@@ -387,7 +387,7 @@ namespace AutoEDM.Electrode
             {
                 TipCut c = queue[qi];
                 double before = Volume(part);
-                uint status = 0;
+                long status = 0;
                 string why = c.Prism != null ? CutPolygon(part, c.Prism, c.Axis, c.LengthMm, tag, out status) : CutBox(part, planeIndex, c.Flush, tag, out status);
                 double removed = before - Volume(part);
                 if (c.Prism != null && why != null && !(removed > 1e-6))
@@ -438,7 +438,7 @@ namespace AutoEDM.Electrode
         }
 
         /// <summary>Um recorte extrudado com a caixa (mm, referencial da peça). Devolve null se a feature saiu OK.</summary>
-        private static string CutBox(dynamic part, int planeIndex, BoundingBox b, string tag, out uint status)
+        private static string CutBox(dynamic part, int planeIndex, BoundingBox b, string tag, out long status)
         {
             status = 0;
             double zMid = (b.MinZ + b.MaxZ) / 2.0, h = b.MaxZ - b.MinZ;
@@ -474,7 +474,7 @@ namespace AutoEDM.Electrode
                 int end = 0; try { end = Convert.ToInt32(((dynamic)profile).End(1)); } catch { }
                 object cutouts = (object)part.Models.Item(1).ExtrudedCutouts;
                 object cut = Invoke(cutouts, "AddFiniteMulti", 1, new[] { profile }, 3 /* igSymmetric: a altura é a TOTAL */, Units.MmToM(h));
-                try { status = Convert.ToUInt32(((dynamic)cut).Status); } catch { }
+                try { status = Convert.ToInt64(((dynamic)cut).Status); } catch { }
                 if (cut == null) return $"AddFiniteMulti devolveu nulo (End {end})";
                 if (status != igFeatureOK) return $"status {status} (End {end})";
                 return null;
@@ -494,7 +494,7 @@ namespace AutoEDM.Electrode
         /// <c>Profile.Convert3DCoordinate</c>): um retângulo com um lado NO plano da parede (inclinado, se ela tem saída) e o
         /// resto do lado que sai, extrudado simétrico ao longo da parede (<c>AddFiniteMulti</c>, como o <see cref="CutBox"/>).
         /// </summary>
-        private static string CutHalfSpace(dynamic part, CutPlane cp, double extentMm, string tag, out uint status)
+        private static string CutHalfSpace(dynamic part, CutPlane cp, double extentMm, string tag, out long status)
         {
             status = 0;
             double[] n = cp.Normal;
@@ -515,7 +515,7 @@ namespace AutoEDM.Electrode
         /// simétrico <paramref name="lengthMm"/> ao longo do eixo. Esboço pela rota do PrismaticBuilder (CS → <c>cs.Plane(4)</c>
         /// → <c>AddParallelByDistance(face, 0, 2)</c> → <c>Convert3DCoordinate</c>), recorte por <c>AddFiniteMulti</c> simétrico.
         /// </summary>
-        private static string CutPolygon(dynamic part, double[][] pts, double[] axis, double lengthMm, string tag, out uint status)
+        private static string CutPolygon(dynamic part, double[][] pts, double[] axis, double lengthMm, string tag, out long status)
         {
             status = 0;
             double[] w = axis;
@@ -557,7 +557,7 @@ namespace AutoEDM.Electrode
                 int end = 0; try { end = Convert.ToInt32(((dynamic)profile).End(1)); } catch { }
                 object cutouts = (object)part.Models.Item(1).ExtrudedCutouts;
                 object cut = Invoke(cutouts, "AddFiniteMulti", 1, new[] { profile }, 3 /* igSymmetric */, Units.MmToM(lengthMm));
-                try { status = Convert.ToUInt32(((dynamic)cut).Status); } catch { }
+                try { status = Convert.ToInt64(((dynamic)cut).Status); } catch { }
                 if (cut == null) return $"AddFiniteMulti devolveu nulo (End {end})";
                 if (status != igFeatureOK) return $"status {status} (End {end})";
                 return null;
@@ -625,8 +625,8 @@ namespace AutoEDM.Electrode
                 object model = (object)part.Models.Item(1);
                 object booleans = model.GetType().InvokeMember("BooleanFeatures", BindingFlags.GetProperty, null, model, null);
                 object feature = Invoke(booleans, "Add", tools.Length, tools, seBooleanSubtract, Type.Missing);
-                uint status = 0;
-                try { status = Convert.ToUInt32(((dynamic)feature).Status); } catch { }
+                long status = 0;
+                try { status = Convert.ToInt64(((dynamic)feature).Status); } catch { }
                 if (feature == null || status != igFeatureOK) return $"a booleana de subtração não vingou (status {status}).";
                 return null;
             }

@@ -22,7 +22,7 @@ namespace AutoEDM.Mold.MoldBase
         public static bool Create(dynamic doc, ComponentSpec spec, out string error)
         {
             error = null;
-            try { doc.ModelingMode = 2; } catch (Exception e) { error = "ordenado: " + Msg(e); return false; }
+            try { doc.ModelingMode = 2; } catch (Exception e) { error = "ordenado: " + Msg(e); return false; }  // se-allow: modelingmode-set — peça nova criada pelo MoldBaseBuilder
             double z0 = spec.MinZ;
             dynamic model = null;
             foreach (RoundSegment s in spec.Solids.OrderBy(x => x.Z0))

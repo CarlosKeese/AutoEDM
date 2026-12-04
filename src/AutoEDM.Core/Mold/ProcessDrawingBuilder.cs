@@ -258,7 +258,7 @@ namespace AutoEDM.Mold
             {
                 part = HouseTemplates.Add((object)app, HouseDocumentKind.Part);
                 // Documento NOSSO, recém-criado e vazio: trocar o ambiente aqui não estraga nada.
-                try { if ((int)part.ModelingMode != 2) part.ModelingMode = 2; }
+                try { if ((int)part.ModelingMode != 2) part.ModelingMode = 2; }  // se-allow: modelingmode-set — peça nova criada na linha anterior
                 catch (Exception e) { Log.Warn("[processo] a peça nova não foi para ordenado — " + e.GetBaseException().Message); }
 
                 part.Models.AddCopiedPart(sourcePath);

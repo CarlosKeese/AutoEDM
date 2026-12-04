@@ -55,7 +55,7 @@ namespace AutoEDM.Tools.UndoProbe
                     dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                     try
                     {
-                        try { doc.ModelingMode = mode; } catch (Exception ex) { Console.WriteLine($"ModelingMode={mode}: {Msg(ex)}"); }
+                        try { doc.ModelingMode = mode; } catch (Exception ex) { Console.WriteLine($"ModelingMode={mode}: {Msg(ex)}"); }  // se-allow: modelingmode-set — sonda/experimento
                         Console.WriteLine();
                         Console.WriteLine($"===== peça descartável, ModelingMode = {(int)doc.ModelingMode} =====");
                         Build(doc, "base", Cyl(40, 20, 0));
@@ -174,7 +174,7 @@ namespace AutoEDM.Tools.UndoProbe
                 {
                     // Corpo em SÍNCRONO (como as peças da casa) e o canal em ORDENADO: numa peça nova já
                     // ordenada, Models.Item(1).Body dá E_FAIL até a peça ser recalculada.
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     var prims = new List<Primitive> { Cyl(40, 30, 0) };
                     for (int i = 0; i < extra; i++)
                     {
@@ -186,7 +186,7 @@ namespace AutoEDM.Tools.UndoProbe
                     Console.WriteLine($"===== O'ring: peça ordenada Ø40×30 + {extra} ressalto(s), montada em {tb:0} ms =====");
                     Show(doc, "base");
 
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch (Exception ex) { Console.WriteLine("  DoIdle: " + Msg(ex)); }
                     Show(doc, "em ordenado");
                     object face; Sealing.ORingTarget target;
@@ -280,9 +280,9 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     Build(doc, "base", Cyl(40, 30, 0));
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     Console.WriteLine($"===== quem zera a pilha? início: {Undos(doc)} passo(s)");
 
@@ -355,9 +355,9 @@ namespace AutoEDM.Tools.UndoProbe
                     dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                     try
                     {
-                        doc.ModelingMode = 1;
+                        doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                         Build(doc, "base", Cyl(40, 30, 0));
-                        doc.ModelingMode = mode;
+                        doc.ModelingMode = mode;  // se-allow: modelingmode-set — sonda/experimento
                         try { app.DoIdle(); } catch { }
                         Console.WriteLine($"===== planos em série, ModelingMode {mode}: início {Undos(doc)} passo(s)");
                         var calls = new List<Tuple<string, Func<object>>>
@@ -410,9 +410,9 @@ namespace AutoEDM.Tools.UndoProbe
                     dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                     try
                     {
-                        doc.ModelingMode = 1;
+                        doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                         Build(doc, "base", Cyl(40, 30, 0));
-                        doc.ModelingMode = 2;
+                        doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                         try { app.DoIdle(); } catch { }
                         var trail = new List<string> { Undos(doc).ToString() };
                         string err = null;
@@ -444,9 +444,9 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     Build(doc, "base", Cyl(40, 30, 0));
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     object face = null, plane = null, ps = null, profile = null; Sealing.ORingTarget target = null;
                     var steps = new List<Tuple<string, Action>>
@@ -496,9 +496,9 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     Build(doc, "base", Cyl(40, 30, 0));
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     Console.WriteLine($"===== lado do plano sem esboço: início {Undos(doc)}");
                     for (int i = 1; i <= 3; i++)
@@ -557,9 +557,9 @@ namespace AutoEDM.Tools.UndoProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    doc.ModelingMode = 1;
+                    doc.ModelingMode = 1;  // se-allow: modelingmode-set — sonda/experimento
                     Build(doc, "base", Cyl(40, 30, 0));
-                    doc.ModelingMode = 2;
+                    doc.ModelingMode = 2;  // se-allow: modelingmode-set — sonda/experimento
                     try { app.DoIdle(); } catch { }
                     object face; Sealing.ORingTarget target;
                     FindShaft(app, doc, out face, out target);
@@ -775,7 +775,7 @@ namespace AutoEDM.Tools.UndoProbe
             try
             {
                 var ex2 = (ISECommandEx2)cmd;
-                if (method == "BeginUndoTransaction") ex2.BeginUndoTransaction((string)args[0]);
+                if (method == "BeginUndoTransaction") ex2.BeginUndoTransaction((string)args[0]);  // se-allow: undo-transaction — sonda que mediu o problema
                 else if (method == "BeginTransparentUndoTransaction") ex2.BeginTransparentUndoTransaction((string)args[0]);
                 else ex2.EndUndoTransaction();
                 Console.WriteLine($"  ISECommandEx2 (declarada).{method}: OK");

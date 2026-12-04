@@ -90,7 +90,7 @@ namespace AutoEDM.Tools.DrawingProbe
         private static dynamic BuildTestPart(dynamic app, int planeIndex)
         {
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
-            try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+            try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
             var prims = new System.Collections.Generic.List<AutoEDM.Modeling.Primitive>
             {
                 new AutoEDM.Modeling.Primitive { Kind = "cilindro", Name = "flange", DiameterMm = 30, HeightMm = 5,  PlaneIndex = planeIndex, LiftMm = 0,  CenterXMm = 30, CenterYMm = -20 },

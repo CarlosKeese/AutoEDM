@@ -78,6 +78,7 @@ namespace AutoEDM.Reverse
             var result = new PrismaticBuildResult();
             dynamic app = application;
             dynamic doc = HouseTemplates.Add((object)app, HouseDocumentKind.Part);
+            // se-allow: modelingmode-set — peça nova criada na linha anterior
             doc.ModelingMode = 2; // ordenado — peça NOVA, criada aqui
             result.DocumentName = doc.Name;
             result.Document = doc;

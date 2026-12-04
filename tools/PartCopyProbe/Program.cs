@@ -40,7 +40,7 @@ namespace AutoEDM.Tools.PartCopyProbe
 
                     // B: ordenada, cópia de A.
                     dynamic pb = app.Documents.Add("SolidEdge.PartDocument");
-                    try { pb.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("ModelingMode=2: " + Msg(ex)); }
+                    try { pb.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("ModelingMode=2: " + Msg(ex)); }  // se-allow: modelingmode-set — sonda/experimento
                     Console.WriteLine($"B ModelingMode = {(int)pb.ModelingMode}");
                     object model = pb.Models.AddCopiedPart(a);
                     Console.WriteLine($"AddCopiedPart: {(model == null ? "null" : "Model")}; Models.Count = {(int)pb.Models.Count}");
@@ -158,7 +158,7 @@ namespace AutoEDM.Tools.PartCopyProbe
 
                     // B1: Cópia de peça como hoje no botão.
                     dynamic p1 = app.Documents.Add("SolidEdge.PartDocument");
-                    try { p1.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("B1 ModelingMode=2: " + Msg(ex)); }
+                    try { p1.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("B1 ModelingMode=2: " + Msg(ex)); }  // se-allow: modelingmode-set — sonda/experimento
                     p1.Models.AddCopiedPart(a);
                     dynamic cp = p1.Models.Item(1).CopiedParts.Item(1);
                     try { cp.LinkMaterial = true; } catch (Exception ex) { Console.WriteLine("B1 LinkMaterial: " + Msg(ex)); }
@@ -178,7 +178,7 @@ namespace AutoEDM.Tools.PartCopyProbe
 
                     // B2: cópia de construção com CopyColors → corpo de projeto por AddByConstruction.
                     dynamic p2 = app.Documents.Add("SolidEdge.PartDocument");
-                    try { p2.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("B2 ModelingMode=2: " + Msg(ex)); }
+                    try { p2.ModelingMode = 2; } catch (Exception ex) { Console.WriteLine("B2 ModelingMode=2: " + Msg(ex)); }  // se-allow: modelingmode-set — sonda/experimento
                     object cs = Invoke((object)p2.CoordinateSystems, "AddByMatrix",
                         new double[] { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 });
                     object cc = Invoke((object)p2.Constructions.CopyConstructions, "Add",

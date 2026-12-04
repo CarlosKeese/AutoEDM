@@ -145,6 +145,7 @@ namespace AutoEDM.Experiments
                     try
                     {
                         if (mode == 2) holes.AddFinite(prof, side, 0.008, holeData);
+                        // se-allow: holes-addsync-stale-doc — sonda/experimento
                         else holes.AddSync(1, arr, side, 13, (object)0.008, holeData); // 13 = igFinite (cego)
                         Log.Info($"FURO CEGO CRIADO ✓ ({(mode == 2 ? "AddFinite" : "AddSync")}, side={side}, Ø5×8mm).");
                         holed = true; break;
@@ -265,6 +266,7 @@ namespace AutoEDM.Experiments
                 var arr = new SolidEdgePart.Profile[] { (SolidEdgePart.Profile)prof };
                 try
                 {
+                    // se-allow: holes-addsync-stale-doc — sonda/experimento
                     model.Holes.AddSync(1, arr, 1, 13, (object)0.008, hd); // cego 8mm, igFinite=13
                     Log.Info("  RECEITA A: FURO CRIADO ✓ — CONFIRME NA TELA se saiu ROSCADO.");
                 }
@@ -288,7 +290,7 @@ namespace AutoEDM.Experiments
                 prof.End(1);
                 dynamic hdPlain = partDoc.HoleDataCollection.Add(33, 0.005);
                 var arr = new SolidEdgePart.Profile[] { (SolidEdgePart.Profile)prof };
-                model.Holes.AddSync(1, arr, 1, 13, (object)0.008, hdPlain);
+                model.Holes.AddSync(1, arr, 1, 13, (object)0.008, hdPlain);  // se-allow: holes-addsync-stale-doc — sonda/experimento
                 try { ps.Delete(); ps = null; } catch { }
                 Log.Info("  furo simples Ø5 criado; procurando face cilíndrica (Body.Faces[igQueryCylinder=10])...");
 

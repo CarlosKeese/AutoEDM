@@ -56,7 +56,7 @@ namespace AutoEDM.Tools.InterpolationProbe
                 dynamic part = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                    try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                     PrimitiveModeler.Build(part, new List<Primitive>
                     {
                         new Primitive { Kind = "cilindro", Name = "c", DiameterMm = 20, HeightMm = 10, PlaneIndex = 1 }
@@ -135,7 +135,7 @@ namespace AutoEDM.Tools.InterpolationProbe
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
             try
             {
-                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                 PrimitiveModeler.Build(part, new List<Primitive>
                 {
                     new Primitive { Kind = "cilindro", Name = "c", DiameterMm = 20, HeightMm = 10, PlaneIndex = 1, CenterXMm = -22 }
@@ -187,7 +187,7 @@ namespace AutoEDM.Tools.InterpolationProbe
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
             try
             {
-                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                 PrimitiveModeler.Build(part, new List<Primitive>
                 {
                     new Primitive { Kind = "cilindro", Name = "c", DiameterMm = 20, HeightMm = 10, PlaneIndex = 1, CenterXMm = -22 }
@@ -366,7 +366,7 @@ namespace AutoEDM.Tools.InterpolationProbe
                 dynamic doc = app.Documents.Add("SolidEdge.PartDocument");
                 try
                 {
-                    try { if ((int)doc.ModelingMode != 1) doc.ModelingMode = 1; } catch { }
+                    try { if ((int)doc.ModelingMode != 1) doc.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                     var res = AutoEDM.Electrode.BurnSurfaceCopier.Copy((object)doc, new[] { src });
                     Console.WriteLine("COPIADOR: " + res.Summary());
                 }
@@ -377,7 +377,7 @@ namespace AutoEDM.Tools.InterpolationProbe
             dynamic part = app.Documents.Add("SolidEdge.PartDocument");
             try
             {
-                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }
+                try { if ((int)part.ModelingMode != 1) part.ModelingMode = 1; } catch { }  // se-allow: modelingmode-set — sonda/experimento
                 object cs = Type.Missing;
                 if (Environment.GetCommandLineArgs().Contains("--cs"))
                     cs = Invoke((object)part.CoordinateSystems, "AddByMatrix", new object[] { AutoEDM.Assembly.OccurrenceTransform.Identity().ToMatrix() });
