@@ -63,6 +63,13 @@ em todos. Fatos do 2D:
 - **15405.203** (programa do operador, 04/12): matriz 2D R6,7575 com o furo **na origem**: sem `M50`/`G00`/`M60`, só
   `( FURO X0.0 Y0.0 )` depois do separador. A 15335.109, sem furo definido no Pitágoras, tinha `( USINAGEM 0002 )`.
   O AutoEDM sempre escreve `FURO` (golden `furo_2d_na_origem.ISO`, igual). Ainda **não há amostra de macho**.
+- **15335.211 cut01** (Pitágoras, 04/12; o "corte externo" do Carlos): **Perfil Aberto**, não punção. O pino é cortado a
+  partir da borda da chapa: a linha y = −62 (−6,5 a 6,5) **não é cortada**. `M50`, `G40 G00 X8.5 Y-62.` (2 mm além da ponta,
+  no prolongamento do 1º elemento), `M60`, `( USINAGEM 0001 )`, `G92`, `C096`, `G42 H000`, reta até a ponta, `C001`,
+  `G42 H001`, perfil em sentido **anti-horário** (a área fechada pelo perfil + a corda fica à esquerda; G42 põe o fio fora),
+  `C097`, `G40 H000`, reta 2 mm além da outra ponta, `M50 M02`. **1 passada, sem ponte nem M00.**
+- **15335.211 cut02**: 9 perfis abertos num programa; 8 cortes curtos entrando pela borda de cima (y = 1,01), alternando
+  Esquerda/Direita, 2 passadas; o 9º corta o pino em y = −62 (1 passada). Ainda não lido bloco a bloco.
 
 ### Hipóteses (não implementar como regra sem resposta)
 - `G61`/`G60`: liga/desliga o modo de dois planos (cônico).
