@@ -385,12 +385,23 @@ namespace AutoEDM.Drawing
 
         internal enum Side { Above, Below, Left, Right }
 
-        /// <summary>Cria a cota, confere o valor e o posicionamento; o que não bate é apagado e relatado.</summary>
-        private sealed class DimWriter
+        /// <summary>
+        /// Cria a cota, confere o valor e o posicionamento; o que não bate é apagado e relatado.
+        /// Usado também pelo desenho de chapa plana (<see cref="PlateDrawingBuilder"/>).
+        /// </summary>
+        internal sealed class DimWriter
         {
             private readonly dynamic _sheet;
-            private readonly SheetMetalDrawingResult _r;
-            public DimWriter(object sheet, SheetMetalDrawingResult r) { _sheet = sheet; _r = r; }
+            private readonly Counter _r;
+            public DimWriter(object sheet, SheetMetalDrawingResult r) : this(sheet, r.Lines, r.Failed, () => r.Created++) { }
+            public DimWriter(object sheet, List<string> lines, List<string> failed, Action created)
+            { _sheet = sheet; _r = new Counter { Lines = lines, Failed = failed, Created = created }; }
+
+            private sealed class Counter
+            {
+                public List<string> Lines, Failed;
+                public Action Created;
+            }
 
             public bool Between(SheetLine a, SheetLine b, double expectedM, Side side, double target, string name)
             {
@@ -407,7 +418,7 @@ namespace AutoEDM.Drawing
                     double v = 0; try { v = (double)d.Value; } catch { }
                     if (Math.Abs(v - expectedM) > CheckTolM) { seen.Add(Mm(v)); TryDelete(d); continue; }
                     if (!Place(d, side, target)) { seen.Add(Mm(v) + "(posição)"); TryDelete(d); continue; }
-                    _r.Created++;
+                    _r.Created();
                     _r.Lines.Add($"{name} = {Mm(v)}");
                     return true;
                 }
