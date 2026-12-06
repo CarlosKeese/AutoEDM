@@ -3,6 +3,8 @@
   // COM fora de allowedLayers = tipo que toca o SE sem passar pelo Core.
   "exclude": ["tests/**", "tools/**"],
   "layers": [
+    // Ponto de entrada do add-in (OnConnection, ribbon nativa): fala com o SE por natureza.
+    { "name": "AddIn/Entrada", "paths": ["src/AutoEDM.AddIn/ElectrodeAddIn.cs"] },
     { "name": "AddIn",      "paths": ["src/AutoEDM.AddIn/**"] },
     { "name": "GUI debug",  "paths": ["src/AutoEDM/**"] },
     { "name": "Servidor MCP", "paths": ["src/AutoEDM.Mcp/**"] },
@@ -10,13 +12,16 @@
     { "name": "WireCam",    "paths": ["src/AutoEDM.WireCam/**"] },
     { "name": "Core/Com",   "paths": ["src/AutoEDM.Core/Com/**"] },
     { "name": "Core/Mcp",   "paths": ["src/AutoEDM.Core/Mcp/**"] },
+    // Log e diagnóstico: usados por todas as camadas, não são arquitetura.
+    { "name": "Diagnostics", "paths": ["src/AutoEDM.Core/Diagnostics/**"] },
     { "name": "Core",       "paths": ["src/AutoEDM.Core/**"] }
   ],
   "boundary": {
     "name": "COM",
     "identifiers": ["dynamic", "Marshal", "GetActiveObject", "ReleaseComObject", "FinalReleaseComObject", "InvokeMember", "ComImport", "IDispatch"],
     "prefixes": ["SolidEdge"],
-    "allowedLayers": ["Core", "Core/Com", "Core/Mcp", "GUI debug"]
+    // Register grava o registro COM do add-in; GUI debug é ferramenta de bancada (ROT).
+    "allowedLayers": ["Core", "Core/Com", "Core/Mcp", "Diagnostics", "GUI debug", "AddIn/Entrada", "Register"]
   },
   "forbid": [
     { "from": "Core", "to": "AddIn" }, { "from": "Core/Com", "to": "AddIn" }, { "from": "Core/Mcp", "to": "AddIn" },
