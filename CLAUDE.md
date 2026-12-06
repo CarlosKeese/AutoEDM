@@ -36,6 +36,8 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 - COM trabalha em metros/radianos: converta só por `Model/Units`.
 - `ProfileSets.Add()` cria esboço ordenado mesmo em peça síncrona (vira órfão): não use em operação síncrona.
 - Funcionalidade nova ou validada no SE: atualizar a tabela "Status e Roadmap" do README e `docs/MANUAL.md`.
+- Mudança estrutural (classe nova entre camadas, mover código entre projetos/pastas): regerar o grafo com a skill
+  `csharp-dep-graph` (config em `depgraph.json`) e commitar `docs/graph/autoedm-deps.md` junto.
 
 ## Mais detalhes (ler só quando a tarefa pedir)
 
@@ -54,6 +56,7 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 | "Criar Eletrodos" inteligente: diagnóstico, rota provada e decisões em aberto | `docs/PLANO_CRIAR_ELETRODOS.md` |
 | Validações pendentes no SE | `docs/PLANO_TESTE_SE.md` |
 | Servidor MCP x spec 2026-07-28, testes de otimização do MCP e da skill | `docs/PLANO_TESTE_MCP.md` |
+| Camadas, ciclos e quem toca COM fora do Core | `docs/graph/autoedm-deps.md` (HTML interativo: regerar, não vai pro git) |
 
 Desatualizados (não confiar sem conferir): `docs/PROJECT.md` (roadmap de julho/2026) e a seção in-place de
 `docs/COM_INTEGRATION.md` (`Occurrence.Activate = true` foi refutado).

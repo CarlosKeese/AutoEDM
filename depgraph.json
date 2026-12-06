@@ -1,0 +1,26 @@
+{
+  // Grafo de dependências (plugin csharp-dep-graph). Camadas: a primeira que casar vence.
+  // COM fora de allowedLayers = tipo que toca o SE sem passar pelo Core.
+  "exclude": ["tests/**", "tools/**"],
+  "layers": [
+    { "name": "AddIn",      "paths": ["src/AutoEDM.AddIn/**"] },
+    { "name": "GUI debug",  "paths": ["src/AutoEDM/**"] },
+    { "name": "Servidor MCP", "paths": ["src/AutoEDM.Mcp/**"] },
+    { "name": "Register",   "paths": ["src/AutoEDM.Register/**"] },
+    { "name": "WireCam",    "paths": ["src/AutoEDM.WireCam/**"] },
+    { "name": "Core/Com",   "paths": ["src/AutoEDM.Core/Com/**"] },
+    { "name": "Core/Mcp",   "paths": ["src/AutoEDM.Core/Mcp/**"] },
+    { "name": "Core",       "paths": ["src/AutoEDM.Core/**"] }
+  ],
+  "boundary": {
+    "name": "COM",
+    "identifiers": ["dynamic", "Marshal", "GetActiveObject", "ReleaseComObject", "FinalReleaseComObject", "InvokeMember", "ComImport", "IDispatch"],
+    "prefixes": ["SolidEdge"],
+    "allowedLayers": ["Core", "Core/Com", "Core/Mcp", "GUI debug"]
+  },
+  "forbid": [
+    { "from": "Core", "to": "AddIn" }, { "from": "Core/Com", "to": "AddIn" }, { "from": "Core/Mcp", "to": "AddIn" },
+    { "from": "WireCam", "to": "Core" }, { "from": "WireCam", "to": "Core/Com" }, { "from": "WireCam", "to": "AddIn" },
+    { "from": "Servidor MCP", "to": "AddIn" }
+  ]
+}
