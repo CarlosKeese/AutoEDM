@@ -6,7 +6,7 @@ O README é a página pública (GitHub): não o use como bloco de notas.
 
 ## Stack
 - `src/AutoEDM.Core`: lógica reaproveitável, late binding (`dynamic`); compila **net472** (carregado no SE) e
-  **net8.0-windows** (testes). Pastas: `Com/ Config/ Assembly/ Selection/ Electrode/ Model/ Mcp/ Reporting/ Experiments/`
+  **net8.0-windows** (testes). Pastas: `Com/ Config/ Assembly/ Selection/ Interaction/ Electrode/ Model/ Mcp/ Reporting/ Experiments/`
 - `src/AutoEDM.AddIn` (net472): ribbon (`Ribbon.xml` + `ElectrodeRibbon`) e formulários
 - `src/AutoEDM.Mcp` (net8.0): servidor MCP, fala com o add-in por named pipe; contrato e catálogo no Core
 - `src/AutoEDM.Register`: registro HKCU sem admin · `src/AutoEDM`: GUI WinForms de debug (ROT)

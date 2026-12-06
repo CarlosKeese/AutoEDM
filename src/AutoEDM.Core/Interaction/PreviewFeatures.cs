@@ -4,7 +4,7 @@ using System.Linq;
 using AutoEDM.Com;
 using AutoEDM.Diagnostics;
 
-namespace AutoEDM.AddIn.UI
+namespace AutoEDM.Interaction
 {
     /// <summary>
     /// Plano B da PRÉVIA quando o histórico de desfazer não serve (Carlos, 2026-10-30): com a peça
@@ -13,7 +13,7 @@ namespace AutoEDM.AddIn.UI
     /// nomes do PathFinder antes de criar e, para desfazer, apaga o que apareceu, do mais novo
     /// para o mais velho (acabamento antes do corte que ele usa).
     /// </summary>
-    internal static class PreviewFeatures
+    public static class PreviewFeatures
     {
         /// <summary>Nomes de <c>PartDocument.DesignEdgebarFeatures</c> na ordem do PathFinder; null se ilegível.</summary>
         public static List<string> Names(object doc)

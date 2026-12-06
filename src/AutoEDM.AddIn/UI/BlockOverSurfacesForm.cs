@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using AutoEDM.Diagnostics;
 using AutoEDM.Electrode;
+using AutoEDM.Interaction;
 
 namespace AutoEDM.AddIn.UI
 {
@@ -24,8 +25,8 @@ namespace AutoEDM.AddIn.UI
     public sealed class BlockOverSurfacesForm : Form
     {
         private readonly SurfaceBlockBuilder _builder;
-        private readonly dynamic _app;      // Application do add-in — NUNCA desconecta
-        private readonly dynamic _partDoc;  // fallback
+        private readonly object _app;       // Application do add-in — NUNCA desconecta
+        private readonly object _partDoc;   // fallback
 
         private ComboBox _cboMaterial;
         private ComboBox _cboBase;
@@ -52,11 +53,7 @@ namespace AutoEDM.AddIn.UI
 
         /// <summary>Documento FRESCO a cada operação: os furos re-adquirem o doc e o AddSync
         /// desconecta o proxy anterior, então guardar um único partDoc quebraria o 2º preview.</summary>
-        private dynamic Doc()
-        {
-            try { var d = _app?.ActiveDocument; if (d != null) return d; } catch { }
-            return _partDoc;
-        }
+        private object Doc() => SeDocument.Active(_app) ?? _partDoc;
 
         // ------------------------------------------------------------------ UI
 

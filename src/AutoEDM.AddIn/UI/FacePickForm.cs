@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Windows.Forms;
 using AutoEDM.Diagnostics;
 using AutoEDM.Electrode;
+using AutoEDM.Interaction;
 using AutoEDM.Selection;
 
 namespace AutoEDM.AddIn.UI
@@ -65,7 +66,7 @@ namespace AutoEDM.AddIn.UI
             public double[] Min, Max;       // caixa em mm, coordenadas da PEÇA
         }
 
-        private readonly dynamic _app;      // Application do add-in — NUNCA desconecta
+        private readonly object _app;       // Application do add-in — NUNCA desconecta
         private readonly FacePickSpec _spec;
         private readonly List<Pick> _picks = new List<Pick>();
 
@@ -109,10 +110,7 @@ namespace AutoEDM.AddIn.UI
 
         /// <summary>Documento FRESCO a cada operação — o Application é o único proxy que
         /// sobrevive a tudo (ver a regra de RPC_E_DISCONNECTED do projeto).</summary>
-        private dynamic Doc()
-        {
-            try { return _app?.ActiveDocument; } catch { return null; }
-        }
+        private object Doc() => SeDocument.Active(_app);
 
         // ------------------------------------------------------------------ interface
 
@@ -144,7 +142,6 @@ namespace AutoEDM.AddIn.UI
             _tips.SetToolTip(_btnFromSelection, "Soma as faces que já estão selecionadas no Solid Edge " +
                                                 "(o jeito antigo: clique duplo ou Alt+clique na face).");
             y += 34;
-
 
             _list = Add(new ListBox
             {
@@ -233,25 +230,6 @@ namespace AutoEDM.AddIn.UI
 
         // ------------------------------------------------------------------ seleção
 
-        /// <summary>
-        /// TODOS os tipos de face. Só com <c>seLocateFace</c> a SE localizava apenas face PLANA
-        /// na montagem (relato do Carlos, 2026-09-24) — a queima real é quase sempre curva
-        /// (B-spline, revolvida, projetada/cilíndrica, concordância = toro/cone). O enum traz um
-        /// filtro por tipo de superfície, e a lista abaixo é ele inteiro.
-        /// </summary>
-        private static readonly SolidEdgeConstants.seLocateFilterConstants[] AnyFace =
-        {
-            SolidEdgeConstants.seLocateFilterConstants.seLocateFace,
-            SolidEdgeConstants.seLocateFilterConstants.seLocatePlane,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateCone,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateSphere,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateTorus,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateProjectedFace,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateRevolvedFace,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateBspSurfaceFace,
-            SolidEdgeConstants.seLocateFilterConstants.seLocateRuledFace,
-        };
-
         /// <remarks>
         /// Modo de localização FIXO em SmartLocate, com o clique aceito SEM geometria (logs de
         /// 2026-09-24, montagem MD-15335): quem decide a face é o raio de visão pelo pixel do
@@ -264,9 +242,8 @@ namespace AutoEDM.AddIn.UI
         {
             StopPicking();
             _hoverOff = false;
-            if (Picker() != null && _picker.Start(
-                    "AutoEDM — clique nas FACES do fundo do bolsão (de novo na mesma face para tirar; Esc encerra).",
-                    SolidEdgeConstants.seLocateModes.seSmartLocate, AnyFace))
+            if (Picker() != null && _picker.StartAnyFace(
+                    "AutoEDM — clique nas FACES do fundo do bolsão (de novo na mesma face para tirar; Esc encerra)."))
             {
                 _picking = true;
                 UpdatePickButton();
@@ -303,7 +280,7 @@ namespace AutoEDM.AddIn.UI
             if (_picker != null) return _picker;
             try
             {
-                _picker = new SePicker((SolidEdgeFramework.Application)_app) { AcceptEmptyClicks = true, TrackHover = true };
+                _picker = new SePicker(_app) { AcceptEmptyClicks = true, TrackHover = true };
                 _picker.Hovered += w => { _hoverWindow = w; _hoverPending = true; };
                 _picker.Picked += OnPicked;
                 _picker.Cancelled += OnPickCancelled;
@@ -403,7 +380,7 @@ namespace AutoEDM.AddIn.UI
                 if (pointM == null) return null;
                 if (!VisibleFacePicker.TryReadCamera(window, out double[] eye, out double[] target, out bool perspective)) return null;
                 if (!RayMath.TryViewRay(eye, target, perspective, pointM, out double[] origin, out double[] dir)) return null;
-                dynamic doc = Doc();
+                object doc = Doc();
                 if (doc == null) return null;
                 Cursor = Cursors.WaitCursor;
                 if (_scene == null) _scene = VisibleScene.Build((object)doc);
@@ -451,7 +428,7 @@ namespace AutoEDM.AddIn.UI
                 if (!VisibleFacePicker.TryScreenToModel(window, screen.X, screen.Y, out double[] pointM, quiet: true)) return null;
                 if (!VisibleFacePicker.TryReadCamera(window, out double[] eye, out double[] target, out bool perspective)) return null;
                 if (!RayMath.TryViewRay(eye, target, perspective, pointM, out double[] origin, out double[] dir)) return null;
-                dynamic doc = Doc();
+                object doc = Doc();
                 if (doc == null) return null;
                 if (_scene == null) _scene = VisibleScene.Build((object)doc);
                 return VisibleFacePicker.PickNearest(doc, origin, dir, _scene, quiet: true);
@@ -471,14 +448,7 @@ namespace AutoEDM.AddIn.UI
         {
             try
             {
-                dynamic doc = Doc();
-                if (doc == null || item == null) return;
-                if (_hoverHighlight == null) _hoverHighlight = doc.HighlightSets.Add();
-                dynamic hs = _hoverHighlight;
-                hs.RemoveAll();
-                hs.Color = Rgb(255, 235, 110);
-                hs.AddItem(item);
-                hs.Draw();
+                SeHighlight.Add(Doc(), ref _hoverHighlight, SeHighlight.Hover, item, append: false);
             }
             catch (Exception e)
             {
@@ -489,12 +459,8 @@ namespace AutoEDM.AddIn.UI
 
         private void ClearHover()
         {
-            object s = _hoverHighlight;
-            _hoverHighlight = null;
             _hoverKey = null;
-            if (s == null) return;
-            try { dynamic hs = s; hs.RemoveAll(); hs.Draw(); hs.Delete(); }
-            catch { /* documento já fechado ou realce já sumiu */ }
+            SeHighlight.Delete(ref _hoverHighlight);
         }
 
         /// <summary>Custo do destaque no log, para comparar com os cliques "[vista]".</summary>
@@ -508,18 +474,14 @@ namespace AutoEDM.AddIn.UI
         /// <summary>O jeito antigo, mantido: o que está no SelectSet entra na lista.</summary>
         private void LoadFromSelectSet(bool explain)
         {
-            dynamic doc = Doc();
+            object doc = Doc();
             if (doc == null) return;
             int before = _picks.Count, n = 0;
             try
             {
-                dynamic ss = doc.SelectSet;
-                try { n = (int)ss.Count; } catch { }
-                for (int i = 1; i <= n; i++)
-                {
-                    object item; try { item = ss.Item(i); } catch { continue; }
-                    Toggle(item, $"SelectSet[{i}]", addOnly: true);
-                }
+                List<object> items = SeDocument.SelectedItems(doc);
+                n = items.Count;
+                for (int i = 0; i < n; i++) Toggle(items[i], $"SelectSet[{i + 1}]", addOnly: true);
             }
             catch (Exception e) { Log.Warn($"{LogTag}: SelectSet ilegível — " + e.GetBaseException().Message); }
 
@@ -650,9 +612,8 @@ namespace AutoEDM.AddIn.UI
             if (_picks.Count == 0) return;
             StopPicking();
 
-            dynamic doc = Doc();
-            int type = -1; try { type = (int)doc.Type; } catch { }
-            if (doc == null || type != 3)   // igAssemblyDocument
+            object doc = Doc();
+            if (doc == null || SeDocument.TypeOf(doc) != 3)   // igAssemblyDocument
             {
                 Report($"O documento ativo não é mais a MONTAGEM. Volte para a janela da montagem e clique em \"{_spec.CreateCaption}\" de novo.");
                 return;
@@ -690,20 +651,12 @@ namespace AutoEDM.AddIn.UI
 
         // ------------------------------------------------------------------ realce
 
-        private static int Rgb(int r, int g, int b) { return r | (g << 8) | (b << 16); } // COLORREF
-
         /// <summary>Realça no modelo o que já foi escolhido (cosmético: falha só no log).</summary>
         private void AddHighlight(object item)
         {
             try
             {
-                dynamic doc = Doc();
-                if (doc == null) return;
-                if (_highlight == null) _highlight = doc.HighlightSets.Add();
-                dynamic hs = _highlight;
-                hs.Color = Rgb(255, 128, 0);
-                hs.AddItem(item);
-                hs.Draw();
+                SeHighlight.Add(Doc(), ref _highlight, SeHighlight.Picked, item);
             }
             catch (Exception e) { Log.Warn($"{LogTag}: realce não aplicado — " + e.GetBaseException().Message); }
         }
@@ -716,17 +669,7 @@ namespace AutoEDM.AddIn.UI
 
         private void ClearHighlight()
         {
-            object s = _highlight;
-            _highlight = null;
-            if (s == null) return;
-            try
-            {
-                dynamic hs = s;
-                hs.RemoveAll();
-                hs.Draw();
-                hs.Delete();
-            }
-            catch { /* documento já fechado ou realce já sumiu */ }
+            SeHighlight.Delete(ref _highlight);
         }
 
         // ------------------------------------------------------------------ COM

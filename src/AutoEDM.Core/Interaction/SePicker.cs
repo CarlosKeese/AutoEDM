@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using AutoEDM.Diagnostics;
 using SolidEdgeConstants;
 
-namespace AutoEDM.AddIn.UI
+namespace AutoEDM.Interaction
 {
     /// <summary>
     /// Seleção POR ETAPAS igual à dos recursos nativos do Solid Edge: em vez de pedir que o
@@ -87,6 +87,44 @@ namespace AutoEDM.AddIn.UI
             if (app == null) throw new ArgumentNullException("app");
             _app = app;
         }
+
+        /// <summary>
+        /// Para quem guarda o Application como <c>object</c> (as janelas do add-in). Lança
+        /// <see cref="InvalidCastException"/> se não for o Application do Solid Edge.
+        /// </summary>
+        public SePicker(object app) : this((SolidEdgeFramework.Application)app) { }
+
+        /// <summary>
+        /// TODOS os tipos de face. Só com <c>seLocateFace</c> a SE localizava apenas face PLANA
+        /// na montagem (relato do Carlos, 2026-09-24) — a queima real é quase sempre curva
+        /// (B-spline, revolvida, projetada/cilíndrica, concordância = toro/cone). O enum traz um
+        /// filtro por tipo de superfície, e a lista abaixo é ele inteiro.
+        /// </summary>
+        private static readonly seLocateFilterConstants[] AnyFace =
+        {
+            seLocateFilterConstants.seLocateFace,
+            seLocateFilterConstants.seLocatePlane,
+            seLocateFilterConstants.seLocateCone,
+            seLocateFilterConstants.seLocateSphere,
+            seLocateFilterConstants.seLocateTorus,
+            seLocateFilterConstants.seLocateProjectedFace,
+            seLocateFilterConstants.seLocateRevolvedFace,
+            seLocateFilterConstants.seLocateBspSurfaceFace,
+            seLocateFilterConstants.seLocateRuledFace,
+        };
+
+        /// <summary>Face de qualquer superfície, em <c>seSmartLocate</c> (prioridade visual; ver <see cref="Start(string, seLocateModes, seLocateFilterConstants[])"/>).</summary>
+        public bool StartAnyFace(string prompt) => Start(prompt, seLocateModes.seSmartLocate, AnyFace);
+
+        /// <summary><c>seLocateFace</c>: na montagem só localiza face PLANA (na peça, a do O'ring também pega cilíndrica).</summary>
+        public bool StartFace(string prompt) => Start(prompt, seLocateFilterConstants.seLocateFace);
+
+        /// <summary>Aresta (<c>seLocateEdge</c>) — aresta nunca entra no SelectSet, só por aqui.</summary>
+        public bool StartEdge(string prompt) => Start(prompt, seLocateFilterConstants.seLocateEdge);
+
+        /// <summary>Linha de esboço 3D, localizada como linha ou como aresta.</summary>
+        public bool StartLineOrEdge(string prompt) =>
+            Start(prompt, seLocateFilterConstants.seLocateLine, seLocateFilterConstants.seLocateEdge);
 
         /// <summary>Uma etapa está em andamento (comando nosso ativo, esperando o clique).</summary>
         public bool Running { get; private set; }
@@ -194,6 +232,16 @@ namespace AutoEDM.AddIn.UI
 
         public void Dispose() { Stop(); }
 
+        // O Core não referencia WinForms; Cursor.Position é este mesmo GetCursorPos.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativePoint { public int X; public int Y; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out NativePoint p);
+
+        private static System.Drawing.Point CursorPosition() =>
+            GetCursorPos(out NativePoint p) ? new System.Drawing.Point(p.X, p.Y) : System.Drawing.Point.Empty;
+
         // ---------------------------------------------------------------- eventos
 
         private void OnMouseClick(short button, short shift, double x, double y, double z,
@@ -203,7 +251,7 @@ namespace AutoEDM.AddIn.UI
             if (button != (short)seButton.seLEFT) return;
             LastPointM = new[] { x, y, z };
             LastWindow = window;
-            LastScreenPoint = System.Windows.Forms.Cursor.Position;
+            LastScreenPoint = CursorPosition();
             Log.Info(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "[picker] clique em ({0:0.###}, {1:0.###}, {2:0.###}) mm, modo {3}{4}.", x * 1000, y * 1000, z * 1000,
                 Read(() => _mouse.LocateMode), graphic == null ? " — SEM geometria localizada" : ""));

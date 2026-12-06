@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using AutoEDM.Diagnostics;
 
-namespace AutoEDM.AddIn.UI
+namespace AutoEDM.Interaction
 {
     /// <summary>
     /// PRÉVIA POR REALCE dos botões de montagem (Carlos, 2026-10-30). Na peça a prévia cria de verdade e
@@ -10,7 +10,7 @@ namespace AutoEDM.AddIn.UI
     /// no modelo, enquanto a confirmação está aberta, as ocorrências que o botão vai tocar — uma cor por papel.
     /// Um <c>HighlightSet</c> por cor (a cor é do conjunto, não do item). Cosmético: falha só no log.
     /// </summary>
-    internal sealed class OccurrenceHighlight : IDisposable
+    public sealed class OccurrenceHighlight : IDisposable
     {
         public static readonly int Orange = Rgb(255, 128, 0);
         public static readonly int Green = Rgb(0, 200, 80);

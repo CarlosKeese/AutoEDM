@@ -156,7 +156,7 @@ PartDocument.Models → Model.Item(i) → Model.Body → Body.Faces[queryType] �
 
 Para **pintar**, o caminho é `Body.SetFacesStyle`: escrever em `Face.Style.Diffuse*` falha em silêncio porque `Face.Style` vem nulo. Só faces entram (a seleção costuma trazer um item que não é face), uma chamada por corpo, e o resultado é conferido lendo `Face.Style.StyleName` de volta (`Electrode/FaceColorPainter.cs`).
 
-**Aresta** não se pega pelo `SelectSet`: a ferramenta Selecionar da SE, em ambiente de peça, só localiza face e feature. É preciso um comando **nosso** com filtro de localização — `Application.CreateCommand` → `Command.Start()` → `Mouse.AddToLocateFilter` → evento `MouseClick`, cujo último argumento **é** o objeto clicado (`AddIn/UI/SePicker.cs:7-26`).
+**Aresta** não se pega pelo `SelectSet`: a ferramenta Selecionar da SE, em ambiente de peça, só localiza face e feature. É preciso um comando **nosso** com filtro de localização — `Application.CreateCommand` → `Command.Start()` → `Mouse.AddToLocateFilter` → evento `MouseClick`, cujo último argumento **é** o objeto clicado (`Core/Interaction/SePicker.cs:7-26`).
 
 ## 1.5 Os três escopos
 

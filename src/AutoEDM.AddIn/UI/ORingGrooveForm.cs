@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using AutoEDM.Com;
 using AutoEDM.Diagnostics;
+using AutoEDM.Interaction;
 using AutoEDM.Sealing;
 
 namespace AutoEDM.AddIn.UI
@@ -67,7 +68,7 @@ namespace AutoEDM.AddIn.UI
             public string EdgeLabel { get { return Target != null && Target.Ok ? $"Ø{Target.EdgeDiameterMm:0.000}" : "aresta"; } }
         }
 
-        private readonly dynamic _app;            // Application do add-in — NUNCA desconecta
+        private readonly object _app;             // Application do add-in — NUNCA desconecta
         private readonly ORingCatalog _baseCatalog;   // AS568 (o de sempre)
         private ORingCatalog _metricCatalog;          // DL Seals — carregado só quando pedido
         private ORingCatalog _catalog;                // o que a escolha usa agora
@@ -127,10 +128,7 @@ namespace AutoEDM.AddIn.UI
 
         /// <summary>Documento FRESCO a cada operação — o Application é o único proxy que
         /// sobrevive a tudo (ver a regra de RPC_E_DISCONNECTED do projeto).</summary>
-        private dynamic Doc()
-        {
-            try { return _app?.ActiveDocument; } catch { return null; }
-        }
+        private object Doc() => SeDocument.Active(_app);
 
         // ------------------------------------------------------------------ interface
 
@@ -447,11 +445,7 @@ namespace AutoEDM.AddIn.UI
             string prompt = isFace
                 ? "AutoEDM — clique na FACE de vedação (cilíndrica ou plana)."
                 : "AutoEDM — clique na ARESTA circular que dá o diâmetro.";
-            var filter = isFace
-                ? SolidEdgeConstants.seLocateFilterConstants.seLocateFace
-                : SolidEdgeConstants.seLocateFilterConstants.seLocateEdge;
-
-            if (Picker() != null && _picker.Start(prompt, filter))
+            if (Picker() != null && (isFace ? _picker.StartFace(prompt) : _picker.StartEdge(prompt)))
             {
                 Report(isFace
                     ? "Etapa 1 — clique na FACE de vedação, no modelo.\r\n(Esc cancela.)"
@@ -502,8 +496,7 @@ namespace AutoEDM.AddIn.UI
             if (_picker != null) return _picker;
             try
             {
-                var app = (SolidEdgeFramework.Application)_app;
-                _picker = new SePicker(app);
+                _picker = new SePicker(_app);
                 _picker.Picked += OnPicked;
                 _picker.Cancelled += OnPickCancelled;
             }
@@ -632,7 +625,7 @@ namespace AutoEDM.AddIn.UI
 
         // ------------------------------------------------------------------ realce
 
-        private static int Rgb(int r, int g, int b) { return r | (g << 8) | (b << 16); } // COLORREF
+        private static int Rgb(int r, int g, int b) => SeHighlight.Rgb(r, g, b);
 
         /// <summary>
         /// Realça no modelo o que já foi escolhido (cosmético: falha em silêncio no log).
@@ -641,34 +634,11 @@ namespace AutoEDM.AddIn.UI
         /// </summary>
         private void Highlight(ref object set, object item, int color, bool append)
         {
-            try
-            {
-                dynamic doc = Doc();
-                if (doc == null) return;
-                if (set == null) set = doc.HighlightSets.Add();
-                dynamic hs = set;
-                if (!append) hs.RemoveAll();
-                hs.Color = color;
-                hs.AddItem(item);
-                hs.Draw();
-            }
+            try { SeHighlight.Add(Doc(), ref set, color, item, append); }
             catch (Exception e) { Log.Warn("Alojamento de O'ring: realce não aplicado — " + e.GetBaseException().Message); }
         }
 
-        private void ClearHighlight(ref object set)
-        {
-            object s = set;
-            set = null;
-            if (s == null) return;
-            try
-            {
-                dynamic hs = s;
-                hs.RemoveAll();
-                hs.Draw();
-                hs.Delete();
-            }
-            catch { /* documento já fechado ou realce já sumiu */ }
-        }
+        private static void ClearHighlight(ref object set) => SeHighlight.Delete(ref set);
 
         // ------------------------------------------------------------------ captura (plano B)
 
@@ -680,21 +650,13 @@ namespace AutoEDM.AddIn.UI
         private object FirstSelected(out string error)
         {
             error = null;
-            dynamic doc = Doc();
+            object doc = Doc();
             if (doc == null) { error = "nenhum documento ativo no Solid Edge."; return null; }
             try
             {
-                dynamic ss = doc.SelectSet;
-                int n = 0; try { n = (int)ss.Count; } catch { }
-                if (n == 0) { error = "nada selecionado no Solid Edge."; return null; }
-                object item = ss.Item(1);
-                try
-                {
-                    object inner = ((dynamic)item).Object;
-                    if (inner != null) return inner;
-                }
-                catch { /* item já é o objeto cru — caminho normal em documento de PEÇA */ }
-                return item;
+                List<object> items = SeDocument.SelectedItems(doc);
+                if (items.Count == 0) { error = "nada selecionado no Solid Edge."; return null; }
+                return SeDocument.Unwrap(items[0]);
             }
             catch (Exception e) { error = e.GetBaseException().Message; return null; }
         }
@@ -1230,7 +1192,7 @@ namespace AutoEDM.AddIn.UI
             }
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            try { Doc().Undo(p.Steps); }
+            try { SeDocument.Undo(Doc(), p.Steps); }
             catch (Exception ex)
             {
                 Log.Error("Alojamento de O'ring: Undo da prévia falhou.", ex);
@@ -1276,21 +1238,9 @@ namespace AutoEDM.AddIn.UI
             var edges = new List<object>();
             try
             {
-                dynamic faces = Doc().Models.Item(1).Body.Faces[1];   // igQueryAll
-                for (int i = 1; i <= (int)faces.Count && face == null; i++)
-                {
-                    dynamic f = faces.Item(i);
-                    if (IdOf((object)f) == p.FaceId) face = (object)f;
-                }
+                face = SeDocument.FindFace(Doc(), p.FaceId);
                 if (face != null)
-                {
-                    dynamic col = ((dynamic)face).Edges;
-                    for (int i = 1; i <= (int)col.Count; i++)
-                    {
-                        object ed = col.Item(i);
-                        if (p.EdgeIds.Contains(IdOf(ed))) edges.Add(ed);
-                    }
-                }
+                    edges.AddRange(SeDocument.EdgesOf(face).Where(ed => p.EdgeIds.Contains(IdOf(ed))));
             }
             catch (Exception ex) { Log.Warn("Alojamento de O'ring: seleção não refeita depois da prévia — " + ex.GetBaseException().Message); }
 
@@ -1346,13 +1296,10 @@ namespace AutoEDM.AddIn.UI
 
         private int UndoCount()
         {
-            try { return (int)Doc().UndoTransactionCount(); } catch { return -1; }
+            return SeDocument.UndoCount(Doc());
         }
 
-        private static int IdOf(object o)
-        {
-            try { return (int)((dynamic)o).ID; } catch { return -1; }
-        }
+        private static int IdOf(object o) => SeDocument.IdOf(o);
 
         /// <summary>Ambiente e norma, conferidos antes de cortar (criar ou prévia).</summary>
         private bool CanCut(List<GroovePlan> ready, bool confirmOffSpec)

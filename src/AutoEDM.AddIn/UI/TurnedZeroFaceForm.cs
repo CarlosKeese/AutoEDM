@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using AutoEDM.Diagnostics;
 using AutoEDM.Drawing;
+using AutoEDM.Interaction;
 
 namespace AutoEDM.AddIn.UI
 {
@@ -90,14 +91,10 @@ namespace AutoEDM.AddIn.UI
         {
             try
             {
-                dynamic ss = ((dynamic)_doc).SelectSet;
-                int n = (int)ss.Count;
-                for (int i = 1; i <= n; i++)
+                foreach (object item in SeDocument.SelectedItems(_doc))
                 {
-                    dynamic item = ss.Item(i);
-                    int id;
-                    try { id = (int)item.ID; }
-                    catch { id = (int)item.Object.ID; }   // item de SelectSet pode ser invólucro
+                    int id = SeDocument.IdOf(item);
+                    if (id < 0) id = SeDocument.IdOf(SeDocument.Unwrap(item));   // item de SelectSet pode ser invólucro
                     RevolvedFace f = TurnedZeroFace.Find(_profile, id);
                     if (f != null) return f;
                 }
@@ -112,35 +109,13 @@ namespace AutoEDM.AddIn.UI
             if (zero == null) return;
             try
             {
-                object face = FindFace(zero.Id);
+                object face = SeDocument.FindFace(_doc, zero.Id);
                 if (face == null) return;
-                dynamic hs = ((dynamic)_doc).HighlightSets.Add();
-                _highlight = (object)hs;
-                hs.Color = 255 | (140 << 8);          // laranja
-                hs.AddItem(face);
-                hs.Draw();
+                _highlight = SeHighlight.Create(_doc, SeHighlight.Rgb(255, 140, 0), new[] { face });   // laranja
             }
             catch (Exception e) { Log.Warn("Des. 2D (Torno): realce não aplicado — " + e.GetBaseException().Message); }
         }
 
-        private object FindFace(int id)
-        {
-            dynamic faces = ((dynamic)_doc).Models.Item(1).Body.Faces[1];   // igQueryAll
-            int n = (int)faces.Count;
-            for (int i = 1; i <= n; i++)
-            {
-                dynamic f = faces.Item(i);
-                try { if ((int)f.ID == id) return (object)f; } catch { }
-            }
-            return null;
-        }
-
-        private void ClearHighlight()
-        {
-            object s = _highlight;
-            _highlight = null;
-            if (s == null) return;
-            try { dynamic hs = s; hs.RemoveAll(); hs.Draw(); hs.Delete(); } catch { }
-        }
+        private void ClearHighlight() => SeHighlight.Delete(ref _highlight);
     }
 }

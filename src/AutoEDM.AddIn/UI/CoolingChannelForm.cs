@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using AutoEDM.Diagnostics;
+using AutoEDM.Interaction;
 using AutoEDM.Mold.Cooling;
 
 namespace AutoEDM.AddIn.UI
@@ -25,7 +26,7 @@ namespace AutoEDM.AddIn.UI
     {
         private static readonly string[] TerminalNames = { "Cega (ponta de broca)", "Passante", "Engate (rosca)", "Tampão (rosca)" };
 
-        private readonly dynamic _app;
+        private readonly object _app;
         private readonly List<PipeThread> _threads;
         private readonly List<object> _picked = new List<object>();   // arestas/esboços clicados
         private List<CoolingLine> _lines = new List<CoolingLine>();
@@ -69,7 +70,7 @@ namespace AutoEDM.AddIn.UI
             BuildUi();
         }
 
-        private dynamic Doc() { try { return _app?.ActiveDocument; } catch { return null; } }
+        private object Doc() => SeDocument.Active(_app);
 
         // ------------------------------------------------------------------ interface
 
@@ -195,13 +196,7 @@ namespace AutoEDM.AddIn.UI
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            try
-            {
-                dynamic doc = Doc();
-                dynamic ss = doc?.SelectSet;
-                int n = 0; try { n = (int)ss.Count; } catch { }
-                for (int i = 1; i <= n; i++) { try { _picked.Add((object)ss.Item(i)); } catch { } }
-            }
+            try { _picked.AddRange(SeDocument.SelectedItems(Doc())); }
             catch { }
             if (CoolingLineReader.FromItems(_picked, null).Count == 0) { _picked.Clear(); _allLines = true; }
             Recompute();
@@ -239,7 +234,7 @@ namespace AutoEDM.AddIn.UI
             {
                 try
                 {
-                    _picker = new SePicker((SolidEdgeFramework.Application)_app);
+                    _picker = new SePicker(_app);
                     _picker.Picked += g => { try { BeginInvoke(new Action(() => Accept(g))); } catch { } };
                     _picker.Cancelled += () => { try { BeginInvoke(new Action(() => { _picking = false; UpdatePickButton(); })); } catch { } };
                 }
@@ -247,9 +242,7 @@ namespace AutoEDM.AddIn.UI
             }
             // Na PEÇA a localização da SE entrega a aresta clicada (é o caminho do O'ring); a linha
             // do esboço 3D é localizada como linha ou como aresta.
-            if (_picker != null && _picker.Start("AutoEDM — clique nas LINHAS do esboço 3D (de novo para tirar; Esc encerra).",
-                    SolidEdgeConstants.seLocateFilterConstants.seLocateLine,
-                    SolidEdgeConstants.seLocateFilterConstants.seLocateEdge))
+            if (_picker != null && _picker.StartLineOrEdge("AutoEDM — clique nas LINHAS do esboço 3D (de novo para tirar; Esc encerra)."))
             {
                 _picking = true;
                 UpdatePickButton();
@@ -329,7 +322,7 @@ namespace AutoEDM.AddIn.UI
             string source;
             if (_allLines)
             {
-                dynamic doc = Doc();
+                object doc = Doc();
                 _lines = doc == null ? new List<CoolingLine>() : CoolingLineReader.AllSketch3D(doc, warnings, out int n);
                 source = "todas as linhas dos esboços 3D";
             }
@@ -341,7 +334,7 @@ namespace AutoEDM.AddIn.UI
 
             CoolingOptions opt = Options();
             string note = "";
-            dynamic pdoc = Doc();
+            object pdoc = Doc();
             Cursor = Cursors.WaitCursor;
             try { _plan = pdoc == null ? CoolingPlanner.Plan(_lines, _endChoices, opt) : CoolingService.BuildPlan(pdoc, _lines, _endChoices, opt, out note); }
             finally { Cursor = Cursors.Default; }
@@ -402,9 +395,7 @@ namespace AutoEDM.AddIn.UI
             if (_plan == null || _plan.Holes.Count == 0) return false;
             StopPicking();
 
-            dynamic doc = Doc();
-            int type = -1; try { type = (int)doc.Type; } catch { }
-            if (type != 1) { Report("O documento ativo não é mais a PEÇA. Volte para a peça e clique em \"Criar canais\"."); return false; }
+            if (SeDocument.TypeOf(Doc()) != 1) { Report("O documento ativo não é mais a PEÇA. Volte para a peça e clique em \"Criar canais\"."); return false; }
             if (confirmProblems && _plan.Problems.Count > 0 &&
                 MessageBox.Show(this, $"O plano tem {_plan.Problems.Count} problema(s) — essas passadas NÃO vão virar furo.\n\nCriar o resto assim mesmo?",
                     "AutoEDM — Refrigeração", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
@@ -527,7 +518,7 @@ namespace AutoEDM.AddIn.UI
                 return false;
             }
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            try { Doc().Undo(p.Steps); }
+            try { SeDocument.Undo(Doc(), p.Steps); }
             catch (Exception ex)
             {
                 Log.Error("Refrigeração: Undo da prévia falhou.", ex);
@@ -570,7 +561,7 @@ namespace AutoEDM.AddIn.UI
             if (!_allLines)
             {
                 _picked.Clear();
-                dynamic doc = Doc();
+                object doc = Doc();
                 foreach (double[][] ends in p.LineEnds)
                 {
                     object edge = null;
@@ -608,7 +599,7 @@ namespace AutoEDM.AddIn.UI
 
         private int UndoCount()
         {
-            try { return (int)Doc().UndoTransactionCount(); } catch { return -1; }
+            return SeDocument.UndoCount(Doc());
         }
 
         // ------------------------------------------------------------------ realce
@@ -618,24 +609,12 @@ namespace AutoEDM.AddIn.UI
             ClearHighlight();
             try
             {
-                dynamic doc = Doc();
-                if (doc == null) return;
                 IEnumerable<object> items = _allLines ? _lines.Select(l => l.Edge) : _picked;
-                dynamic hs = doc.HighlightSets.Add();
-                _highlight = (object)hs;
-                hs.Color = 0 | (176 << 8) | (240 << 16);          // azul-água
-                foreach (object o in items) { try { hs.AddItem(o); } catch { } }
-                hs.Draw();
+                _highlight = SeHighlight.Create(Doc(), SeHighlight.Rgb(0, 176, 240), items);   // azul-água
             }
             catch (Exception e) { Log.Warn("Refrigeração: realce não aplicado — " + e.GetBaseException().Message); }
         }
 
-        private void ClearHighlight()
-        {
-            object s = _highlight;
-            _highlight = null;
-            if (s == null) return;
-            try { dynamic hs = s; hs.RemoveAll(); hs.Draw(); hs.Delete(); } catch { }
-        }
+        private void ClearHighlight() => SeHighlight.Delete(ref _highlight);
     }
 }

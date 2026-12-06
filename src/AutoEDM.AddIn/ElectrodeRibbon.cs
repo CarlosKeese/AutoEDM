@@ -7,6 +7,7 @@ using AutoEDM.Config;
 using AutoEDM.Diagnostics;
 using AutoEDM.Electrode;
 using AutoEDM.Import;
+using AutoEDM.Interaction;
 using AutoEDM.Mcp;
 using AutoEDM.Model;
 using AutoEDM.Mold;

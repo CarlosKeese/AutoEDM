@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using AutoEDM.Diagnostics;
+using AutoEDM.Interaction;
 using AutoEDM.Mold.Ejector;
 
 namespace AutoEDM.AddIn.UI
@@ -22,7 +23,7 @@ namespace AutoEDM.AddIn.UI
     {
         private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
 
-        private readonly dynamic _app;
+        private readonly object _app;
         private object _face;
         private ReliefFace _reliefFace;
         private EjectorReliefPlan _plan;
@@ -46,7 +47,7 @@ namespace AutoEDM.AddIn.UI
             BuildUi();
         }
 
-        private dynamic Doc() { try { return _app?.ActiveDocument; } catch { return null; } }
+        private object Doc() => SeDocument.Active(_app);
 
         // ------------------------------------------------------------------ interface
 
@@ -153,13 +154,7 @@ namespace AutoEDM.AddIn.UI
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            object pre = null;
-            try
-            {
-                dynamic ss = Doc()?.SelectSet;
-                if (ss != null && (int)ss.Count >= 1) pre = (object)ss.Item(1);
-            }
-            catch { }
+            object pre = SeDocument.FirstSelected(Doc());
             if (pre != null && EjectorHoleReader.ReadFace(pre, out _) != null) UseFace(pre);
             else { Report("Clique na face de trás da placa (lado da placa extratora)."); StartPicking(); }
         }
@@ -192,15 +187,14 @@ namespace AutoEDM.AddIn.UI
             {
                 try
                 {
-                    _picker = new SePicker((SolidEdgeFramework.Application)_app);
+                    _picker = new SePicker(_app);
                     _picker.Picked += g => { try { BeginInvoke(new Action(() => { StopPicking(); UseFace(g); })); } catch { } };
                     _picker.Cancelled += () => { try { BeginInvoke(new Action(() => { _picking = false; UpdatePickButton(); })); } catch { } };
                 }
                 catch (Exception e) { Log.Warn("Alívio de extratores: seleção indisponível — " + e.GetBaseException().Message); _picker = null; }
             }
             // seLocateFace localiza só face PLANA — é exatamente a que serve aqui.
-            if (_picker != null && _picker.Start("AutoEDM — clique na face de TRÁS da placa (Esc encerra).",
-                    SolidEdgeConstants.seLocateFilterConstants.seLocateFace))
+            if (_picker != null && _picker.StartFace("AutoEDM — clique na face de TRÁS da placa (Esc encerra)."))
             {
                 _picking = true;
                 UpdatePickButton();
@@ -258,7 +252,7 @@ namespace AutoEDM.AddIn.UI
             {
                 if (_surfaces == null || _surfacesFor != _face)
                 {
-                    dynamic doc = Doc();
+                    object doc = Doc();
                     _surfaces = doc == null ? new List<HoleSurface>() : EjectorHoleReader.ReadSurfaces(doc, _reliefFace, warnings);
                     _surfacesFor = _face;
                     _readWarnings = warnings;
@@ -340,25 +334,18 @@ namespace AutoEDM.AddIn.UI
             if (h == null || h.Faces.Count == 0) return;
             try
             {
-                dynamic doc = Doc();
-                if (doc == null) return;
-                dynamic hs = doc.HighlightSets.Add();
-                _hlHover = (object)hs;
-                hs.Color = 255 | (235 << 8) | (110 << 16);      // amarelo, como o destaque das outras janelas
-                foreach (object f in h.Faces) { try { hs.AddItem(f); } catch { } }
-                hs.Draw();
+                _hlHover = SeHighlight.Create(Doc(), SeHighlight.Hover, h.Faces);   // amarelo, como o destaque das outras janelas
             }
             catch (Exception e) { Log.Warn("Alívio de extratores: destaque do furo não aplicado — " + e.GetBaseException().Message); }
         }
 
         private void ClearHover()
         {
-            object s = _hlHover;
-            _hlHover = null;
-            if (s == null) return;
-            try { dynamic hs = s; hs.RemoveAll(); hs.Draw(); hs.Delete(); } catch { }
+            if (_hlHover == null) return;
+            SeHighlight.Delete(ref _hlHover);
             // O furo volta à cor dele (verde/laranja).
-            foreach (object o in new[] { _hlOk, _hlOff }) { if (o == null) continue; try { ((dynamic)o).Draw(); } catch { } }
+            SeHighlight.Redraw(_hlOk);
+            SeHighlight.Redraw(_hlOff);
         }
 
         // ------------------------------------------------------------------ criar
@@ -367,9 +354,7 @@ namespace AutoEDM.AddIn.UI
         {
             if (_plan == null || !_plan.ToRelieve.Any()) return;
             StopPicking();
-            dynamic doc = Doc();
-            int type = -1; try { type = (int)doc.Type; } catch { }
-            if (type != 1) { Report("O documento ativo não é mais a PEÇA. Volte para a peça e clique em \"Criar alívios\"."); return; }
+            if (SeDocument.TypeOf(Doc()) != 1) { Report("O documento ativo não é mais a PEÇA. Volte para a peça e clique em \"Criar alívios\"."); return; }
 
             ClearHighlight();                       // as faces realçadas morrem com os furos
             EjectorReliefResult res;
@@ -408,37 +393,20 @@ namespace AutoEDM.AddIn.UI
             if (_plan == null) return;
             try
             {
-                dynamic doc = Doc();
+                object doc = Doc();
                 if (doc == null) return;
-                _hlOk = MakeSet(doc, 0 | (170 << 8) | (60 << 16) /* verde */, _plan.Holes.Where(h => h.Relieve).SelectMany(h => h.Faces));
-                _hlOff = MakeSet(doc, 255 | (140 << 8) | (0 << 16) /* laranja */, _plan.Holes.Where(h => !h.Relieve).SelectMany(h => h.Faces));
+                _hlOk = SeHighlight.Create(doc, SeHighlight.Rgb(0, 170, 60) /* verde */, _plan.Holes.Where(h => h.Relieve).SelectMany(h => h.Faces));
+                _hlOff = SeHighlight.Create(doc, SeHighlight.Rgb(255, 140, 0) /* laranja */, _plan.Holes.Where(h => !h.Relieve).SelectMany(h => h.Faces));
             }
             catch (Exception e) { Log.Warn("Alívio de extratores: realce não aplicado — " + e.GetBaseException().Message); }
-        }
-
-        private static object MakeSet(dynamic doc, int color, IEnumerable<object> faces)
-        {
-            List<object> list = faces.ToList();
-            if (list.Count == 0) return null;
-            dynamic hs = doc.HighlightSets.Add();
-            hs.Color = color;
-            foreach (object f in list) { try { hs.AddItem(f); } catch { } }
-            hs.Draw();
-            return (object)hs;
         }
 
         private void ClearHighlight()
         {
             _hoverRow = -1;
-            object hv = _hlHover;
-            _hlHover = null;
-            if (hv != null) { try { dynamic hs = hv; hs.RemoveAll(); hs.Draw(); hs.Delete(); } catch { } }
-            foreach (object s in new[] { _hlOk, _hlOff })
-            {
-                if (s == null) continue;
-                try { dynamic hs = s; hs.RemoveAll(); hs.Draw(); hs.Delete(); } catch { }
-            }
-            _hlOk = _hlOff = null;
+            SeHighlight.Delete(ref _hlHover);
+            SeHighlight.Delete(ref _hlOk);
+            SeHighlight.Delete(ref _hlOff);
         }
     }
 }

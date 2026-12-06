@@ -1,13 +1,13 @@
 # Grafo de dependências: AutoEDM
 
-249 arquivos, 608 tipos, 2016 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
+251 arquivos, 611 tipos, 2028 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
 
 ## Camadas
 
 ```mermaid
 flowchart LR
   L0["AddIn/Entrada<br/>1 tipos<br/>1 tocam COM"]
-  L1["AddIn<br/>44 tipos<br/>10 tocam COM"]
+  L1["AddIn<br/>41 tipos<br/>1 tocam COM"]
   L2["GUI debug<br/>2 tipos<br/>2 tocam COM"]
   L3["Servidor MCP<br/>6 tipos"]
   L4["Register<br/>1 tipos<br/>1 tocam COM"]
@@ -15,17 +15,17 @@ flowchart LR
   L6["Core/Com<br/>16 tipos<br/>7 tocam COM"]
   L7["Core/Mcp<br/>19 tipos<br/>2 tocam COM"]
   L8["Diagnostics<br/>3 tipos"]
-  L9["Core<br/>466 tipos<br/>75 tocam COM"]
+  L9["Core<br/>472 tipos<br/>80 tocam COM"]
   L10["nx<br/>1 tipos"]
-  L9 -->|1138| L8
-  L1 -->|498| L9
+  L9 -->|1155| L8
+  L1 -->|577| L9
   L7 -->|252| L9
-  L9 -->|140| L6
-  L1 -->|134| L8
+  L9 -->|141| L6
+  L1 -->|117| L8
   L7 -->|85| L6
   L9 -->|70| L5
   L6 -->|63| L8
-  L1 -->|47| L6
+  L1 -->|46| L6
   L7 -->|45| L8
   L2 -->|45| L8
   L1 -->|32| L7
@@ -61,16 +61,7 @@ Tipos fora de Core, Core/Com, Core/Mcp, Diagnostics, GUI debug, AddIn/Entrada, R
 
 | Camada | Tipo | Marcadores | Onde |
 |---|---|---|---|
-| AddIn | `ElectrodeRibbon` | SolidEdgeConnector, dynamic | `src/AutoEDM.AddIn/ElectrodeRibbon.cs:439` |
-| AddIn | `BlockOverSurfacesForm` | dynamic | `src/AutoEDM.AddIn/UI/BlockOverSurfacesForm.cs:27` |
-| AddIn | `CoolingChannelForm` | SolidEdgeConstants, SolidEdgeFramework, dynamic | `src/AutoEDM.AddIn/UI/CoolingChannelForm.cs:28` |
-| AddIn | `EjectorReliefForm` | SolidEdgeConstants, SolidEdgeFramework, dynamic | `src/AutoEDM.AddIn/UI/EjectorReliefForm.cs:25` |
-| AddIn | `FacePickForm` | SolidEdgeConstants, SolidEdgeFramework, dynamic | `src/AutoEDM.AddIn/UI/FacePickForm.cs:68` |
-| AddIn | `ORingGrooveForm` | SolidEdgeConstants, SolidEdgeFramework, dynamic | `src/AutoEDM.AddIn/UI/ORingGrooveForm.cs:70` |
-| AddIn | `OccurrenceHighlight` | dynamic | `src/AutoEDM.AddIn/UI/OccurrenceHighlight.cs:37` |
-| AddIn | `PreviewFeatures` | dynamic | `src/AutoEDM.AddIn/UI/PreviewFeatures.cs:24` |
-| AddIn | `SePicker` | Marshal, SolidEdgeFramework | `src/AutoEDM.AddIn/UI/SePicker.cs:72` |
-| AddIn | `TurnedZeroFaceForm` | dynamic | `src/AutoEDM.AddIn/UI/TurnedZeroFaceForm.cs:93` |
+| AddIn | `ElectrodeRibbon` | SolidEdgeConnector, dynamic | `src/AutoEDM.AddIn/ElectrodeRibbon.cs:440` |
 
 ## Ciclos
 
