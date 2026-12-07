@@ -46,9 +46,9 @@ namespace AutoEDM.AddIn
             GC.KeepAlive(forceHandleCreation);
 
             _runner = new SeToolRunner(
-                appProvider: () => ElectrodeAddIn.Current?.App,
+                appProvider: () => AddInSession.App,
                 modeProvider: () => _mode,
-                logPathProvider: () => ElectrodeAddIn.Current?.LogPath);
+                logPathProvider: () => AddInSession.LogPath);
         }
 
         internal bool Running => _server != null && _server.Running;

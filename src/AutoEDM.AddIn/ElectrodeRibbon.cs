@@ -553,7 +553,7 @@ namespace AutoEDM.AddIn
         private void Refrigeracao()
         {
             if (!AllowedHere(CmdRefrigeracao, explain: true)) return;
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             if (app == null) { MessageBox.Show("Add-in não inicializado.", "AutoEDM"); return; }
             try
             {
@@ -577,7 +577,7 @@ namespace AutoEDM.AddIn
         private void AlivioExtratores()
         {
             if (!AllowedHere(CmdAlivioExtratores, explain: true)) return;
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             if (app == null) { MessageBox.Show("Add-in não inicializado.", "AutoEDM"); return; }
             try
             {
@@ -601,7 +601,7 @@ namespace AutoEDM.AddIn
         private void OpenFacePick(int commandId, string logTitle, Func<object, FacePickSpec> buildSpec)
         {
             if (!AllowedHere(commandId, explain: true)) return;
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             if (app == null) { MessageBox.Show("Add-in não inicializado.", "AutoEDM"); return; }
             try
             {
@@ -721,7 +721,7 @@ namespace AutoEDM.AddIn
             }
 
             AutoEDM.Drawing.TurnedDrawingResult res = AutoEDM.Drawing.TurnedDrawingBuilder.Create(
-                (object)ElectrodeAddIn.Current.App, (object)doc, profile, plan,
+                (object)AddInSession.App, (object)doc, profile, plan,
                 new AutoEDM.Drawing.TurnedDrawingOptions { ZeroFaceId = zero?.Id });
 
             MessageBox.Show(res.Summary + Environment.NewLine + "O desenho está aberto e AINDA NÃO FOI SALVO.", title,
@@ -745,7 +745,7 @@ namespace AutoEDM.AddIn
                 return;
             }
             AutoEDM.Drawing.SheetMetalDrawingResult res = AutoEDM.Drawing.SheetMetalDrawingBuilder.Create(
-                (object)ElectrodeAddIn.Current.App, (object)doc);
+                (object)AddInSession.App, (object)doc);
             MessageBox.Show(res.Summary + (res.Ok ? Environment.NewLine + "O desenho está aberto e AINDA NÃO FOI SALVO." : ""), title,
                 MessageBoxButtons.OK, res.Ok && res.Failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
@@ -762,7 +762,7 @@ namespace AutoEDM.AddIn
             const string title = "AutoEDM — Desenho de processo";
             Run(CmdDesenhoProcesso, (connector, doc, p) =>
             {
-                dynamic app = ElectrodeAddIn.Current?.App;
+                dynamic app = AddInSession.App;
                 bool unsaved;
                 string error;
                 string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
@@ -778,7 +778,7 @@ namespace AutoEDM.AddIn
 
                 if (!AutoEDM.Mold.ProcessDrawingBuilder.Build((object)app, plan, out error))
                     MessageBox.Show("O desenho de processo não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
-                                    "Log: " + ElectrodeAddIn.Current?.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             });
         }
 
@@ -795,7 +795,7 @@ namespace AutoEDM.AddIn
             const string title = "AutoEDM — Porta-molde";
             Run(CmdPortaMolde, (connector, doc, p) =>
             {
-                dynamic app = ElectrodeAddIn.Current?.App;
+                dynamic app = AddInSession.App;
                 string asmPath = null;
                 try { asmPath = (string)doc.FullName; } catch { }
                 MoldProjectSettings settings = MoldProjectSettings.Load(asmPath);
@@ -822,7 +822,7 @@ namespace AutoEDM.AddIn
                 AutoEDM.Mold.MoldBase.MoldBaseResult r = AutoEDM.Mold.MoldBase.MoldBaseBuilder.Apply((object)app, (object)doc, scan, plan);
                 string text = r.Message;
                 if (r.Warnings.Count > 0) text += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, r.Warnings);
-                if (!r.Ok) text += Environment.NewLine + Environment.NewLine + "Log: " + ElectrodeAddIn.Current?.LogPath;
+                if (!r.Ok) text += Environment.NewLine + Environment.NewLine + "Log: " + AddInSession.LogPath;
                 MessageBox.Show(text, title, MessageBoxButtons.OK, r.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             });
         }
@@ -1171,7 +1171,7 @@ namespace AutoEDM.AddIn
             string iso = null;
             try
             {
-                dynamic app = ElectrodeAddIn.Current?.App;
+                dynamic app = AddInSession.App;
                 dynamic doc = null;
                 try { doc = app?.ActiveDocument; } catch { }
                 if (doc != null)
@@ -1403,7 +1403,7 @@ namespace AutoEDM.AddIn
         private void AlojamentoORing()
         {
             if (!AllowedHere(CmdAlojamentoORing, explain: true)) return;
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             if (app == null) { MessageBox.Show("Add-in não inicializado.", "AutoEDM"); return; }
             try
             {
@@ -1600,7 +1600,7 @@ namespace AutoEDM.AddIn
                     return;
                 }
 
-                object app = ElectrodeAddIn.Current.App;
+                object app = AddInSession.App;
                 BatchResult planned = MeshToSolidBatch.Run(app, (object)doc, choice.Bodies, false, false, null, null);
                 string ask = MeshToSolidBatch.Summary(planned) + "\nConstruir " + choice.Bodies.Count + " peça(s) nova(s)" +
                              (choice.Assembly ? ", salvar em\n" + choice.Folder + "\ne reunir todas numa MONTAGEM nova?" : " (ordenadas, não salvas)?");
@@ -1654,7 +1654,7 @@ namespace AutoEDM.AddIn
                     title, MessageBoxButtons.YesNo, plan.Warnings.Count == 0 ? MessageBoxIcon.Question : MessageBoxIcon.Warning);
             if (go != DialogResult.Yes) return;
 
-            PrismaticBuildResult built = PrismaticBuilder.Build((object)ElectrodeAddIn.Current.App, plan, whole.Corrections,
+            PrismaticBuildResult built = PrismaticBuilder.Build((object)AddInSession.App, plan, whole.Corrections,
                 name, mesh.PointsMm);
             string text = PrismaticReport.Format(whole, built, name, rec);
             Log.Info(text);
@@ -1886,7 +1886,7 @@ namespace AutoEDM.AddIn
             CommandSpec spec;
             if (!Specs.TryGetValue(commandId, out spec)) return true; // comando sem pré-requisito declarado
 
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             if (app == null)
             {
                 if (explain) MessageBox.Show("Add-in não inicializado.", "AutoEDM");
@@ -1987,7 +1987,7 @@ namespace AutoEDM.AddIn
             CommandSpec spec = Specs[commandId];
             if (!AllowedHere(commandId, explain: true)) return;
 
-            dynamic app = ElectrodeAddIn.Current?.App;
+            dynamic app = AddInSession.App;
             dynamic doc = null;
             try { doc = app?.ActiveDocument; } catch { }
             if (app == null || doc == null) { MessageBox.Show("Nenhum documento ativo.", "AutoEDM"); return; }
@@ -2048,7 +2048,7 @@ namespace AutoEDM.AddIn
         private static void Fail(string what, Exception ex)
         {
             Log.Error($"Falha ao {what}.", ex);
-            string logPath = ElectrodeAddIn.Current?.LogPath;
+            string logPath = AddInSession.LogPath;
             string detail = string.IsNullOrEmpty(logPath)
                 ? "Detalhes técnicos no log em %LOCALAPPDATA%\\AutoEDM\\logs."
                 : $"Detalhes técnicos no log:\n{logPath}";

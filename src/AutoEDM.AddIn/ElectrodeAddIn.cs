@@ -20,15 +20,6 @@ namespace AutoEDM.AddIn
     [ProgId("AutoEDM.AddIn.ElectrodeAddIn")]
     public class ElectrodeAddIn : SolidEdgeCommunity.AddIn.SolidEdgeAddIn
     {
-        /// <summary>Instância corrente, para a ribbon alcançar o Application.</summary>
-        public static ElectrodeAddIn Current { get; private set; }
-
-        /// <summary>Application do Solid Edge (in-process).</summary>
-        public SolidEdgeFramework.Application App { get; private set; }
-
-        /// <summary>Caminho do arquivo de log desta sessão, para mostrar ao usuário em mensagens de erro.</summary>
-        public string LogPath => _logSink?.FilePath;
-
         private FileLogSink _logSink;
 
         public override void OnConnection(SolidEdgeFramework.Application application,
@@ -43,8 +34,9 @@ namespace AutoEDM.AddIn
             base.OnConnection(application, ConnectMode, AddInInstance);
             AddInEx.GuiVersion = 31; // incrementar ao mudar a ribbon (v31 = ícones por aplicação, sem os botões de diagnóstico)
 
-            Current = this;
-            App = application;
+            // Publica a sessão para a ribbon, a ponte MCP e os formulários: eles leem
+            // AddInSession em vez de voltar ao ponto de entrada.
+            AddInSession.App = application;
             // In-process, a pasta do processo é o Program Files da SE (sem escrita).
             // Loga numa pasta do usuário: %LOCALAPPDATA%\AutoEDM\logs.
             try
@@ -53,6 +45,7 @@ namespace AutoEDM.AddIn
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "AutoEDM", "logs");
                 _logSink = new FileLogSink(dir);
+                AddInSession.LogPath = _logSink.FilePath;
                 Log.Info($"Log do add-in em: {_logSink.FilePath}");
             }
             catch { /* log em arquivo é best-effort */ }
@@ -112,8 +105,8 @@ namespace AutoEDM.AddIn
             // Antes do log fechar: derrubar a ponte MCP ainda registra o encerramento no arquivo.
             ElectrodeRibbon.ShutdownMcp();
             try { _logSink?.Dispose(); } catch { }
-            App = null;
-            Current = null;
+            AddInSession.App = null;
+            AddInSession.LogPath = null;
         }
 
         // --- registro COM (regasm chama estes) ---------------------------------

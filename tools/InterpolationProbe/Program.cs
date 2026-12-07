@@ -324,11 +324,11 @@ namespace AutoEDM.Tools.InterpolationProbe
             if (diaArg != null)
             {
                 // O botão inteiro em modo PRÉVIA: as duas passadas em peças descartáveis, nada gravado.
-                var picks = new List<AutoEDM.Electrode.PickedFace>();
+                var picks = new List<AutoEDM.Selection.PickedFace>();
                 for (int i = 1; i <= openCount; i++)
                 {
                     dynamic f = of.Item(i);
-                    if (ids.Contains((int)f.ID)) picks.Add(new AutoEDM.Electrode.PickedFace((object)f, (object)occ, (string)occ.Name));
+                    if (ids.Contains((int)f.ID)) picks.Add(new AutoEDM.Selection.PickedFace((object)f, (object)occ, (string)occ.Name));
                 }
                 var builder = new AutoEDM.Electrode.ElectrodeBuilder(Connector);
                 AutoEDM.Electrode.ManualElectrodeResult r = builder.CreateInterpolationElectrode(

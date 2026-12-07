@@ -259,7 +259,7 @@ namespace AutoEDM.Tools.ElectrodeCopyProbe
                 dynamic o2 = asm.Occurrences.AddByFilename(cavPath);
                 o2.PutTransform(0.180, -0.020, 0.025, 0.0, 0.0, -20 * Math.PI / 180);
 
-                var picks = new List<AutoEDM.Electrode.PickedFace>();
+                var picks = new List<AutoEDM.Selection.PickedFace>();
                 var origin = new List<(object face, OccurrenceTransform pose)>();
                 foreach (dynamic o in new[] { o1, o2 })
                 {
@@ -273,7 +273,7 @@ namespace AutoEDM.Tools.ElectrodeCopyProbe
                         // 1ª ocorrência: o ressalto todo; 2ª: só o topo dele.
                         bool take = ReferenceEquals(o, o1) ? mx[2] > 30.01 : mn[2] > 41.99;
                         if (!take) continue;
-                        picks.Add(new AutoEDM.Electrode.PickedFace((object)f, (object)o, (string)o.Name));
+                        picks.Add(new AutoEDM.Selection.PickedFace((object)f, (object)o, (string)o.Name));
                         origin.Add(((object)f, pose));
                     }
                 }

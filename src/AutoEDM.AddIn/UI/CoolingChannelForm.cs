@@ -415,7 +415,7 @@ namespace AutoEDM.AddIn.UI
             catch (Exception e)
             {
                 Log.Error("Refrigeração: falha ao criar.", e);
-                Report("Não foi possível criar os canais. Detalhes no log:\r\n" + ElectrodeAddIn.Current?.LogPath);
+                Report("Não foi possível criar os canais. Detalhes no log:\r\n" + AddInSession.LogPath);
                 return null;
             }
             finally { Cursor = Cursors.Default; }
