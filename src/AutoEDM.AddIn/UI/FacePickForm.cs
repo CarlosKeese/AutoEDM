@@ -629,7 +629,7 @@ namespace AutoEDM.AddIn.UI
             catch (Exception e)
             {
                 Log.Error($"{LogTag}: falha ao criar.", e);
-                string logPath = ElectrodeAddIn.Current?.LogPath;
+                string logPath = AddInSession.LogPath;
                 Report("Não foi possível criar. " +
                        (string.IsNullOrEmpty(logPath) ? "Detalhes no log." : "Detalhes no log:\r\n" + logPath));
                 StartPicking();

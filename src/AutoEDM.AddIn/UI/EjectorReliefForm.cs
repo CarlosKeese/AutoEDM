@@ -262,7 +262,7 @@ namespace AutoEDM.AddIn.UI
             catch (Exception e)
             {
                 Log.Error("Alívio de extratores: falha ao ler os furos.", e);
-                Report("Não deu para ler os furos da peça. Detalhes no log:\r\n" + ElectrodeAddIn.Current?.LogPath);
+                Report("Não deu para ler os furos da peça. Detalhes no log:\r\n" + AddInSession.LogPath);
                 _plan = null;
             }
             finally { Cursor = Cursors.Default; }
@@ -367,7 +367,7 @@ namespace AutoEDM.AddIn.UI
             catch (Exception e)
             {
                 Log.Error("Alívio de extratores: falha ao criar.", e);
-                Report("Não foi possível criar os alívios. Detalhes no log:\r\n" + ElectrodeAddIn.Current?.LogPath);
+                Report("Não foi possível criar os alívios. Detalhes no log:\r\n" + AddInSession.LogPath);
                 return;
             }
             finally { Cursor = Cursors.Default; }

@@ -1,13 +1,13 @@
 # Grafo de dependências: AutoEDM
 
-253 arquivos, 612 tipos, 2032 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
+254 arquivos, 613 tipos, 2033 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
 
 ## Camadas
 
 ```mermaid
 flowchart LR
   L0["AddIn/Entrada<br/>1 tipos<br/>1 tocam COM"]
-  L1["AddIn<br/>41 tipos<br/>1 tocam COM"]
+  L1["AddIn<br/>42 tipos<br/>1 tocam COM"]
   L2["GUI debug<br/>2 tipos<br/>2 tocam COM"]
   L3["Servidor MCP<br/>6 tipos"]
   L4["Register<br/>1 tipos<br/>1 tocam COM"]
@@ -30,12 +30,11 @@ flowchart LR
   L2 -->|45| L8
   L1 -->|32| L7
   L2 -->|26| L9
-  L1 -->|22| L0
   L1 -->|16| L5
   L3 -->|10| L7
+  L0 -->|9| L1
   L0 -->|6| L8
   L2 -->|5| L6
-  L0 -->|5| L1
   L4 -->|1| L0
   L0 -->|1| L9
   style L0 fill:#4e79a7,color:#fff
@@ -65,8 +64,6 @@ Tipos fora de Core, Core/Com, Core/Mcp, Diagnostics, GUI debug, AddIn/Entrada, R
 
 ## Ciclos
 
-- Entre camadas: AddIn ↔ AddIn/Entrada
-- 6 tipos: ElectrodeAddIn, ElectrodeRibbon, McpBridgeHost, CoolingChannelForm, EjectorReliefForm, FacePickForm
 - 3 tipos: OpenEdgeAnalysis, OpenEdgeLoop, OpenEdgeLoops
 - 3 tipos: MoldBaseContent, MoldBasePlan, MoldBasePlanner
 - 3 tipos: ArcCurve, FreeCurve, PlaneCurve
