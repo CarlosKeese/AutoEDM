@@ -1,6 +1,6 @@
 # Grafo de dependências: AutoEDM
 
-251 arquivos, 611 tipos, 2028 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
+252 arquivos, 611 tipos, 2028 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
 
 ## Camadas
 

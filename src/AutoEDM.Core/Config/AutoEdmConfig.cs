@@ -15,7 +15,7 @@ namespace AutoEDM.Config
         public double OffsetMm { get; set; }
     }
 
-    /// <summary>Uma cor de queima (RGB 0-255) -> Ra alvo; espelha <see cref="Electrode.RaColorMap.Entry"/>.</summary>
+    /// <summary>Uma cor de queima (RGB 0-255) -> Ra alvo; espelha <see cref="Selection.RaColorMap.Entry"/>.</summary>
     public sealed class RaColorEntry
     {
         public int R { get; set; }
@@ -88,7 +88,7 @@ namespace AutoEDM.Config
         /// <summary>Null/vazio = usa a tabela de fábrica de <see cref="Electrode.RaOffsetTablePolicy"/>.</summary>
         public List<RaOffsetBand> RaOffsetBands { get; set; }
 
-        /// <summary>Null/vazio = usa a paleta de fábrica de <see cref="Electrode.RaColorMap"/>.</summary>
+        /// <summary>Null/vazio = usa a paleta de fábrica de <see cref="Selection.RaColorMap"/>.</summary>
         public List<RaColorEntry> RaColorEntries { get; set; }
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions { WriteIndented = true };
@@ -158,12 +158,12 @@ namespace AutoEDM.Config
         }
 
         /// <summary>Mapa cor->Ra pronto para o núcleo; entradas vazias/nulas = paleta de fábrica.</summary>
-        public Electrode.RaColorMap BuildColorMap()
+        public Selection.RaColorMap BuildColorMap()
         {
             var map = (RaColorEntries == null || RaColorEntries.Count == 0)
-                ? new Electrode.RaColorMap()
-                : new Electrode.RaColorMap(RaColorEntries.Select(e =>
-                    new Electrode.RaColorMap.Entry(System.Drawing.Color.FromArgb(e.R, e.G, e.B), e.Ra)));
+                ? new Selection.RaColorMap()
+                : new Selection.RaColorMap(RaColorEntries.Select(e =>
+                    new Selection.RaColorMap.Entry(System.Drawing.Color.FromArgb(e.R, e.G, e.B), e.Ra)));
             map.Tolerance = ColorTolerance;
             return map;
         }

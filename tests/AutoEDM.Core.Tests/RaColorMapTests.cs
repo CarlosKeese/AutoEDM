@@ -1,5 +1,5 @@
 using System.Drawing;
-using AutoEDM.Electrode;
+using AutoEDM.Selection;
 using Xunit;
 
 namespace AutoEDM.Core.Tests

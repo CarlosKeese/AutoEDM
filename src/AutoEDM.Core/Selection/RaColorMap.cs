@@ -1,9 +1,8 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using AutoEDM.Selection;
 
-namespace AutoEDM.Electrode
+namespace AutoEDM.Selection
 {
     /// <summary>
     /// Mapeia a cor pintada na face -> Ra alvo (definido pela engenharia). Também

@@ -97,7 +97,7 @@ namespace AutoEDM.Selection
         /// para o mais fino.
         /// </summary>
         public IReadOnlyList<FaceGroup> SelectByRaColorMap(dynamic partDocument, dynamic application,
-            Electrode.RaColorMap raColorMap)
+            RaColorMap raColorMap)
         {
             IReadOnlyList<ColorTally> ignore;
             return SelectByRaColorMap(partDocument, application, raColorMap, out ignore);
@@ -106,7 +106,7 @@ namespace AutoEDM.Selection
         /// <summary>Overload que também devolve o HISTOGRAMA de cores (todas as cores + contagem +
         /// se são mapeadas) — para a confirmação "conferir antes de criar".</summary>
         public IReadOnlyList<FaceGroup> SelectByRaColorMap(dynamic partDocument, dynamic application,
-            Electrode.RaColorMap raColorMap, out IReadOnlyList<ColorTally> colorTally)
+            RaColorMap raColorMap, out IReadOnlyList<ColorTally> colorTally)
         {
             var groups = new Dictionary<double, FaceGroup>();
             var seen = new Dictionary<int, int>(); // RGB empacotado -> contagem
