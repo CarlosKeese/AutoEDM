@@ -884,7 +884,7 @@ namespace AutoEDM.AddIn
                 string asmFolder = null;
                 try { asmFolder = System.IO.Path.GetDirectoryName((string)doc.FullName); } catch { }
                 using (var form = new SawCutListForm(items, builder.BlankCatalog, asmName,
-                           it => builder.RenderElectrodeThumbnail(it.PartDocument), asmFolder))
+                           it => PartThumbnail.Render(it.PartDocument), asmFolder))
                 {
                     form.ShowDialog();
                 }
@@ -965,7 +965,7 @@ namespace AutoEDM.AddIn
                 try
                 {
                     // 300 px: as duas vistas cabem lado a lado na planilha sem cobrir o bloco de texto.
-                    using (System.Drawing.Bitmap bmp = builder.RenderElectrodeThumbnail(
+                    using (System.Drawing.Bitmap bmp = PartThumbnail.Render(
                                part.PartDocument, 300, view, part.RevisionFeature))
                     {
                         if (bmp == null) continue;
