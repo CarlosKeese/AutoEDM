@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
-using AutoEDM.Electrode;
+using AutoEDM.Selection;
 
 namespace AutoEDM.Drawing
 {

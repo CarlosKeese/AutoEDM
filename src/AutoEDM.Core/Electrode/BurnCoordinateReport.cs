@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 
-namespace AutoEDM.Reporting
+namespace AutoEDM.Electrode
 {
     /// <summary>
     /// Coordenada de queima de UM detalhe/eletrodo, relativa ao ZERO-MÁQUINA

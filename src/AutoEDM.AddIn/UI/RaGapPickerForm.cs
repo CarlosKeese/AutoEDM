@@ -23,7 +23,7 @@ namespace AutoEDM.AddIn.UI
         /// eletrodo (manual)" a partir da cor detectada na seleção, ou por um "Aplicar GAP"
         /// anterior) para já abrir a lista na combinação certa em vez de sempre no topo (mais
         /// grosso). Null = comportamento antigo (1º item da lista). <paramref name="choices"/>
-        /// null = <see cref="RaGapPresets.All(string, RaColorMap, IOffsetPolicy)"/> de fábrica;
+        /// null = <see cref="RaGapPresets.All(string, Selection.RaColorMap, IOffsetPolicy)"/> de fábrica;
         /// o add-in passa a lista derivada de <see cref="Config.AutoEdmConfig"/> (revisão A3).
         /// </summary>
         public RaGapPickerForm(double? preselectRa = null, System.Collections.Generic.IReadOnlyList<RaGapPresets.Choice> choices = null)

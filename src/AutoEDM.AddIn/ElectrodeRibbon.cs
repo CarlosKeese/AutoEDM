@@ -884,7 +884,7 @@ namespace AutoEDM.AddIn
                 string asmFolder = null;
                 try { asmFolder = System.IO.Path.GetDirectoryName((string)doc.FullName); } catch { }
                 using (var form = new SawCutListForm(items, builder.BlankCatalog, asmName,
-                           it => builder.RenderElectrodeThumbnail(it.PartDocument), asmFolder))
+                           it => PartThumbnail.Render(it.PartDocument), asmFolder))
                 {
                     form.ShowDialog();
                 }
@@ -965,7 +965,7 @@ namespace AutoEDM.AddIn
                 try
                 {
                     // 300 px: as duas vistas cabem lado a lado na planilha sem cobrir o bloco de texto.
-                    using (System.Drawing.Bitmap bmp = builder.RenderElectrodeThumbnail(
+                    using (System.Drawing.Bitmap bmp = PartThumbnail.Render(
                                part.PartDocument, 300, view, part.RevisionFeature))
                     {
                         if (bmp == null) continue;
@@ -1362,7 +1362,7 @@ namespace AutoEDM.AddIn
         /// Botão "Duplicar eletrodo" (ambiente de MONTAGEM, Carlos, 2026-07-21): selecione a
         /// ocorrência de UM eletrodo já com GAP aplicado (tem Ra gravado — variável ou feature
         /// "GAP: ... - Ra: ...") e clique. Cria uma cópia da peça com o GAP no PRÓXIMO Ra da
-        /// escada (mais grosso = desbaste, <see cref="RaColorMap.RoughingRaFor"/>) e posiciona
+        /// escada (mais grosso = desbaste, <see cref="Selection.RaColorMap.RoughingRaFor"/>) e posiciona
         /// essa cópia em TODAS as posições onde o eletrodo original aparece na montagem (copia
         /// as instâncias — não só a selecionada) — assim um par desbaste/acabamento sai em 1
         /// clique por posição repetida. Não salva a montagem.
