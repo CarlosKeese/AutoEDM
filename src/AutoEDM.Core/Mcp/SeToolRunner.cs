@@ -74,7 +74,8 @@ namespace AutoEDM.Mcp
                 { "se_ficha",                 new Requirement(DocKind.Assembly, ModelingEnv.Any) },
                 { "se_desenho_2d_plano",      new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_desenho_2d",            new Requirement(DocKind.Part,     ModelingEnv.Any) },
-                { "se_desenho_dobra",         new Requirement(DocKind.SheetMetal, ModelingEnv.Any) },
+                { "se_desenho_dobra",         new Requirement(DocKind.Any,      ModelingEnv.Any) },   // .psm ou .par com recursos de chapa
+                { "se_desenho_chapa",         new Requirement(DocKind.Any,      ModelingEnv.Any) },   // chapa plana: .par ou .psm
                 { "se_criar_base",            new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_unir_superficies",      new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_aplicar_gap",           new Requirement(DocKind.Part,     ModelingEnv.Ordered) },

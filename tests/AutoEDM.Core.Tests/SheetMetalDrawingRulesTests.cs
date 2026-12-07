@@ -15,24 +15,33 @@ namespace AutoEDM.Core.Tests
         private static SheetLine L(double x1, double y1, double x2, double y2) => new SheetLine { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2 };
 
         [Fact]
-        public void Escala_502_02_e_meio()
+        public void Escala_502_02_cabe_em_1_1_com_as_cotas()
         {
-            // planificada 192,43 × 30; dobrada 118,4 × 41,8 × 30 → 1:2 (o que o desenho validado usou)
-            Assert.Equal(0.5, SheetMetalDrawingRules.ChooseScale(0.19243, 0.030, 0.1184, 0.0418, A3W, A3H));
+            // planificada 192,43 × 30 (2 dobras + comprimento acima, largura à esquerda); dobrada 118,4 × 41,8 × 30.
+            // A regra antiga dava 1:2 (planificada limitada a 22 % da altura); com as fileiras contadas, 1:1 cabe.
+            Assert.Equal(1, SheetMetalDrawingRules.ChooseScale(0.19243, 0.030, 0.1184, 0.0418, 0.030, 3, 0, 1, 0, A3W, A3H));
         }
 
         [Fact]
         public void Escala_peca_pequena_sobe()
         {
-            // 502.03: 30 × 20 → cabe em 2:1 (5:1 estoura a altura da planificada)
-            Assert.Equal(2, SheetMetalDrawingRules.ChooseScale(0.030, 0.020, 0.030, 0.020, A3W, A3H));
+            // 502.03: 30 × 20 → 2:1 (em 5:1 a dobrada com a lateral passa do carimbo)
+            Assert.Equal(2, SheetMetalDrawingRules.ChooseScale(0.030, 0.020, 0.030, 0.020, 0.020, 2, 0, 1, 0, A3W, A3H));
         }
 
         [Fact]
         public void Escala_chapa_grande_desce_ate_caber()
         {
-            // 801.00: 730 × 680 → nenhuma escala cabe nos 22% de altura do A3; fica a menor da lista (1:10)
-            Assert.Equal(0.1, SheetMetalDrawingRules.ChooseScale(0.730, 0.680, 0.730, 0.680, A3W, A3H));
+            // 801.00: 730 × 680 → 1:10 (1:8 ainda estoura a dobrada com a lateral)
+            Assert.Equal(0.1, SheetMetalDrawingRules.ChooseScale(0.730, 0.680, 0.730, 0.680, 0.680, 2, 0, 1, 0, A3W, A3H));
+        }
+
+        [Fact]
+        public void Mais_fileiras_de_cota_baixam_a_escala()
+        {
+            double sem = SheetMetalDrawingRules.ChooseScale(0.300, 0.290, 0.180, 0.063, 0.178, 1, 0, 1, 0, A3W, A3H);
+            double com = SheetMetalDrawingRules.ChooseScale(0.300, 0.290, 0.180, 0.063, 0.178, 9, 6, 6, 6, A3W, A3H);
+            Assert.True(com <= sem);
         }
 
         [Fact]
@@ -77,6 +86,41 @@ namespace AutoEDM.Core.Tests
             var aba = L(0.030, 0.14, 0.048, 0.14);
             Assert.False(SheetMetalDrawingRules.OverlapAcross(base_, aba));
             Assert.True(SheetMetalDrawingRules.OverlapAcross(base_, L(0.060, 0.14, 0.080, 0.14)));
+        }
+
+        [Fact]
+        public void Conjunto_vai_para_a_direita_ate_25_mm()
+        {
+            // BASE em 1:4: planificada 77,4 mm + 4 fileiras à esquerda + 2 à direita sobra muito → 25 mm (o Carlos moveu ~25)
+            Assert.Equal(0.025, SheetMetalDrawingRules.ShiftRight(0.0774 + 0.037 + 0.023, A3W), 6);
+            // chapa que já ocupa a coluna inteira não anda
+            Assert.Equal(0.0, SheetMetalDrawingRules.ShiftRight(0.26, A3W), 6);
+        }
+
+        [Fact]
+        public void Isometrica_entre_o_carimbo_e_a_tabela()
+        {
+            double top = SheetMetalDrawingRules.TableBottom(6, A3H);   // 6 dobras → 7 linhas
+            Assert.Equal(0.86 * A3H - 7 * 0.0086, top, 6);
+            double[] box = SheetMetalDrawingRules.IsoBox(A3W, A3H, top);
+            Assert.Equal(A3W - 0.015, box[2], 6);                      // alinhada à direita
+            Assert.Equal(0.222 * A3H, box[1], 6);                      // logo acima do carimbo
+            Assert.Equal(top - 0.008, box[3], 6);
+            Assert.True(box[2] - box[0] > 0.10);                      // cabe a iso do BASE em 1:3 (~84 mm)
+        }
+
+        [Theory]
+        // perfil U 118,4 × 41,8 × 30 com dobras de 30: altura do perfil 41,8, profundidade 30
+        [InlineData(0.0418, 0.030, 0.030, 0.0418, 0.030)]
+        // caixa BASE 178 × 178 × 63 com dobras de ~172: altura 63, profundidade 178
+        [InlineData(0.178, 0.063, 0.172, 0.063, 0.178)]
+        // sem dobra: altura = o médio, profundidade = o menor
+        [InlineData(0.050, 0.020, 0.0, 0.050, 0.020)]
+        public void Perfil_dobrado_pela_linha_de_dobra(double mid, double shortSide, double bend, double height, double depth)
+        {
+            SheetMetalDrawingRules.FoldProfile(mid, shortSide, bend, out double h, out double d);
+            Assert.Equal(height, h, 6);
+            Assert.Equal(depth, d, 6);
         }
     }
 }

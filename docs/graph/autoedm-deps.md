@@ -1,6 +1,6 @@
 # Grafo de dependências: AutoEDM
 
-254 arquivos, 613 tipos, 2033 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
+256 arquivos, 626 tipos, 2092 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
 
 ## Camadas
 
@@ -15,14 +15,14 @@ flowchart LR
   L6["Core/Com<br/>16 tipos<br/>7 tocam COM"]
   L7["Core/Mcp<br/>19 tipos<br/>2 tocam COM"]
   L8["Diagnostics<br/>3 tipos"]
-  L9["Core<br/>473 tipos<br/>81 tocam COM"]
+  L9["Core<br/>486 tipos<br/>82 tocam COM"]
   L10["nx<br/>1 tipos"]
-  L9 -->|1155| L8
-  L1 -->|579| L9
-  L7 -->|252| L9
-  L9 -->|141| L6
+  L9 -->|1156| L8
+  L1 -->|582| L9
+  L7 -->|257| L9
+  L9 -->|143| L6
   L1 -->|117| L8
-  L7 -->|85| L6
+  L7 -->|86| L6
   L9 -->|70| L5
   L6 -->|63| L8
   L1 -->|46| L6
@@ -64,6 +64,7 @@ Tipos fora de Core, Core/Com, Core/Mcp, Diagnostics, GUI debug, AddIn/Entrada, R
 
 ## Ciclos
 
+- 5 tipos: PlateDrawingBuilder, PlateDrawingRules, SheetMetalDrawingBuilder, DimWriter, SheetMetalDrawingRules
 - 3 tipos: OpenEdgeAnalysis, OpenEdgeLoop, OpenEdgeLoops
 - 3 tipos: MoldBaseContent, MoldBasePlan, MoldBasePlanner
 - 3 tipos: ArcCurve, FreeCurve, PlaneCurve

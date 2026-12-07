@@ -671,13 +671,20 @@ namespace AutoEDM.AddIn
             {
                 int type = -1; try { type = (int)doc.Type; } catch { }
                 string name = null; try { name = (string)doc.Name; } catch { }
-                Drawing2DKind kind;
-                using (var form = new Drawing2DKindForm(name, type == 1, IsSheetMetalType(type)))
+                bool part = type == 1, sheetDoc = IsSheetMetalType(type);
+                // .par com padrão plano também é chapa dobrada (o BASE.par do Carlos é assim)
+                bool hasFlat = false;
+                if (part) { try { hasFlat = (int)doc.FlatPatternModels.Count > 0; } catch { } }
+                bool flat = (part || sheetDoc) && AutoEDM.Drawing.PlateDrawingBuilder.LooksFlat((object)doc);
+                Drawing2DKind kind; int qty;
+                using (var form = new Drawing2DKindForm(name, part, sheetDoc || hasFlat, flat))
                 {
                     if (form.ShowDialog() != DialogResult.OK) return;
                     kind = form.Kind;
+                    qty = form.Quantity;
                 }
-                if (kind == Drawing2DKind.SheetMetal) Desenho2DChaparia(doc);
+                if (kind == Drawing2DKind.SheetMetal) Desenho2DChaparia(doc, qty);
+                else if (kind == Drawing2DKind.Plate) Desenho2DChapaPlana(doc, qty);
                 else Desenho2DTorno(doc);
             });
         }
@@ -733,21 +740,37 @@ namespace AutoEDM.AddIn
         /// tabela de dobras, vistas dobradas e isométrica — <see cref="AutoEDM.Drawing.SheetMetalDrawingBuilder"/>.
         /// Sem padrão plano, ele é criado e a chapa fica alterada, sem salvar.
         /// </summary>
-        private void Desenho2DChaparia(dynamic doc)
+        private void Desenho2DChaparia(dynamic doc, int qty)
         {
             const string title = "AutoEDM — Des. 2D (Chaparia)";
-            string path = null;
-            try { path = (string)doc.FullName; } catch { }
-            if (string.IsNullOrEmpty(path))
-            {
-                MessageBox.Show("Salve a chapa primeiro — o desenho se liga ao arquivo .psm.", title,
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            if (!SavedForDrawing(doc, title)) return;
             AutoEDM.Drawing.SheetMetalDrawingResult res = AutoEDM.Drawing.SheetMetalDrawingBuilder.Create(
-                (object)AddInSession.App, (object)doc);
+                (object)AddInSession.App, (object)doc, new AutoEDM.Drawing.SheetMetalDrawingOptions { Quantity = qty });
             MessageBox.Show(res.Summary + (res.Ok ? Environment.NewLine + "O desenho está aberto e AINDA NÃO FOI SALVO." : ""), title,
                 MessageBoxButtons.OK, res.Ok && res.Failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
+        /// <summary>
+        /// Des. 2D › Chapa plana (Carlos, 2026-12-07): desenho de corte da chapa plana — recortes e furos cotados,
+        /// espessura, isométrica e NOTAS com material, quantidade e arquivo de corte (<see cref="AutoEDM.Drawing.PlateDrawingBuilder"/>).
+        /// </summary>
+        private void Desenho2DChapaPlana(dynamic doc, int qty)
+        {
+            const string title = "AutoEDM — Des. 2D (Chapa plana)";
+            if (!SavedForDrawing(doc, title)) return;
+            AutoEDM.Drawing.PlateDrawingResult res = AutoEDM.Drawing.PlateDrawingBuilder.Create(
+                (object)AddInSession.App, (object)doc, new AutoEDM.Drawing.PlateDrawingOptions { Quantity = qty });
+            MessageBox.Show(res.Summary + (res.Ok ? Environment.NewLine + "O desenho está aberto e AINDA NÃO FOI SALVO." : ""), title,
+                MessageBoxButtons.OK, res.Ok && res.Failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+
+        private static bool SavedForDrawing(dynamic doc, string title)
+        {
+            string path = null;
+            try { path = (string)doc.FullName; } catch { }
+            if (!string.IsNullOrEmpty(path)) return true;
+            MessageBox.Show("Salve a peça primeiro — o desenho se liga ao arquivo.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return false;
         }
 
         /// <summary>

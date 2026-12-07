@@ -6,21 +6,26 @@ using System.Windows.Forms;
 namespace AutoEDM.AddIn.UI
 {
     /// <summary>Que desenho o "Des. 2D" faz.</summary>
-    public enum Drawing2DKind { Turned, SheetMetal }
+    public enum Drawing2DKind { Turned, SheetMetal, Plate }
 
     /// <summary>
-    /// A escolha do botão "Des. 2D" (Carlos, 2026-11-12): Torno (peça de revolução, cotada pelas cores das
-    /// faces) ou Chaparia (chapa dobrada: planificada com a posição das dobras e tabela de dobras). Vem
-    /// marcada a opção do tipo do documento ativo (.par → torno, .psm → chaparia); a que não serve para
-    /// o documento fica desabilitada com o motivo.
+    /// A escolha do botão "Des. 2D" (Carlos, 2026-11-12; Chapa plana e quantidade em 2026-12-07): Torno (peça
+    /// de revolução, cotada pelas cores das faces), Chaparia (chapa dobrada: planificada com dobras, recortes e
+    /// furos, tabela de dobras) ou Chapa plana (corte CNC/laser). Vem marcada a opção que serve para o documento
+    /// ativo; a que não serve fica desabilitada com o motivo. A quantidade vai nas NOTAS dos desenhos de chapa.
     /// </summary>
     public sealed class Drawing2DKindForm : Form
     {
-        private readonly RadioButton _turned, _sheet;
+        private readonly RadioButton _turned, _sheet, _plate;
+        private readonly NumericUpDown _qty;
 
-        public Drawing2DKind Kind => _sheet.Checked ? Drawing2DKind.SheetMetal : Drawing2DKind.Turned;
+        public Drawing2DKind Kind => _sheet.Checked ? Drawing2DKind.SheetMetal : _plate.Checked ? Drawing2DKind.Plate : Drawing2DKind.Turned;
+        public int Quantity => (int)_qty.Value;
 
-        public Drawing2DKindForm(string documentName, bool isPart, bool isSheetMetal)
+        /// <param name="isPart">Peça (.par) ativa: Torno.</param>
+        /// <param name="isSheetMetal">Chapa (.psm) ou peça com padrão plano/recursos de chapa: Chaparia.</param>
+        /// <param name="looksFlat">Peça ou chapa que é uma placa plana: Chapa plana.</param>
+        public Drawing2DKindForm(string documentName, bool isPart, bool isSheetMetal, bool looksFlat)
         {
             Text = "AutoEDM — Des. 2D";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -28,7 +33,7 @@ namespace AutoEDM.AddIn.UI
             MinimizeBox = MaximizeBox = false;
             ShowInTaskbar = false;
             Font = new Font("Segoe UI", 9F);
-            ClientSize = new Size(470, 230);
+            ClientSize = new Size(470, 330);
 
             Controls.Add(new Label
             {
@@ -36,34 +41,49 @@ namespace AutoEDM.AddIn.UI
                 Text = "Documento: " + Path.GetFileName(documentName ?? "") + Environment.NewLine + "Que desenho criar?",
             });
 
-            _turned = new RadioButton { Left = 24, Top = 52, Width = 420, Text = "Torno — peça de revolução, cotada pelas cores das faces", Enabled = isPart };
-            Controls.Add(_turned);
-            Controls.Add(new Label
-            {
-                Left = 42, Top = 74, Width = 410, Height = 32, ForeColor = isPart ? SystemColors.GrayText : Color.DarkRed,
-                Text = isPart ? "Vista lateral como no torno, face zero escolhida na próxima janela, tolerâncias e GD&T pela cor."
-                              : "Precisa de uma PEÇA (.par) ativa.",
-            });
+            _turned = Option(52, "Torno — peça de revolução, cotada pelas cores das faces", isPart,
+                "Vista lateral como no torno, face zero escolhida na próxima janela, tolerâncias e GD&T pela cor.",
+                "Precisa de uma PEÇA (.par) ativa.", 32);
 
-            _sheet = new RadioButton { Left = 24, Top = 110, Width = 420, Text = "Chaparia (dobra) — chapa dobrada", Enabled = isSheetMetal };
-            Controls.Add(_sheet);
-            Controls.Add(new Label
-            {
-                Left = 42, Top = 132, Width = 410, Height = 46, ForeColor = isSheetMetal ? SystemColors.GrayText : Color.DarkRed,
-                Text = isSheetMetal
-                    ? "Planificada com comprimento, largura e posição de cada dobra, tabela de dobras (raio, ângulo, sentido), vistas dobradas e isométrica. Sem padrão plano, ele é criado."
-                    : "Precisa de uma CHAPA (.psm) ativa.",
-            });
+            _sheet = Option(110, "Chaparia (dobra) — chapa dobrada", isSheetMetal,
+                "Planificada com dobras, recortes e furos cotados, tabela de dobras, vistas dobradas, isométrica (com a solda dos cantos) e NOTAS com o material. Sem padrão plano, ele é criado.",
+                "Precisa de uma CHAPA (.psm) ou peça com recursos de chapa.", 46);
 
-            _turned.Checked = isPart;
-            _sheet.Checked = isSheetMetal && !isPart;
+            _plate = Option(182, "Chapa plana — corte CNC/laser", looksFlat,
+                "Vista deitada com recortes e furos cotados, espessura, isométrica e NOTAS com o material e o arquivo de corte.",
+                "A peça ativa não é uma chapa plana.", 32);
 
-            var ok = new Button { Text = "Continuar", Left = 282, Top = 192, Width = 85, DialogResult = DialogResult.OK, Enabled = isPart || isSheetMetal };
-            var cancel = new Button { Text = "Cancelar", Left = 373, Top = 192, Width = 85, DialogResult = DialogResult.Cancel };
+            Controls.Add(new Label { Left = 24, Top = 254, Width = 80, Height = 20, Text = "Quantidade:", TextAlign = ContentAlignment.MiddleLeft });
+            _qty = new NumericUpDown { Left = 108, Top = 254, Width = 70, Minimum = 1, Maximum = 9999, Value = 1 };
+            Controls.Add(_qty);
+
+            _turned.Checked = isPart && !isSheetMetal && !looksFlat;
+            _sheet.Checked = isSheetMetal && !looksFlat;
+            _plate.Checked = looksFlat;
+            if (!_turned.Checked && !_sheet.Checked && !_plate.Checked) _turned.Checked = isPart;
+
+            void Sync(object s, EventArgs e) => _qty.Enabled = !_turned.Checked;
+            _turned.CheckedChanged += Sync; _sheet.CheckedChanged += Sync; _plate.CheckedChanged += Sync;
+            Sync(null, EventArgs.Empty);
+
+            var ok = new Button { Text = "Continuar", Left = 282, Top = 292, Width = 85, DialogResult = DialogResult.OK, Enabled = isPart || isSheetMetal || looksFlat };
+            var cancel = new Button { Text = "Cancelar", Left = 373, Top = 292, Width = 85, DialogResult = DialogResult.Cancel };
             Controls.Add(ok);
             Controls.Add(cancel);
             AcceptButton = ok;
             CancelButton = cancel;
+        }
+
+        private RadioButton Option(int top, string text, bool enabled, string help, string why, int helpHeight)
+        {
+            var rb = new RadioButton { Left = 24, Top = top, Width = 420, Text = text, Enabled = enabled };
+            Controls.Add(rb);
+            Controls.Add(new Label
+            {
+                Left = 42, Top = top + 22, Width = 410, Height = helpHeight, ForeColor = enabled ? SystemColors.GrayText : Color.DarkRed,
+                Text = enabled ? help : why,
+            });
+            return rb;
         }
     }
 }

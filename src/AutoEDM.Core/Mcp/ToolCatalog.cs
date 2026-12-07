@@ -97,6 +97,11 @@ namespace AutoEDM.Mcp
 
         private const string NoArgs = "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
 
+        private const string QtyArg =
+            "{\"type\":\"object\",\"properties\":{" +
+            "\"quantidade\":{\"type\":\"integer\",\"minimum\":1,\"description\":\"Quantidade de peças (vai nas NOTAS). Padrão 1.\"}}," +
+            "\"additionalProperties\":false}";
+
         private const string FaceZeroArg =
             "{\"type\":\"object\",\"properties\":{" +
             "\"face_zero\":{\"type\":\"integer\",\"description\":\"Face.ID da face plana de onde partem as cotas de comprimento " +
@@ -555,13 +560,27 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_desenho_dobra",
                 Writes = true,
-                InputSchemaJson = NoArgs,
+                InputSchemaJson = QtyArg,
                 Description =
-                    "Botão 'Des. 2D' › Chaparia (dobra). CHAPA (.psm) ativa e salva: cria um DESENHO NOVO (.dft, sem salvar) no template " +
-                    "PanFlight — planificada deitada com comprimento, largura e a posição de cada dobra a partir da ponta, tabela de dobras " +
-                    "(sequência, raio, ângulo, sentido Up/Down), peça dobrada na vista que mostra as dobras de perfil e na lateral com as " +
-                    "medidas gerais, isométrica e carimbo com a escala. Sem padrão plano, cria um (a peça fica ALTERADA, sem salvar). " +
-                    "Toda cota é conferida contra o 3D; a que não bate é apagada e relatada."
+                    "Botão 'Des. 2D' › Chaparia (dobra). CHAPA (.psm, ou .par com recursos de chapa) ativa e salva: cria um DESENHO NOVO " +
+                    "(.dft, sem salvar) no template PanFlight — planificada deitada com a posição de cada dobra e de cada recorte em linha " +
+                    "de base, furos (posição e Ø agrupado), tabela de dobras (sequência, raio, ângulo; sentido como nota quando todas " +
+                    "iguais), peça dobrada de perfil com as abas e na lateral, isométrica com chamada de solda nos cantos fechados, " +
+                    "caixa NOTAS (material, espessura, quantidade, furos, solda) e carimbo com título, Nº e escala (preenche título/Nº " +
+                    "da peça se vazios: a peça fica ALTERADA, sem salvar). Sem padrão plano, cria um. Toda cota é conferida contra o 3D; " +
+                    "a que não bate é apagada e relatada."
+            },
+            new ToolSpec
+            {
+                Name = "se_desenho_chapa",
+                Writes = true,
+                InputSchemaJson = QtyArg,
+                Description =
+                    "Botão 'Des. 2D' › Chapa plana (corte CNC/laser). PEÇA plana ativa e salva: cria um DESENHO NOVO (.dft, sem salvar) " +
+                    "no template PanFlight — vista principal deitada com recortes e furos (posição e Ø) em linha de base a partir das " +
+                    "bordas, comprimento, largura, vista da espessura, isométrica, caixa NOTAS (material, espessura, quantidade, nome do " +
+                    "arquivo de corte, furos, canais) e carimbo (preenche título/Nº da peça se vazios: a peça fica ALTERADA, sem salvar). " +
+                    "Recusa peça que não seja chapa plana (para dobrada, 'se_desenho_dobra'). Toda cota é conferida contra o 3D."
             },
             new ToolSpec
             {

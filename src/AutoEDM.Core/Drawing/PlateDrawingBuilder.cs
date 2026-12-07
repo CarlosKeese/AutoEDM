@@ -28,6 +28,7 @@ namespace AutoEDM.Drawing
         public object Document { get; set; }
         public double Scale { get; set; }
         public int Created { get; set; }
+        public int Holes { get; set; }
         public bool PartChanged { get; set; }
         public string Title { get; set; }
         public List<string> Lines { get; } = new List<string>();
@@ -58,6 +59,20 @@ namespace AutoEDM.Drawing
             return Scales[Scales.Length - 1];
         }
 
+        /// <summary>
+        /// Como <see cref="ChooseScale(double, double, double, double)"/>, mas deixando lugar para as fileiras de cota
+        /// de cada lado (furos e recortes em linha de base, <see cref="SheetDimPlan"/>).
+        /// </summary>
+        public static double ChooseScale(double lengthM, double widthM, int rowsAbove, int rowsBelow, int rowsLeft, int rowsRight,
+                                         double sheetW, double sheetH)
+        {
+            foreach (double s in Scales)
+                if (lengthM * s + SheetMetalDrawingRules.Room(rowsLeft) + SheetMetalDrawingRules.Room(rowsRight) <= 0.62 * sheetW &&
+                    widthM * s + SheetMetalDrawingRules.Room(rowsAbove) + SheetMetalDrawingRules.Room(rowsBelow) <= 0.58 * sheetH)
+                    return s;
+            return Scales[Scales.Length - 1];
+        }
+
         /// <summary>A maior escala da lista que não passa de <paramref name="max"/>.</summary>
         public static double StandardAtMost(double max)
         {
@@ -79,6 +94,19 @@ namespace AutoEDM.Drawing
             return t.Length == 0 || string.Equals(t, "COMPONENTE", StringComparison.OrdinalIgnoreCase) ||
                    t.StartsWith("CHAPA ", StringComparison.OrdinalIgnoreCase);
         }
+
+        /// <summary>
+        /// Título para a peça: o NOME do arquivo quando ele já descreve a peça ("BASE", "TAMPA DO TANQUE"), senão a
+        /// descrição da chapa (arquivo só com código, como "102" ou "15428.105").
+        /// </summary>
+        public static string PartTitle(string code, string description)
+        {
+            string c = (code ?? "").Trim();
+            return c.Any(char.IsLetter) ? c.ToUpperInvariant() : description;
+        }
+
+        /// <summary>Código que serve de Nº do desenho: tem algarismo ("102", "15428.105"); "BASE" não serve.</summary>
+        public static bool CodeIsNumber(string code) => (code ?? "").Any(char.IsDigit);
 
         /// <summary>Nº do desenho genérico do template ("000", "0", vazio).</summary>
         public static bool NumberIsPlaceholder(string number)
@@ -115,6 +143,21 @@ namespace AutoEDM.Drawing
             return l;
         }
 
+        /// <summary>As linhas da caixa NOTAS da chapa DOBRADA (a primeira é o cabeçalho "NOTAS:").</summary>
+        public static List<string> BentNotes(string materialLabel, double thicknessMm, int quantity, string holes, bool weldCorners,
+                                             string bendNote = null)
+        {
+            var l = new List<string> { "NOTAS:" };
+            l.Add($"MATERIAL: {materialLabel} {N(thicknessMm)} mm - QTD {Math.Max(1, quantity)} PC.");
+            l.Add("CORTE A LASER. DOBRAS CONFORME TABELA (RAIO INTERNO E ÂNGULO).");
+            if (!string.IsNullOrEmpty(bendNote)) l.Add(bendNote);
+            if (!string.IsNullOrEmpty(holes)) l.Add("FUROS PASSANTES: " + holes + ".");
+            if (weldCorners) l.Add("PREENCHER AS FOLGAS DOS CANTOS COM SOLDA.");
+            l.Add("REMOVER REBARBAS. TOLERÂNCIA GERAL CONFORME CARIMBO.");
+            for (int i = 1; i < l.Count; i++) l[i] = i + ". " + l[i];
+            return l;
+        }
+
         internal static string N(double v) => Math.Round(v, 2).ToString("0.##", CultureInfo.GetCultureInfo("pt-BR"));
     }
 
@@ -139,7 +182,6 @@ namespace AutoEDM.Drawing
     public static class PlateDrawingBuilder
     {
         private const int ViewFront = 4, ViewIso = 9;
-        private const double NotesX = 0.022, NotesY = 0.058, NotesTextSize = 0.003;
 
         /// <summary>
         /// A peça parece chapa plana? Maior face plana × menor lado da caixa ≈ volume (±15 %): vale com
@@ -185,7 +227,7 @@ namespace AutoEDM.Drawing
             string holes = PlateDrawingRules.HoleSummary(ents.Where(e => e.Layer == PlateCncDxf.CutLayer && e.Kind == CncEntityKind.Circle).Select(e => 2 * e.V[2]));
 
             // --- título e Nº da peça (o carimbo lê da peça)
-            r.Title = PlateDrawingRules.Title(p.ThicknessMm, p.WidthMm, p.LengthMm, material);
+            r.Title = PlateDrawingRules.PartTitle(p.Code, PlateDrawingRules.Title(p.ThicknessMm, p.WidthMm, p.LengthMm, material));
             if (options.FillPartProperties) r.PartChanged = FillPartProperties(part, p.Code, r.Title, r.Lines, r.Failed);
 
             // --- documento
@@ -211,15 +253,40 @@ namespace AutoEDM.Drawing
             main.Update();
             List<SheetLine> ml = SheetMetalDrawingBuilder.Lines((object)main);
             SheetMetalDrawingBuilder.Box me = SheetMetalDrawingBuilder.Box.Of(ml);
-            Move((object)main, 0.107 * W - me.X0, 0.902 * H - me.Y1);
+            // furos (Ø e posição) e recortes em linha de base a partir das bordas, como na planificada da dobra;
+            // as fileiras de cota entram na escolha da escala
+            SheetDimPlan.Plan plan = SheetDimPlan.Flat(ml, SheetMetalDrawingBuilder.Circles((object)main), scale);
+            int rA = plan.Rows(SheetDimRow.Above), rB = plan.Rows(SheetDimRow.Below), rL = plan.Rows(SheetDimRow.Left), rR = plan.Rows(SheetDimRow.Right);
+            double fitted = PlateDrawingRules.ChooseScale(p.LengthMm / 1000, p.WidthMm / 1000, rA, Math.Max(rB, 1), rL, rR, W, H);
+            if (Math.Abs(fitted - scale) > 1e-9)
+            {
+                scale = fitted; r.Scale = scale;
+                main.ScaleFactor = scale;
+                try { main.Update(); } catch { }
+                try { seApp.DoIdle(); } catch { }
+                ml = SheetMetalDrawingBuilder.Lines((object)main); me = SheetMetalDrawingBuilder.Box.Of(ml);
+            }
+            double shift = SheetMetalDrawingRules.ShiftRight(me.W + SheetMetalDrawingRules.Room(Math.Max(rL, 1)) + SheetMetalDrawingRules.Room(rR), W);
+            Move((object)main, SheetMetalDrawingRules.FrameLeft * W + shift + SheetMetalDrawingRules.Room(Math.Max(rL, 1)) - me.X0,
+                               SheetMetalDrawingRules.FrameTop * H - SheetMetalDrawingRules.Room(Math.Max(rA, 1)) - me.Y1);
             ml = SheetMetalDrawingBuilder.Lines((object)main); me = SheetMetalDrawingBuilder.Box.Of(ml);
-            var mx = SheetMetalDrawingBuilder.Extremes.Of(ml, me);
-            if (mx.Left != null && mx.Right != null)
-                dims.Between(mx.Left, mx.Right, me.W / scale, SheetMetalDrawingBuilder.Side.Below, me.Y0 - 0.010, "comprimento");
-            else r.Failed.Add("comprimento: sem aresta reta nas pontas — cotar à mão");
-            if (mx.Bottom != null && mx.Top != null)
-                dims.Between(mx.Bottom, mx.Top, me.H / scale, SheetMetalDrawingBuilder.Side.Left, me.X0 - 0.010, "largura");
-            else r.Failed.Add("largura: sem aresta reta nas pontas — cotar à mão");
+            List<SheetCircle> mc = SheetMetalDrawingBuilder.Circles((object)main);
+            plan = SheetDimPlan.Flat(ml, mc, scale);
+            r.Holes = mc.Count;
+            if (plan.Dims.Count > 0) dims.Apply(plan, ml, mc, me);
+            else
+            {
+                // sem borda reta (disco, contorno curvo): só as totais, pelos extremos
+                var mx = SheetMetalDrawingBuilder.Extremes.Of(ml, me);
+                if (mx.Left != null && mx.Right != null)
+                    dims.Between(mx.Left, mx.Right, me.W / scale, SheetMetalDrawingBuilder.Side.Below, me.Y0 - 0.010, "comprimento");
+                else r.Failed.Add("comprimento: sem aresta reta nas pontas — cotar à mão");
+                if (mx.Bottom != null && mx.Top != null)
+                    dims.Between(mx.Bottom, mx.Top, me.H / scale, SheetMetalDrawingBuilder.Side.Left, me.X0 - 0.010, "largura");
+                else r.Failed.Add("largura: sem aresta reta nas pontas — cotar à mão");
+            }
+            if (plan.Skipped > 0) r.Failed.Add($"{plan.Skipped} aresta(s) inclinada(s)/curva(s) sem cota automática — conferir");
+            double belowDims = me.Y0 - SheetMetalDrawingRules.Room(Math.Max(rB, 1));
 
             // --- espessura, logo abaixo (deixa 35 mm para a cota de comprimento)
             try
@@ -229,7 +296,7 @@ namespace AutoEDM.Drawing
                 ev.Update();
                 List<SheetLine> el = SheetMetalDrawingBuilder.Lines((object)ev);
                 SheetMetalDrawingBuilder.Box eb = SheetMetalDrawingBuilder.Box.Of(el);
-                Move((object)ev, me.X0 - eb.X0, me.Y0 - 0.035 - eb.Y1);
+                Move((object)ev, me.X0 - eb.X0, belowDims - 0.012 - eb.Y1);
                 el = SheetMetalDrawingBuilder.Lines((object)ev); eb = SheetMetalDrawingBuilder.Box.Of(el);
                 var ex = SheetMetalDrawingBuilder.Extremes.Of(el, eb);
                 if (ex.Bottom != null && ex.Top != null)
@@ -238,40 +305,11 @@ namespace AutoEDM.Drawing
             }
             catch (Exception ex) { r.Failed.Add("vista da espessura: " + Msg(ex)); }
 
-            // --- isométrica à direita, numa escala da casa que caiba em ~20 % x 30 % da folha
-            try
-            {
-                double cx = 0.80 * W, cy = 0.52 * H;
-                dynamic iso = views.AddPartView(link, ViewIso, scale, cx, cy, 0);
-                double[] ir = ViewRange((object)iso);
-                double iw = ir[2] - ir[0], ih = ir[3] - ir[1];
-                if (iw > 0 && ih > 0)
-                {
-                    double isoScale = PlateDrawingRules.StandardAtMost(scale * Math.Min(0.20 * W / iw, 0.30 * H / ih));
-                    iso.ScaleFactor = isoScale;
-                    try { seApp.DoIdle(); } catch { }
-                    ir = ViewRange((object)iso);
-                }
-                Move((object)iso, cx - (ir[0] + ir[2]) / 2, cy - (ir[1] + ir[3]) / 2);
-            }
-            catch (Exception ex) { r.Failed.Add("isométrica: " + Msg(ex)); }
+            // --- isométrica embaixo à direita, logo acima do carimbo (mesmo arranjo da Chaparia)
+            SheetMetalDrawingBuilder.PlaceIso((object)seApp, (object)views, link, scale, SheetMetalDrawingRules.IsoBox(W, H, 0.70 * H), false, r.Failed);
 
-            // --- notas
-            try
-            {
-                List<string> notes = PlateDrawingRules.Notes(material, p.ThicknessMm, qty, cutFile, holes, p.Grooves.Select(g => g.DepthMm));
-                dynamic tb = sheet.TextBoxes.Add(NotesX, NotesY, 0.0);
-                tb.Text = string.Join("\r", notes);
-                try
-                {
-                    dynamic e1 = tb.Edit;
-                    e1.SetSelect(0, ((string)tb.Text).Length, 5);   // seTextSelectAll
-                    e1.TextSize = NotesTextSize;
-                }
-                catch { }
-                r.Lines.Add($"notas: {notes.Count - 1} itens");
-            }
-            catch (Exception ex) { r.Failed.Add("notas: " + Msg(ex)); }
+            // --- notas no canto inferior esquerdo
+            SheetMetalDrawingBuilder.Notes(sheet, PlateDrawingRules.Notes(material, p.ThicknessMm, qty, cutFile, holes, p.Grooves.Select(g => g.DepthMm)), r.Lines, r.Failed);
 
             // --- carimbo
             try { draft.UpdatePropertyTextCacheAndDisplay(); } catch { }
@@ -304,7 +342,7 @@ namespace AutoEDM.Drawing
                 else lines.Add($"título da peça mantido: \"{cur}\"");
 
                 string num = PlateCncDxfExporter.ReadProperty(part, "ProjectInformation", "Document Number");
-                if (PlateDrawingRules.NumberIsPlaceholder(num) &&
+                if (PlateDrawingRules.NumberIsPlaceholder(num) && PlateDrawingRules.CodeIsNumber(code) &&
                     PlateCncDxfExporter.WriteProperty(part, "ProjectInformation", "Document Number", code))
                 { changed = true; lines.Add($"Nº do desenho: \"{num}\" → \"{code}\""); }
             }
