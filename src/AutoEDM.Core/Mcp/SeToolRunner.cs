@@ -216,7 +216,7 @@ namespace AutoEDM.Mcp
                 case "se_coordenadas": return Coordinates(app, doc);
                 case "se_curvas_superficies": return SurfaceRimCurves(doc, captured);
                 case "se_exportar_perfis_wedm": return ExportWedm(doc, captured);
-                case "se_dxf_cnc": return DxfCnc(doc);
+                case "se_dxf_cnc": return DxfCnc(doc, argsJson);
                 case "se_wedm_programa_plano": return WedmProgramReport(WedmProgram.Plan((object)doc, ReadInt(argsJson, "passadas", 2, 1, 9)), withText: true);
                 case "se_wedm_programa": return WedmProgramReport(WedmProgram.Write((object)doc, ReadInt(argsJson, "passadas", 2, 1, 9)), withText: false);
                 case "se_reconhecer_malha": return RecognizeMesh(doc, argsJson);
@@ -989,19 +989,45 @@ namespace AutoEDM.Mcp
             return sb.ToString();
         }
 
-        private static string DxfCnc(dynamic doc)
+        private static string DxfCnc(dynamic doc, string argsJson)
         {
-            AutoEDM.Drawing.PlateCncDxfResult r = AutoEDM.Drawing.PlateCncDxfExporter.ExportActive((object)doc);
+            string arg = ReadString(argsJson, "processo");
+            AutoEDM.Drawing.CutProcess process;
+            string how;
+            if (!string.IsNullOrEmpty(arg))
+            {
+                AutoEDM.Drawing.CutProcess? parsed = AutoEDM.Drawing.CutProcessRules.Parse(arg);
+                if (parsed == null) return $"Processo '{arg}' desconhecido: use cnc, laser, plasma ou oxicorte.";
+                process = parsed.Value; how = "pedido";
+            }
+            else
+            {
+                string mat; double esp;
+                process = AutoEDM.Drawing.PlateCncDxfExporter.Peek((object)doc, out mat, out esp)
+                    ? AutoEDM.Drawing.CutProcessRules.Suggest(mat, esp) : AutoEDM.Drawing.CutProcess.Cnc;
+                how = $"sugerido pelo material/espessura ({mat ?? "?"}, {esp:0.##} mm)";
+            }
+            AutoEDM.Drawing.PlateCncDxfResult r = AutoEDM.Drawing.PlateCncDxfExporter.ExportActive((object)doc, process);
             var sb = new StringBuilder();
+            sb.AppendLine($"Processo: {AutoEDM.Drawing.CutProcessRules.Label(process)} ({how}).");
             if (!r.Ok) sb.AppendLine("Nenhum DXF gravado: " + r.Message);
             else
             {
                 sb.AppendLine($"{r.Files.Count} DXF gravado(s) em {r.Folder}");
                 foreach (AutoEDM.Drawing.PlateCncFile f in r.Files)
+                {
                     sb.AppendLine($"  {System.IO.Path.GetFileName(f.Path)} — contorno {f.OutlineLengthMm:0.##} x {f.OutlineWidthMm:0.##} mm " +
                                   $"({(f.OutlineMatches ? "confere com o 3D" : "DIFERE do 3D")}), {f.CutEntities} de corte, " +
                                   $"{f.GrooveEntities} de canal{(f.GrooveLayers.Count > 0 ? " em " + string.Join(", ", f.GrooveLayers) : "")}" +
+                                  (f.FromFlatPattern ? $", planificada com {f.BendLines} dobra(s) em DOBRA" : "") +
                                   (f.Replaced ? " (substituído)" : ""));
+                    if (f.FlatPatternCreated) sb.AppendLine("    padrão plano CRIADO: a peça ficou alterada, sem salvar");
+                    if (f.DrillDiameters.Count > 0)
+                        sb.AppendLine($"    abaixo do furo mínimo, marcados em FURAR: {AutoEDM.Drawing.CutProcessRules.DrillSummary(f.DrillDiameters)}");
+                    if (f.DroppedGrooveLayers.Count > 0)
+                        sb.AppendLine($"    canal(is) ignorado(s) (corte térmico não rebaixa): {string.Join(", ", f.DroppedGrooveLayers)}");
+                    if (f.MaterialWarning != null) sb.AppendLine("    ATENÇÃO: " + f.MaterialWarning);
+                }
             }
             if (r.Skipped.Count > 0)
             {

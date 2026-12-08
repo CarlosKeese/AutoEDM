@@ -253,6 +253,29 @@ namespace AutoEDM.Tools.DrawingProbe
             Console.WriteLine($"Peça: {(string)part.FullName}");
             int qty = args.Where(a => a.StartsWith("--qtd=", StringComparison.OrdinalIgnoreCase))
                           .Select(a => int.Parse(a.Substring(6))).DefaultIfEmpty(1).First();
+            // --dxf=cnc|laser|plasma|oxicorte [--saida=PASTA]: DXF de corte gravado FORA da pasta da peça (padrão: %TEMP%);
+            // não cria padrão plano (só lê)
+            string dxf = args.Where(a => a.StartsWith("--dxf=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(6)).FirstOrDefault();
+            if (dxf != null)
+            {
+                AutoEDM.Drawing.CutProcess? proc = AutoEDM.Drawing.CutProcessRules.Parse(dxf);
+                if (proc == null) { Console.WriteLine("Processo desconhecido: " + dxf); return 1; }
+                string outDir = args.Where(a => a.StartsWith("--saida=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(8)).FirstOrDefault()
+                                ?? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "autoedm-dxf");
+                outDir = System.IO.Path.Combine(outDir, AutoEDM.Drawing.CutProcessRules.FolderName(proc.Value));
+                System.IO.Directory.CreateDirectory(outDir);
+                string mat; double esp;
+                bool peek = AutoEDM.Drawing.PlateCncDxfExporter.Peek((object)part, out mat, out esp);
+                Console.WriteLine($"Peek: {peek} {mat} {esp:0.##} mm → sugerido {(peek ? AutoEDM.Drawing.CutProcessRules.Suggest(mat, esp).ToString() : "?")}");
+                AutoEDM.Drawing.PlateCncPart pp = AutoEDM.Drawing.PlateCncDxfExporter.Analyze((object)part, (string)part.FullName, qty, true, false);
+                if (pp.Issue != null) { Console.WriteLine("Pulada: " + pp.Issue); return 2; }
+                AutoEDM.Drawing.PlateCncFile f = AutoEDM.Drawing.PlateCncDxfExporter.Write(pp, outDir, proc.Value);
+                Console.WriteLine($"{f.Path}\n contorno {f.OutlineLengthMm:0.##} x {f.OutlineWidthMm:0.##} ({(f.OutlineMatches ? "confere" : "DIFERE")}), " +
+                                  $"corte {f.CutEntities}, canal {f.GrooveEntities}, dobras {f.BendLines} (planificada {f.FromFlatPattern}), " +
+                                  $"furar [{AutoEDM.Drawing.CutProcessRules.DrillSummary(f.DrillDiameters)}], canais ignorados [{string.Join(", ", f.DroppedGrooveLayers)}], " +
+                                  $"aviso: {f.MaterialWarning ?? "-"}");
+                return 0;
+            }
             string summary; bool ok;
             try
             {

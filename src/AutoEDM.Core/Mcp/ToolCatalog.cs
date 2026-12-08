@@ -347,15 +347,22 @@ namespace AutoEDM.Mcp
             {
                 Name = "se_dxf_cnc",
                 Writes = true,
-                InputSchemaJson = NoArgs,
+                InputSchemaJson =
+                    "{\"type\":\"object\",\"properties\":{" +
+                    "\"processo\":{\"type\":\"string\",\"enum\":[\"cnc\",\"laser\",\"plasma\",\"oxicorte\"],\"description\":" +
+                    "\"Processo de corte. Omitido = o sugerido pelo material e pela espessura (plástico = cnc; aço até 12,7 mm = laser, " +
+                    "até 25,4 = plasma, acima = oxicorte; inox/alumínio até 12 = laser, acima = plasma).\"}}," +
+                    "\"additionalProperties\":false}",
                 Description =
-                    "Botão 'DXF CNC'. GRAVA ARQUIVOS .dxf (não altera o modelo). PEÇA/CHAPA ativa: um DXF; MONTAGEM ativa: as " +
-                    "peças das ocorrências SELECIONADAS (subconjunto selecionado = todas as peças dele), com a quantidade " +
-                    "contada na montagem inteira. Pasta 'CORTES CNC' ao lado do documento, nome 'código - MATERIAL - esp mm - " +
-                    "N pc.dxf'. DXF R12 em mm gerado dos laços do modelo — camada CORTE = contorno e recortes passantes; " +
-                    "CANAL_PROF_<d>MM = cada canal de encaixe/rebaixo de profundidade parcial, fechado, visto pelo lado dos " +
-                    "canais. Peça que não é chapa plana é pulada e relatada. O contorno de cada arquivo é conferido contra a " +
-                    "caixa da peça."
+                    "Botão 'DXF de corte'. GRAVA ARQUIVOS .dxf. PEÇA/CHAPA ativa: um DXF; MONTAGEM ativa: as peças das " +
+                    "ocorrências SELECIONADAS (subconjunto selecionado = todas as peças dele), com a quantidade contada na " +
+                    "montagem inteira. Pasta por processo ('CORTES CNC', 'CORTES LASER', 'CORTES PLASMA', 'CORTES OXICORTE') " +
+                    "ao lado do documento, nome 'código - MATERIAL - esp mm - N pc.dxf'. DXF R12 em mm gerado dos laços do " +
+                    "modelo — CORTE = contorno e recortes passantes; CANAL_PROF_<d>MM = canal/rebaixo de profundidade parcial " +
+                    "(só na fresadora CNC; nos térmicos é ignorado e relatado); DOBRA = linha de centro de cada dobra, quando a " +
+                    "peça tem padrão plano (lida pela planificada); FURAR = cruz no centro do furo abaixo do mínimo do processo " +
+                    "térmico (laser = espessura, plasma = 1,5x, oxicorte = 2x). CHAPA (.psm) dobrada aberta sem padrão plano " +
+                    "ganha um (fica alterada, sem salvar); na montagem ela é pulada. O contorno é conferido contra a caixa da peça."
             },
 
             // ------------------------------------------ ambiente de modelagem (modo ESCRITA)
