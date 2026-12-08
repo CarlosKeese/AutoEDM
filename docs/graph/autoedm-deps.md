@@ -1,13 +1,13 @@
 # Grafo de dependências: AutoEDM
 
-258 arquivos, 631 tipos, 2107 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
+260 arquivos, 635 tipos, 2121 dependências entre tipos. Gerado por `csharp-dep-graph` (análise sintática; o grafo interativo está no `.html` ao lado).
 
 ## Camadas
 
 ```mermaid
 flowchart LR
   L0["AddIn/Entrada<br/>1 tipos<br/>1 tocam COM"]
-  L1["AddIn<br/>43 tipos<br/>1 tocam COM"]
+  L1["AddIn<br/>44 tipos<br/>1 tocam COM"]
   L2["GUI debug<br/>2 tipos<br/>2 tocam COM"]
   L3["Servidor MCP<br/>6 tipos"]
   L4["Register<br/>1 tipos<br/>1 tocam COM"]
@@ -15,17 +15,17 @@ flowchart LR
   L6["Core/Com<br/>16 tipos<br/>7 tocam COM"]
   L7["Core/Mcp<br/>19 tipos<br/>2 tocam COM"]
   L8["Diagnostics<br/>3 tipos"]
-  L9["Core<br/>490 tipos<br/>82 tocam COM"]
+  L9["Core<br/>493 tipos<br/>83 tocam COM"]
   L10["nx<br/>1 tipos"]
-  L9 -->|1156| L8
-  L1 -->|597| L9
+  L9 -->|1158| L8
+  L1 -->|611| L9
   L7 -->|259| L9
-  L9 -->|143| L6
+  L9 -->|145| L6
   L1 -->|117| L8
   L7 -->|86| L6
   L9 -->|70| L5
   L6 -->|63| L8
-  L1 -->|46| L6
+  L1 -->|47| L6
   L7 -->|45| L8
   L2 -->|45| L8
   L1 -->|32| L7
@@ -60,7 +60,7 @@ Tipos fora de Core, Core/Com, Core/Mcp, Diagnostics, GUI debug, AddIn/Entrada, R
 
 | Camada | Tipo | Marcadores | Onde |
 |---|---|---|---|
-| AddIn | `ElectrodeRibbon` | SolidEdgeConnector, dynamic | `src/AutoEDM.AddIn/ElectrodeRibbon.cs:440` |
+| AddIn | `ElectrodeRibbon` | SolidEdgeConnector, dynamic | `src/AutoEDM.AddIn/ElectrodeRibbon.cs:442` |
 
 ## Ciclos
 

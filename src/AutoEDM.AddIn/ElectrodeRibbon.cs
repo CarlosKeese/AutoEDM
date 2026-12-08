@@ -60,6 +60,7 @@ namespace AutoEDM.AddIn
         private const int CmdDxfCnc = 36;            // DESENHO: DXF de corte por processo (CNC, laser, plasma, oxicorte)
         private const int CmdProgramaCut20 = 37;     // WEDM: peça de corte CUTnn → programa ISO da CUT 20 (só lê o modelo)
         private const int CmdSimularPrograma = 38;   // WEDM: janela de simulação de um ISO da CUT 20 (não toca no CAD)
+        private const int CmdNovoPlanoEdm = 39;      // ELETRODOS: peça numa montagem nova em 02 - PROCESSO\<código>\<código>_EDM
 
         public ElectrodeRibbon() : base()
         {
@@ -108,6 +109,7 @@ namespace AutoEDM.AddIn
                 case CmdPortaMolde: PortaMolde(); break;
                 case CmdAlivioExtratores: AlivioExtratores(); break;
                 case CmdDxfCnc: DxfCnc(); break;
+                case CmdNovoPlanoEdm: NovoPlanoEdm(); break;
             }
         }
 
@@ -802,6 +804,44 @@ namespace AutoEDM.AddIn
                 if (!AutoEDM.Mold.ProcessDrawingBuilder.Build((object)app, plan, out error))
                     MessageBox.Show("O desenho de processo não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
                                     "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            });
+        }
+
+        /// <summary>
+        /// Botão "Novo plano EDM" do grupo Eletrodos (Carlos, 2026-12-08): a peça ativa (ou a selecionada na
+        /// montagem do molde) entra numa montagem nova com o lado escolhido para cima, topo em Z = 0 e origem no
+        /// centro do bloco, salva em 02 - PROCESSO\&lt;código&gt;\&lt;código&gt;_EDM com a subpasta Eletrodos.
+        /// Montagem que já existe é só aberta.
+        /// </summary>
+        private void NovoPlanoEdm()
+        {
+            const string title = "AutoEDM — Novo plano EDM";
+            Run(CmdNovoPlanoEdm, (connector, doc, p) =>
+            {
+                dynamic app = AddInSession.App;
+                bool unsaved;
+                string error;
+                string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
+                if (source == null) { MessageBox.Show(error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                AutoEDM.Mold.EdmPlan plan = AutoEDM.Mold.EdmPlanBuilder.Plan(source);
+                if (!plan.Ready) { MessageBox.Show(plan.Error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+
+                AutoEDM.Mold.EdmUp? fromSel = AutoEDM.Mold.EdmPlanBuilder.SuggestFromSelection((object)doc);
+                AutoEDM.Mold.EdmUp up;
+                using (var form = new EdmPlanForm(plan, unsaved, fromSel ?? AutoEDM.Mold.EdmUp.PlusZ, fromSel != null))
+                {
+                    if (form.ShowDialog() != DialogResult.OK) return;
+                    up = form.Up;
+                }
+                var notes = new System.Collections.Generic.List<string>();
+                if (!AutoEDM.Mold.EdmPlanBuilder.Build((object)app, plan, up, out error, notes))
+                {
+                    MessageBox.Show("O plano EDM não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
+                                    "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (notes.Count > 0 && !plan.AssemblyExists)
+                    MessageBox.Show(string.Join(Environment.NewLine, notes), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             });
         }
 
@@ -1896,6 +1936,7 @@ namespace AutoEDM.AddIn
                 // DXF CNC: só LÊ a geometria e grava .dxf. Peça/chapa aberta ou peças selecionadas na
                 // montagem — o tipo é conferido no próprio comando.
                 { CmdDxfCnc,              new CommandSpec("DXF de corte (CNC, laser, plasma, oxicorte)", DocKind.Any, ModelingEnv.Any) },
+                { CmdNovoPlanoEdm,        new CommandSpec("Novo plano EDM", DocKind.Any, ModelingEnv.Any) },
                 // WEDM: só LÊ as curvas e grava .igs. Síncrono porque é onde o Carlos prepara os perfis.
                 { CmdExportarPerfisWedm,  new CommandSpec("EXPORTAR PERFIS WEDM (IGES por Z)", DocKind.Part, ModelingEnv.Synchronous) },
                 // Cria curva derivada a partir das arestas das superfícies: mesmo ambiente do

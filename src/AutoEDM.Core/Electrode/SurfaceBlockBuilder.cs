@@ -187,6 +187,10 @@ namespace AutoEDM.Electrode
                 return plan;
             }
 
+            // Caixa EXATA (GetExactRange) em toda a leitura de Z deste arquivo (2026-12-08): o GetRange
+            // devolve caixa folgada — no EE03 do 15428.100 a borda da superfície estava em Z=2,5006 e o
+            // GetRange dava 2,5429, então a faixa nascia 0,042 mm ACIMA da superfície e nunca encostava
+            // nela ("quase nunca toca a ponto de eu conseguir unir", Carlos).
             // Rede de segurança (achado 2026-07-17): o bbox por-FACE perde qualquer face cuja
             // leitura de range falhe por completo (visto numa face curva sem Vertices) — isso
             // subestimou o topo real de uma superfície com calota/nariz arredondado, e a faixa de
@@ -195,10 +199,23 @@ namespace AutoEDM.Electrode
             // encolhe) o bbox por-face com o range de cada item de superfície.
             foreach (var item in CollectSurfaceItems(partDoc))
             {
-                if (!FaceGeometry.TryGetBodyRangeMm(item, out double[] bmin, out double[] bmax)) continue;
+                if (!FaceGeometry.TryGetExactRangeMm(item, out double[] bmin, out double[] bmax)) continue;
                 if (bmin[0] < box.MinX) box.MinX = bmin[0]; if (bmax[0] > box.MaxX) box.MaxX = bmax[0];
                 if (bmin[1] < box.MinY) box.MinY = bmin[1]; if (bmax[1] > box.MaxY) box.MaxY = bmax[1];
                 if (bmin[2] < box.MinZ) box.MinZ = bmin[2]; if (bmax[2] > box.MaxZ) box.MaxZ = bmax[2];
+            }
+
+            // A faixa apoia no ponto MAIS BAIXO da borda (rim) da superfície quando a borda está no topo e
+            // varia pouco (2026-12-08). Apoiar no topo da caixa deixava fresta: no EE03 do 15428.100 a borda
+            // plana estava em 2,5000 e a caixa exata em 2,5006 (face curva passando da borda); no EE05 a
+            // borda ia de 8,1228 a 8,1409 (degrau de 0,018 mm num canto) e o bloco nascia em 8,1409. Com a
+            // base no ponto mais baixo o bloco cobre o rim inteiro — entra no máximo RimDipMm na superfície,
+            // o mesmo que estender a superfície à mão.
+            double[] rim = RimZRangeMm(partDoc);
+            if (rim != null && rim[1] >= box.MaxZ - RimSnapMm && rim[1] - rim[0] <= RimDipMm && rim[0] < box.MaxZ)
+            {
+                Log.Info($"Criar Base: faixa apoiada no ponto mais baixo da borda da superfície (Z={rim[0]:0.0000}; borda até {rim[1]:0.0000}, topo da caixa {box.MaxZ:0.0000}).");
+                box.MaxZ = rim[0];
             }
             FillPlanFromBox(plan, box, opt);
             return plan;
@@ -614,7 +631,7 @@ namespace AutoEDM.Electrode
             bool any = false;
             foreach (var f in faces)
             {
-                if (FaceGeometry.TryGetRangeMm(f, out double[] min, out double[] max))
+                if (FaceGeometry.TryGetExactRangeMm(f, out double[] min, out double[] max))
                 {
                     any = true;
                     box.MinX = Math.Min(box.MinX, min[0]); box.MaxX = Math.Max(box.MaxX, max[0]);
@@ -771,16 +788,13 @@ namespace AutoEDM.Electrode
                 Log.Info($"Unir: {patches.Count} região(ões) aberta(s) fechada(s) automaticamente — superfície pronta p/ unir.");
             }
 
-            var used = new List<object>(patches);
-            used.AddRange(intermediates);
-            bool keepSurf = surfSrc != null && surfSrc.StartsWith("StitchSurface existente", StringComparison.Ordinal);
             // A costura NOVA consome as superfícies de entrada: a original vira proxy morto
             // (0x80010114 — e até passá-la numa chamada `dynamic` derruba, porque o binder
             // inspeciona o objeto; EE01 do 14973.102, 2026-10-19). Só segue adiante se ela própria
             // for a ferramenta. O bloco é relido: houve recurso novo desde a leitura.
             object surfAlive = ReferenceEquals((object)tool, (object)surf) ? (object)surf : null;
             try { blockModel = partDoc.Models.Item(1); } catch { }
-            bool united = TryUniteToBlock(partDoc, (object)blockModel, (object)tool, surfAlive, used, keepSurf);
+            bool united = TryUniteToBlock(partDoc, (object)blockModel, (object)tool, surfAlive);
             if (!united)
             {
                 Log.Warn("Unir: União automática falhou — bloco/faixa/furos preservados, nada foi perdido. " +
@@ -923,7 +937,7 @@ namespace AutoEDM.Electrode
         /// (não lança) e ainda assim marcar a feature como FALHOU.
         /// </summary>
         private static bool TryUniteToBlock(dynamic partDoc, object blockModel, object tool,
-            object surf, List<object> patches, bool keepSurf)
+            object surf)
         {
             AssertSynchronous(partDoc);
 
@@ -948,11 +962,11 @@ namespace AutoEDM.Electrode
             }
             if (!united) return false;
 
-            // Limpeza (Carlos, 2026-07-21): as superfícies usadas como FERRAMENTA já estão
-            // DENTRO do bloco (consumidas pela união/anexação síncrona — mesmo raciocínio já
-            // registrado acima: "a superfície é CONSUMIDA/reparentada pro corpo") — excluir deixa
-            // a árvore limpa em vez de acumular CopySurface/StitchSurface "fantasmas" sem uso.
-            TryDeleteUsedSurfaces(tool, surf, patches, keepSurf);
+            // As superfícies usadas como FERRAMENTA ficam como estão: nem excluídas, nem escondidas. O
+            // Model.Attach põe o corpo da superfície DENTRO do sólido, então mexer nela mexe no sólido —
+            // excluir a StitchSurface apagou a forma unida (log AutoEDM_20261208_094743, 11:10:43) e
+            // escondê-la (Visible = false) ocultou o sólido inteiro (log AutoEDM_20261208_113220, 11:46:24).
+            // Carlos, 2026-12-08.
             return true;
         }
 
@@ -1042,48 +1056,6 @@ namespace AutoEDM.Electrode
             {
                 Log.Warn("Unir: CopySurface de consolidação (superfície + patches) falhou — " + e.GetBaseException().Message);
                 return null;
-            }
-        }
-
-        /// <summary>
-        /// Exclui as superfícies usadas como ferramenta da união (Carlos, 2026-07-21: "poderiam
-        /// ser excluídas em seguida") — a geometria delas já está incorporada no bloco, mantê-las
-        /// só suja a árvore. `tool` pode ser IGUAL a `surf` (se a costura de consolidação falhou
-        /// e a união rodou direto na CopySurface crua) — nesse caso só exclui uma vez. NUNCA
-        /// lança: a exclusão é limpeza cosmética, não pode reverter uma união que já deu certo;
-        /// se falhar (ex.: já foi consumida/removida pela própria união), só loga e segue.
-        /// </summary>
-        private static void TryDeleteUsedSurfaces(object tool, object surf, List<object> patches, bool keepSurf)
-        {
-            if (surf == null)
-            {
-                // A superfície de entrada foi consumida pela costura de consolidação: só a costura nova sobra.
-                try { ((dynamic)tool).Delete(); Log.Info("Unir: superfície de consolidação (StitchSurface) excluída — já incorporada ao bloco."); }
-                catch (Exception e) { Log.Warn("Unir: excluir a StitchSurface de consolidação falhou (cosmético, não desfaz a união) — " + e.GetBaseException().Message); }
-                return;
-            }
-            bool sameObject = ReferenceEquals(tool, surf);
-            if (!sameObject)
-            {
-                try { ((dynamic)tool).Delete(); Log.Info("Unir: superfície de consolidação (StitchSurface) excluída — já incorporada ao bloco."); }
-                catch (Exception e) { Log.Warn("Unir: excluir a StitchSurface de consolidação falhou (cosmético, não desfaz a união) — " + e.GetBaseException().Message); }
-            }
-            // A StitchSurface preparada pelo Carlos é dona dos Extend Surface dele — o botão não
-            // a criou, então não a apaga (a limpeza é cosmética; apagar história alheia não é).
-            if (keepSurf) Log.Info("Unir: superfície preparada à mão (StitchSurface) mantida na árvore.");
-            else
-            {
-                try { ((dynamic)surf).Delete(); Log.Info("Unir: superfície de queima original (CopySurface) excluída — já incorporada ao bloco."); }
-                catch (Exception e) { Log.Warn("Unir: excluir a CopySurface original falhou (cosmético, não desfaz a união — pode já ter sido consumida) — " + e.GetBaseException().Message); }
-            }
-
-            // Os patches dos vãos (mesma lógica): a geometria deles entrou na costura/união.
-            // Muitos já terão sido consumidos — falhar aqui é normal, por isso só loga.
-            if (patches == null) return;
-            foreach (object p in patches)
-            {
-                try { ((dynamic)p).Delete(); }
-                catch (Exception e) { Log.Info("Unir: patch de vão não excluído (provavelmente já consumido pela costura) — " + e.GetBaseException().Message); }
             }
         }
 
@@ -1285,6 +1257,48 @@ namespace AutoEDM.Electrode
         /// <see cref="TryUniteToBlock"/>). Equivale a "Exibir Arestas Não-Costuradas". Não modela.
         /// Devolve TRUE se não há vãos VERTICAIS (X,Y).
         /// </summary>
+        /// <summary>Até quanto a superfície pode passar do ponto mais alto da borda para a borda ainda contar como topo (mm).</summary>
+        private const double RimSnapMm = 0.01;
+
+        /// <summary>Variação máxima de Z da borda para a faixa apoiar no ponto mais baixo dela (mm).</summary>
+        private const double RimDipMm = 0.05;
+
+        /// <summary>
+        /// (Z mín, Z máx) da borda (rim) da superfície de queima, mm, quando há uma só superfície e o rim é
+        /// achado; null nos outros casos.
+        /// </summary>
+        private static double[] RimZRangeMm(dynamic partDoc)
+        {
+            try
+            {
+                List<object> items = CollectSurfaceItems(partDoc);
+                if (items.Count != 1) return null;
+                OpenEdgeScan scan = CollectOpenEdges((dynamic)items[0]);
+                List<OpenEdgeSegment> segments = ToSegments(scan.Edges);
+                if (segments.Count == 0) return null;
+                OpenEdgeAnalysis a = OpenEdgeLoops.Analyze(segments, OpenEdgeLoops.DefaultJoinToleranceMm);
+                if (a.Rim == null) return null;
+                return new[] { a.Rim.ZMinMm, a.Rim.ZMaxMm };
+            }
+            catch (Exception e) { Log.Warn("Criar Base: borda da superfície não lida — " + e.GetBaseException().Message); return null; }
+        }
+
+        private static List<OpenEdgeSegment> ToSegments(List<OpenEdge> open)
+        {
+            var segments = new List<OpenEdgeSegment>();
+            foreach (OpenEdge e in open)
+            {
+                if (e.StartMm == null || e.EndMm == null) continue;
+                segments.Add(new OpenEdgeSegment
+                {
+                    Com = e.Com, StartMm = e.StartMm, EndMm = e.EndMm,
+                    ZMinMm = e.MinMm[2], ZMaxMm = e.MaxMm[2], IsVertical = e.IsVertical,
+                    MinMm = e.MinMm, MaxMm = e.MaxMm
+                });
+            }
+            return segments;
+        }
+
         private static bool DiagnoseOpenEdges(OpenEdgeScan scan, double blockBottomZmm,
             BlockOverSurfacesResult result, string phase, out List<OpenEdgeLoop> holes)
         {
@@ -1327,8 +1341,14 @@ namespace AutoEDM.Electrode
             // ExtendSurfaces via COM deu E_FAIL em síncrono — por ora é passo manual).
             if (a.Rim != null && a.Rim.ZMinMm < blockBottomZmm - 0.01)
             {
-                string msg = $"O rim da superfície fica em Z≈{a.Rim.ZMinMm:0.00} mm, abaixo da base do bloco (Z≈{blockBottomZmm:0.00} mm) — " +
-                             "estenda o rim até o bloco ('Estender superfície') antes de unir.";
+                // onde: a caixa XY das arestas do rim que ficam abaixo da base (no EE05 do 15428.100 era um
+                // degrau de 0,018 mm num canto só — "abaixo da base" sem lugar não dizia onde estender)
+                var low = a.Rim.Segments.Where(sg => sg.ZMinMm < blockBottomZmm - 0.01 && sg.MinMm != null && sg.MaxMm != null).ToList();
+                string where = low.Count == 0 ? "" : string.Format(CultureInfo.InvariantCulture,
+                    " em X {0:0.0}…{1:0.0}, Y {2:0.0}…{3:0.0} mm ({4} aresta(s))",
+                    low.Min(sg => sg.MinMm[0]), low.Max(sg => sg.MaxMm[0]), low.Min(sg => sg.MinMm[1]), low.Max(sg => sg.MaxMm[1]), low.Count);
+                string msg = $"O rim da superfície desce até Z≈{a.Rim.ZMinMm:0.000} mm{where}, abaixo da base do bloco (Z≈{blockBottomZmm:0.000} mm) — " +
+                             "estenda o rim até o bloco ('Estender superfície') ali, ou recrie a base, que agora apoia no ponto mais baixo do rim.";
                 Log.Warn("Unir: " + msg);
                 result.Warnings.Add(msg);
             }
@@ -1408,7 +1428,7 @@ namespace AutoEDM.Electrode
                     if (TryEdgeId(e, out id) && !seenIds.Add(id)) continue;
 
                     double[] mn, mx;
-                    if (!FaceGeometry.TryGetRangeMm(e, out mn, out mx)) { scan.NoRange++; continue; }
+                    if (!FaceGeometry.TryGetExactRangeMm(e, out mn, out mx)) { scan.NoRange++; continue; }
 
                     var oe = new OpenEdge
                     {
@@ -1559,7 +1579,7 @@ namespace AutoEDM.Electrode
                 for (int j = 1; j <= fn; j++)
                 {
                     object f; try { f = faces.Item(j); } catch { continue; }
-                    if (FaceGeometry.TryGetRangeMm(f, out double[] mn, out double[] mx))
+                    if (FaceGeometry.TryGetExactRangeMm(f, out double[] mn, out double[] mx))
                         best = wantMax ? Math.Max(best, mx[2]) : Math.Min(best, mn[2]);
                 }
             }
@@ -1645,7 +1665,7 @@ namespace AutoEDM.Electrode
                 for (int i = 1; i <= n; i++)
                 {
                     object f; try { f = planar.Item(i); } catch { continue; }
-                    if (!FaceGeometry.TryGetRangeMm(f, out double[] mn, out double[] mx)) continue;
+                    if (!FaceGeometry.TryGetExactRangeMm(f, out double[] mn, out double[] mx)) continue;
                     if (Math.Abs(mx[2] - mn[2]) > 0.01) continue; // face não-horizontal
                     double z = wantTop ? mx[2] : mn[2];
                     if (wantTop ? z > bestZ : z < bestZ) { bestZ = z; best = f; zmm = z; }
@@ -1675,7 +1695,7 @@ namespace AutoEDM.Electrode
                 for (int i = 1; i <= n; i++)
                 {
                     object f; try { f = all.Item(i); } catch { continue; }
-                    if (!FaceGeometry.TryGetRangeMm(f, out double[] mn, out double[] mx)) continue;
+                    if (!FaceGeometry.TryGetExactRangeMm(f, out double[] mn, out double[] mx)) continue;
                     if (mx[2] <= zMaxMm + tolMm) faces.Add(f);
                 }
             }

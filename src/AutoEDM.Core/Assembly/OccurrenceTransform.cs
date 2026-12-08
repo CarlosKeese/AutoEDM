@@ -234,6 +234,13 @@ namespace AutoEDM.Assembly
                 "identidade construída, não lida do Solid Edge");
 
         /// <summary>
+        /// Pose montada a partir da rotação (linha-a-linha, <c>p' = R · p</c>) e da translação em metros,
+        /// para escrever no layout já detectado da montagem.
+        /// </summary>
+        public static OccurrenceTransform FromRotation(double[] r, double[] tM, MatrixLayout layout) =>
+            new OccurrenceTransform((double[])r.Clone(), (double[])tM.Clone(), layout, "pose construída pelo AutoEDM");
+
+        /// <summary>
         /// Interpreta os 16 doubles do <c>GetMatrix</c>.
         ///
         /// <paramref name="knownOriginM"/> é a origem lida por <c>GetTransform</c> — que já é

@@ -34,6 +34,30 @@ namespace AutoEDM.Tools.DrawingProbe
                 string sheetName = args.Where(a => a.StartsWith("--chapa=", StringComparison.OrdinalIgnoreCase))
                                        .Select(a => a.Substring(8)).FirstOrDefault();
                 if (sheetName != null) return RunSheet(app, sheetName, args);
+                // --plano-edm=CAMINHO.par [--lado=PlusZ|MinusZ|PlusX|MinusX|PlusY|MinusY]: o botão "Novo plano EDM"
+                // de fora (use uma cópia numa pasta de teste com "02 - PROCESSO": a montagem é criada e salva)
+                string edmPart = args.Where(a => a.StartsWith("--plano-edm=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(12)).FirstOrDefault();
+                if (edmPart != null)
+                {
+                    string side = args.Where(a => a.StartsWith("--lado=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(7)).FirstOrDefault() ?? "PlusZ";
+                    AutoEDM.Mold.EdmUp up = (AutoEDM.Mold.EdmUp)Enum.Parse(typeof(AutoEDM.Mold.EdmUp), side, true);
+                    AutoEDM.Mold.EdmPlan edmPlan = AutoEDM.Mold.EdmPlanBuilder.Plan(edmPart);
+                    if (!edmPlan.Ready) { Console.WriteLine("Plano: " + edmPlan.Error); return 1; }
+                    var notes = new System.Collections.Generic.List<string>();
+                    bool ok2 = AutoEDM.Mold.EdmPlanBuilder.Build((object)app, edmPlan, up, out string err, notes);
+                    Console.WriteLine($"{(ok2 ? "OK" : "FALHOU: " + err)} — {edmPlan.AssemblyPath}");
+                    foreach (string n in notes) Console.WriteLine("  " + n);
+                    if (ok2)
+                    {
+                        dynamic asm = app.ActiveDocument;
+                        dynamic occ = asm.Occurrences.Item(1);
+                        double x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0;
+                        occ.Range(out x0, out y0, out z0, out x1, out y1, out z1);
+                        Console.WriteLine($"  ocorrência na montagem: min ({x0 * 1000:0.###}, {y0 * 1000:0.###}, {z0 * 1000:0.###}) max ({x1 * 1000:0.###}, {y1 * 1000:0.###}, {z1 * 1000:0.###}) mm");
+                        Console.WriteLine($"  relações: {(int)asm.Relations3d.Count}");
+                    }
+                    return ok2 ? 0 : 2;
+                }
                 if (args.Any(a => a.Equals("--teste-furo", StringComparison.OrdinalIgnoreCase))) return HoleDimTest(app);
                 if (args.Any(a => a.Equals("--layout", StringComparison.OrdinalIgnoreCase))) return Layout(app);
                 if (args.Any(a => a.Equals("--vistas", StringComparison.OrdinalIgnoreCase)))

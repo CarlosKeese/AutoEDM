@@ -105,6 +105,12 @@ namespace AutoEDM.Model
         /// </summary>
         public string Material { get; set; } = "Cobre";
 
+        /// <summary>Material da biblioteca da SE gravado na peça do eletrodo (vazio = não aplica).</summary>
+        public string SeMaterial { get; set; } = "COBRE ELETROLITICO Cu-ETP";
+
+        /// <summary>Biblioteca de <see cref="SeMaterial"/>.</summary>
+        public string SeMaterialLibrary { get; set; } = "Panflight Materials";
+
         /// <summary>Optional template .par used as the base for the electrode document.</summary>
         public string TemplatePath { get; set; }
 

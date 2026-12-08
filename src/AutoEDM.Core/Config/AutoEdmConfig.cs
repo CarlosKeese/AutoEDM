@@ -40,6 +40,10 @@ namespace AutoEDM.Config
     {
         public string ElectrodeNamePrefix { get; set; } = "ELD";
         public string Material { get; set; } = "Cobre";
+        /// <summary>Material da biblioteca da SE aplicado à peça do eletrodo manual (Carlos, 2026-12-08: o do EE05 do 15428.100).</summary>
+        public string ElectrodeSeMaterial { get; set; } = "COBRE ELETROLITICO Cu-ETP";
+        /// <summary>Biblioteca de materiais de <see cref="ElectrodeSeMaterial"/>.</summary>
+        public string ElectrodeSeMaterialLibrary { get; set; } = "Panflight Materials";
         public int ColorTolerance { get; set; } = 8;
         public double DetailGapMm { get; set; } = 1.0;
         public double HolderHeightMm { get; set; } = 15.0;
@@ -144,6 +148,8 @@ namespace AutoEDM.Config
         {
             ElectrodeName = ElectrodeNamePrefix,
             Material = Material,
+            SeMaterial = ElectrodeSeMaterial,
+            SeMaterialLibrary = ElectrodeSeMaterialLibrary,
             ColorTolerance = ColorTolerance,
             DetailGapMm = DetailGapMm,
             HolderHeight = HolderHeightMm,

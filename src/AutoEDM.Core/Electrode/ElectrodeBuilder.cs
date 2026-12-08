@@ -611,7 +611,7 @@ namespace AutoEDM.Electrode
             // Ponto já na montagem e pose identidade: CreateAndPlaceElectrode leva o ponto por ela
             // (fica igual) e escreve a matriz com rotação identidade.
             result.Created = CreateAndPlaceElectrode(app, asmDoc, folder, e, 0, 0, 0, 0, detectedRa, assemblyAxes,
-                                                     burnSources, burnCopy);
+                                                     burnSources, burnCopy, p.SeMaterial, p.SeMaterialLibrary);
             result.BurnCopy = burnCopy;
             result.Path = System.IO.Path.Combine(folder, $"{electrodeName}.par");
             result.Message = result.Created
@@ -878,10 +878,27 @@ namespace AutoEDM.Electrode
         /// PutTransform (origem = centro XY + fundo Z da região; rotação Z da cavidade) —
         /// "tocando o fundo da região a erodir".
         /// </summary>
+        /// <summary>
+        /// <c>MatTable.ApplyMaterialToDoc(doc, material, biblioteca)</c> — o <c>ApplyMaterial</c> sem biblioteca
+        /// recusa material de biblioteca que não é a atual (301.01, 2026-11-13). Conferido numa peça nova em
+        /// 2026-12-08: grava Material, Estilo de Face (Orange), Agrupamento e NomeBiblioteca. Nunca lança.
+        /// </summary>
+        private static void ApplySeMaterial(dynamic app, dynamic partDoc, string material, string library, int index)
+        {
+            try
+            {
+                dynamic mt = app.GetMaterialTable();
+                mt.ApplyMaterialToDoc(partDoc, material, string.IsNullOrWhiteSpace(library) ? "" : library);
+                Log.Info($"Eletrodo {index}: material '{material}' ({library}) aplicado.");
+            }
+            catch (Exception ex) { Log.Warn($"Eletrodo {index}: material '{material}' ({library}) não aplicado — {ex.GetBaseException().Message}"); }
+        }
+
         private bool CreateAndPlaceElectrode(dynamic app, dynamic asmDoc, string folder,
             Selection.ProposedElectrode e, double occXmm, double occYmm, double occZmm, double occAz,
             double? detectedRa = null, OccurrenceTransform pose = null,
-            IList<BurnSource> burnSources = null, BurnCopyResult burnCopy = null)
+            IList<BurnSource> burnSources = null, BurnCopyResult burnCopy = null,
+            string seMaterial = null, string seMaterialLibrary = null)
         {
             dynamic partDoc = null;
             try
@@ -936,6 +953,9 @@ namespace AutoEDM.Electrode
 
                 partDoc = HouseTemplates.Add((object)app, HouseDocumentKind.Part);
                 if (detectedRa.HasValue) RaVariableStore.TryWrite(partDoc, detectedRa.Value);
+                // Material do eletrodo (Carlos, 2026-12-08) ANTES de copiar a queima: o material troca o estilo
+                // de face da peça, e a cópia repinta as faces de queima com a cor do Ra logo em seguida.
+                if (!string.IsNullOrWhiteSpace(seMaterial)) ApplySeMaterial(app, partDoc, seMaterial, seMaterialLibrary, e.Index);
 
                 // A queima entra AGORA, com a peça ainda aberta e sem vínculo de montagem — a rota
                 // não precisa de edição em contexto (docs/INTER-PART.md §8). SÍNCRONO: é o ambiente

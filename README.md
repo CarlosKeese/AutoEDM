@@ -90,6 +90,7 @@ A aba **AutoEDM** tem sete grupos. A coluna **Ambiente** é levada a sério: cad
 
 | Comando | Ambiente | O que faz |
 |---|---|---|
+| **Novo plano EDM** | qualquer | Com a **peça** aberta (ou selecionada na montagem do molde), escolha o lado que fica para cima (±X/±Y/±Z; a face plana selecionada marca o lado). Cria `02 - PROCESSO\<código>\<código>_EDM\<código>_EDM.asm` com a subpasta `Eletrodos`: a peça entra aterrada, topo no plano XY (Z = 0), origem no centro do bloco. Código = nome da peça sem `_CDU`/`_CDT`. Montagem que já existe é só aberta. |
 | **Analisar (Z)** | qualquer | Lê a peça **sem alterar nada** e propõe quantos eletrodos existem, por nível de profundidade, com a posição de cada um. Junto, faz a [análise de usinabilidade](#análise-de-usinabilidade): o que a sua ferramentaria não consegue produzir e por isso exige erosão. **Selecione a peça a analisar** antes de clicar — sem seleção ele mira pela cor de queima, e o eletrodo também tem faces pintadas. |
 | **Criar eletrodos** | qualquer | Em PEÇA cria a montagem de erosão `<código>_EDM.asm` (origem na face de fechamento e no centro da peça). Acha a queima — rosa "17 - EROS. CAVIDADES" (Ra 1,6) e cores de Ra; o roxo "16" é usinado —, separa por faces vizinhas, une o que cabe num perfil de cobre e mostra o plano; confirmado, constrói cada eletrodo INTEIRO como sólido (negativo da peça dentro da pegada) com faixa, bloco e fixação, e lista o que a fresa não faz (com o GAP), com a posição na montagem. Com faces selecionadas, faz um eletrodo só com elas. Não salva a montagem. |
 | **Criar eletrodo (manual)** | qualquer | Um clique por eletrodo: selecione a(s) face(s) do fundo do bolsão a erodir e ele cria **um** eletrodo, centrado em XY e no Z mais fundo das faces, **já com essas faces copiadas para dentro** (superfície "Queima", na cor de origem, sem vínculo com a cavidade, sem editar em contexto). Identifica o Ra pela cor e grava numa variável da peça. |
@@ -314,6 +315,8 @@ Na primeira execução o add-in grava `%LOCALAPPDATA%\AutoEDM\config.json` com o
 {
   "ElectrodeNamePrefix": "ELD",
   "Material": "Cobre",
+  "ElectrodeSeMaterial": "COBRE ELETROLITICO Cu-ETP",
+  "ElectrodeSeMaterialLibrary": "Panflight Materials",
   "ColorTolerance": 8,
   "DetailGapMm": 1.0,
   "HolderHeightMm": 15.0,
@@ -328,6 +331,7 @@ Na primeira execução o add-in grava `%LOCALAPPDATA%\AutoEDM\config.json` com o
 |---|---|
 | `ElectrodeNamePrefix` | Prefixo do nome das peças de eletrodo. |
 | `Material` | Material gravado na ficha (cobre, grafite…). |
+| `ElectrodeSeMaterial` / `ElectrodeSeMaterialLibrary` | Material (e biblioteca de materiais da SE) gravado na peça nova do **Criar eletrodo (manual)**. Vazio = não aplica. |
 | `ColorTolerance` | Tolerância RGB (0–255) ao casar a cor da face com uma entrada da paleta de Ra. |
 | `DetailGapMm` | Distância máxima entre faces para elas contarem como o **mesmo** detalhe na segmentação. |
 | `HolderHeightMm` / `HolderBaseClearanceMm` | Altura do bloco da base e a folga sob ele. |
@@ -526,6 +530,7 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 | Aplicar GAP (offset + cor + nome da feature) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
 | Duplicar eletrodo p/ o próximo Ra | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
 | Eletrodo de interpolação (perfil pela normal, Ø final, revolução) | ✅ validado no SE (confirmado pelo Carlos em 2026-11-30) |
+| Novo plano EDM (peça na montagem `<código>_EDM`, topo em Z = 0, centro do bloco na origem) | 🔶 rodado pela sonda numa pasta de teste (+Z e +X, montagem existente só aberta, 2026-12-08); falta clicar o botão |
 | Copiar superfícies (Inter-Part Copy) | ✅ pela rota do arquivo (`CopyConstructions`), no Criar eletrodo (manual) — validado no SE (confirmado pelo Carlos em 2026-11-30); a cópia direta (`CopySurfaces.Add`) dá E_FAIL mesmo em edição em contexto (medido em 2026-11-30) |
 | Rosca física no furo M6 | 🚧 sonda de diagnóstico pronta; receita definitiva em aberto |
 | Ponte MCP (Claude Code dirige a Solid Edge) | ✅ **validada no SE em 2026-09-18** — 1º run com o CAD aberto: leitura, planos, árvore e modelagem por primitivas sobre COM real. **2026-11-10:** ferramentas de autonomia (captura de tela, documentos, seleção, leitura e chamada livres da API COM) testadas contra o SE vivo; falta o 1º run pela ponte |

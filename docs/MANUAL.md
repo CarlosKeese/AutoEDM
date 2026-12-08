@@ -521,6 +521,7 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 
 | id | Rótulo | Grupo | Documento | Ambiente |
 |---|---|---|---|---|
+| 39 | Novo plano EDM | Eletrodos | peça (salva), ou montagem com a peça selecionada | qualquer |
 | 3 | Analisar (Z) | Eletrodos | montagem | qualquer |
 | 1 | Criar eletrodos | Eletrodos | montagem | qualquer |
 | 10 | Criar eletrodo (manual) | Eletrodos | montagem | qualquer |
@@ -583,6 +584,11 @@ Cria uma peça `.par` por eletrodo proposto e a posiciona na montagem. Exige **c
 ### Criar eletrodo (manual) — id 10
 Mesmo pipeline, mas o candidato vem do bounding box das **faces escolhidas à mão**. Tenta identificar o Ra pela cor e grava na peça.
 
+**Material (2026-12-08).** Logo depois de criar a peça nova (antes da cópia das superfícies, para as cores de Ra
+repintadas ficarem), aplica o material do Solid Edge por `GetMaterialTable().ApplyMaterialToDoc(doc, material, biblioteca)`:
+padrão "COBRE ELETROLITICO Cu-ETP" da biblioteca "Panflight Materials" (chaves `ElectrodeSeMaterial` /
+`ElectrodeSeMaterialLibrary`; material vazio desliga). Falha só gera aviso no log. O eletrodo de interpolação (id 33) não aplica.
+
 Desde 2026-09-24 o botão **não exige pré-seleção**: abre a janela modeless `ManualElectrodeForm`, que assume o mouse da SE (`SePicker`, filtro de FACE). Cada clique no modelo soma uma face; clicar de novo na mesma face a retira (identidade = ocorrência + `Face.ID`). "Criar eletrodo" chama `ElectrodeBuilder.CreateElectrodeFromFaces`, limpa a lista e recomeça a coleta para o próximo eletrodo. O que já estava selecionado ao abrir entra na lista, e "Usar seleção" é o modo reserva quando a SE não deixa assumir o mouse. **A face escolhida é a primeira À VISTA, decidida pelo AutoEDM**: a localização da SE dentro do comando não respeita profundidade (peça de trás ganhava) e o SmartLocate não entrega geometria. Por isso cada clique monta o raio de visão (câmera da janela + ponto sob o cursor, convertido do PIXEL pela vista — `DrawHwnd` + `View.TransformDCToModel`; o (x, y, z) do evento `MouseClick` não está sob o cursor) e `VisibleFacePicker` acha o primeiro impacto entre as ocorrências de peça visíveis do 1º nível (`Body.FacesByRay` + malha da face); a face que a SE localizou só vale se o raio falhar (submontagem, por exemplo). A ferramenta MCP `se_criar_eletrodo_manual` continua lendo o `SelectSet` (`CreateElectrodeFromSelection`, casca sobre o mesmo método).
 
 **Eixos da montagem (2026-10-19).** O eletrodo nasce com os eixos da MONTAGEM (rotação identidade). A origem fica no centro XY e no Z mais fundo das faces, medidos na montagem: cada caixa de face é levada pela pose da sua ocorrência. Antes ele herdava a orientação da cavidade (decisão de 2026-09-10) e nascia invertido quando a peça estava virada na montagem (14973.102: Z local → −Z). O "Criar eletrodos" automático ainda herda a orientação.
@@ -614,6 +620,7 @@ Dimensiona e modela o bloco, a faixa de medição e a fixação, sobre as superf
 |---|---|---|
 | **Sobremetal do bloco sobre a pegada** | **+0,5 mm por lado** | `SurfaceBlockBuilder.cs:45` |
 | Espaço topo-da-superfície → base-do-bloco | **0,0 mm** (vão solto atrapalha a união) | `SurfaceBlockBuilder.cs:33` |
+| Onde a faixa apoia | no topo da superfície pela caixa **exata** (`GetExactRange`; o `GetRange` vem folgado: 2,5429 contra 2,5006 no EE03 do 15428.100). Se a borda (rim) está no topo (a ≤ 0,01 mm) e varia até **0,05 mm**, apoia no **ponto mais baixo da borda**: o bloco cobre o rim inteiro, como estender a superfície à mão (EE05: borda 8,1228…8,1409, degrau de 0,018 mm num canto) | `Plan`, `RimZRangeMm` |
 | Altura do bloco | 15,0 mm | `:36` |
 | Faixa de medição | altura **5,0 mm**, margem **0,5 mm/lado**, chanfro de orientação **3,0 mm a 45°** no canto **X+ Y−** | `:59`, `:62`, `:68` |
 | Em blank redondo | o mesmo valor vira a profundidade do **flat**, voltado para **Y−** | `:64-67` |
@@ -646,6 +653,10 @@ A superfície de queima vem da seleção, da **superfície costurada** ou da `Co
 **Costura de consolidação** (superfície + patches): `StitchSurfaces.Add` recebe os **corpos** das superfícies (`Faces[1].Item(1).Body`), não as features. Com features, tipadas pela PIA ou não, dava `E_NOINTERFACE` em toda rodada. O array é `SAFEARRAY(IDispatch)`, montado por `Com/DispatchArray.cs` (interface com o IID do próprio `IDispatch`); assim aceita tipos misturados (costura do usuário + `SurfaceByBoundary`). A costura nova **consome** as entradas: as referências antigas morrem (`0x80010114`) e não podem nem ser passadas numa chamada `dynamic`. O bloco é relido antes de unir.
 
 **União:** `Model.BooleanFeatures.Add` primeiro (hoje dá `E_NOINTERFACE` com o array tipado pela PIA); depois `Model.Attach(Body[], bAdd=true, fpcSide=2)`, que uniu o EE01 (corpo de 14 → 37 faces). O `Attach` não deixa recurso na árvore.
+
+**Depois da união o botão não mexe nas superfícies usadas** (nem exclui, nem esconde). O `Attach` põe o corpo da
+superfície dentro do sólido: excluir a StitchSurface apagou a forma unida, e escondê-la (`Visible = false`) ocultou o
+sólido inteiro (Carlos, 2026-12-08).
 
 ### Aplicar GAP — id 11 (peça, **ordenada**)
 Aplica o offset de faísca **para dentro** nas faces de queima, pinta a cor do Ra e nomeia a feature na árvore como `GAP: {gap} - Ra: {ra}`.
@@ -930,6 +941,25 @@ exceto a chapa (.psm) aberta sozinha e dobrada sem padrão plano, que ganha um (
 Por que não `SaveAsFlatDXFEx`: com canais de profundidade parcial ele exporta uma tira só (301.03: 204 × 133 em
 vez de 204 × 300) ou, do lado inteiro, mistura furo passante e parede de canal nas camadas `UP_FEATURES`/
 `DOWN_FEATURES` e acrescenta linhas de centro — a fresa cortaria o que era para rebaixar.
+
+## 4.5g Novo plano EDM — id 39 (peça, ou montagem com a peça selecionada)
+
+Organiza o início da erosão (Carlos, 2026-12-08): a peça erodida entra numa montagem nova na pasta de processo do
+item, no lugar certo e na pose de trabalho. Código: `Mold/EdmPlanBuilder.cs` (regras puras + COM, testes em
+`EdmPlanTests`), janela `UI/EdmPlanForm.cs`. Exemplo real da organização: `MD-15428 - PROCESSOl28.204l28.204_EDM`.
+
+| Passo | Regra / valor | Onde |
+|---|---|---|
+| Peça | peça ativa, ou a ocorrência selecionada na montagem (mesma leitura do Desenho de processo); precisa estar salva — a montagem usa o arquivo | `ProcessDrawingBuilder.ResolveSource` |
+| Pasta | primeira `02 - PROCESSO` subindo da pasta da peça; `<código>\<código>_EDM\<código>_EDM.asm` + subpasta `Eletrodos`; código = nome sem `_CDU`/`_CDT`/`_WP` | `EdmPlanBuilder.Plan`, `CodeOf` |
+| Já existe | só abre a montagem, sem mudar nada (decisão do Carlos) | `Build` |
+| Lado de cima | janela com ±X/±Y/±Z, +Z marcado; face plana selecionada na PEÇA ativa marca o eixo mais próximo da normal (até ~8°) | `EdmPlanForm`, `SuggestFromSelection`, `FromNormal` |
+| Pose | rotação própria que leva o lado escolhido a +Z; translação põe o centro XY da caixa do corpo na origem e o topo em Z = 0 | `Rotation`, `Translation` |
+| Matriz | layout do `PutMatrix` detectado ao vivo: `PutOrigin` com valor conhecido, `GetMatrix` + `GetTransform`, vale a arrumação que bate (medido: translação em [12,13,14]); depois relê e confere | `Build`, `OccurrenceTransform.FromMatrix` |
+| Fixação | `Relations3d.AddGround` na peça; a montagem é salva e fica aberta | `Build` |
+
+Medido pela sonda (`DrawingProbe --plano-edm=<par> --lado=PlusX`) numa pasta de teste: placa 788 × 338 × 1,5 com +Z → caixa
+(−394…394, −169…169, −1,5…0); com +X → (−0,75…0,75, −169…169, −788…0); 1 relação (aterramento).
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 
