@@ -63,9 +63,11 @@ namespace AutoEDM.AddIn.UI
             _qty = new NumericUpDown { Left = 108, Top = 312, Width = 70, Minimum = 1, Maximum = 9999, Value = 1 };
             Controls.Add(_qty);
 
-            _turned.Checked = isPart && !isSheetMetal && !looksFlat;
-            _sheet.Checked = isSheetMetal && !looksFlat;
-            _plate.Checked = looksFlat;
+            // Torno vem marcado em toda peça (Carlos, 2026-12-08: um disco como o 14862.100 parecia chapa plana);
+            // chapa (.psm ou com padrão plano) fica com Chaparia/Chapa plana
+            _turned.Checked = isPart && !isSheetMetal;
+            _sheet.Checked = !_turned.Checked && isSheetMetal && !looksFlat;
+            _plate.Checked = !_turned.Checked && !_sheet.Checked && looksFlat;
             if (!_turned.Checked && !_sheet.Checked && !_plate.Checked) _turned.Checked = isPart;
 
             void Sync(object s, EventArgs e) => _qty.Enabled = !_turned.Checked && !_cdt.Checked;

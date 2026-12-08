@@ -16,25 +16,35 @@ namespace AutoEDM.Drawing
         private const double Eps = 0.01;
         private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
 
-        /// <summary>Faces planas da peça, da ponta oposta à cabeça para a cabeça (a ordem da lista na janela).</summary>
+        /// <summary>
+        /// Faces planas da peça na ordem da lista da janela (Carlos, 2026-12-08): as mais REMOTAS primeiro — as duas
+        /// pontas, depois os ressaltos da ponta para o meio —, sempre com o lado de MENOR Ø na frente; na mesma
+        /// altura, a face maior antes.
+        /// </summary>
         public static List<RevolvedFace> Candidates(TurnedProfile p)
         {
-            bool headAtMax = TurnedDrawingBuilder.HeadAtMaxZ(p);
-            IEnumerable<RevolvedFace> planes = p.Faces.Where(f => f.Kind == RevolvedKind.Plane);
-            return (headAtMax ? planes.OrderBy(f => f.Z0) : planes.OrderByDescending(f => f.Z0))
-                .ThenByDescending(f => f.R1).ToList();
+            var planes = p.Faces.Where(f => f.Kind == RevolvedKind.Plane).ToList();
+            int small = SmallSide(p, planes);
+            double half = (p.ZMax - p.ZMin) / 2, mid = (p.ZMin + p.ZMax) / 2;
+            return planes.OrderBy(f => Math.Round(half - Math.Abs(f.Z0 - mid), 2))   // distância à ponta mais perto
+                         .ThenBy(f => Math.Sign(f.Z0 - mid) == small ? 0 : 1)
+                         .ThenByDescending(f => f.R1).ToList();
         }
 
         /// <summary>
-        /// Sem escolha: a ponta oposta à cabeça (a maior face nela) — o mesmo desenho de antes, com a
-        /// cabeça à esquerda e as cotas partindo da ponta da direita. Null = peça sem face plana.
+        /// Lado (+1 = Z máximo) de menor Ø: o da maior face plana em cada ponta (o chanfro de 0,5 do 14862.100 já
+        /// decide). Empate: a ponta oposta à cabeça.
         /// </summary>
-        public static RevolvedFace Default(TurnedProfile p)
+        private static int SmallSide(TurnedProfile p, List<RevolvedFace> planes)
         {
-            double tip = TurnedDrawingBuilder.HeadAtMaxZ(p) ? p.ZMin : p.ZMax;
-            return Candidates(p).Where(f => Math.Abs(f.Z0 - tip) < Eps).OrderByDescending(f => f.R1).FirstOrDefault()
-                ?? Candidates(p).FirstOrDefault();
+            double atMin = planes.Where(f => Math.Abs(f.Z0 - p.ZMin) < Eps).Select(f => f.R1).DefaultIfEmpty(double.MaxValue).Max();
+            double atMax = planes.Where(f => Math.Abs(f.Z0 - p.ZMax) < Eps).Select(f => f.R1).DefaultIfEmpty(double.MaxValue).Max();
+            if (Math.Abs(atMin - atMax) > 0.001) return atMin < atMax ? -1 : +1;
+            return TurnedDrawingBuilder.HeadAtMaxZ(p) ? -1 : +1;
         }
+
+        /// <summary>Sem escolha: a 1ª da lista (a ponta do lado de menor Ø, a maior face nela). Null = peça sem face plana.</summary>
+        public static RevolvedFace Default(TurnedProfile p) => Candidates(p).FirstOrDefault();
 
         /// <summary>A face plana de <paramref name="id"/>; null se não for uma das candidatas.</summary>
         public static RevolvedFace Find(TurnedProfile p, int id) =>
@@ -56,7 +66,8 @@ namespace AutoEDM.Drawing
         /// <summary>Texto da face para a lista: onde está, o anel que ela forma e a cor.</summary>
         public static string Describe(TurnedProfile p, RevolvedFace f)
         {
-            bool headAtMax = TurnedDrawingBuilder.HeadAtMaxZ(p);
+            // "cabeça" = o lado de Ø maior, pelo mesmo critério da ordem da lista
+            bool headAtMax = SmallSide(p, p.Faces.Where(x => x.Kind == RevolvedKind.Plane).ToList()) < 0;
             double headEnd = headAtMax ? p.ZMax : p.ZMin, tipEnd = headAtMax ? p.ZMin : p.ZMax;
             string where;
             if (Math.Abs(f.Z0 - tipEnd) < Eps) where = "Ponta oposta à cabeça";

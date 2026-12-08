@@ -227,10 +227,22 @@ namespace AutoEDM.Core.Tests
         // ------------------------------------------------------------------ face zero (Des. 2D Torno)
 
         [Fact]
-        public void ZeroFace_Candidates_AreThePlanes_FromTheTipToTheHead()
+        public void ZeroFace_Candidates_EndsFirst_SmallSideAhead_ThenShouldersFromTheEnds()
         {
-            // A cabeça (Ø32,2) está no Z máximo: a lista começa pela ponta oposta.
-            Assert.Equal(new[] { 410, 1167, 942, 64, 105, 102 }, TurnedZeroFace.Candidates(Cdt()).Select(f => f.Id).ToArray());
+            // pontas (410 de Ø16,2 antes da 102 de Ø31,4), depois os ressaltos do mais perto de uma ponta ao do meio
+            Assert.Equal(new[] { 410, 102, 105, 64, 1167, 942 }, TurnedZeroFace.Candidates(Cdt()).Select(f => f.Id).ToArray());
+        }
+
+        [Fact]
+        public void ZeroFace_SameDiameterEnds_TheChamferedEndComesFirst()
+        {
+            // 14862.100: Ø52 nas duas pontas, chanfro 0,5 na de Z=14 → a face dela tem Ø51 e vai à frente
+            var p = new TurnedProfile();
+            p.Faces.Add(Plane(1, 0, 0, 26));
+            p.Faces.Add(Plane(17, 14, 0, 25.5));
+            p.Faces.Add(Plane(9, 6.84, 0, 2.2));
+            Assert.Equal(new[] { 17, 1, 9 }, TurnedZeroFace.Candidates(p).Select(f => f.Id).ToArray());
+            Assert.Equal(17, TurnedZeroFace.Default(p).Id);
         }
 
         [Fact]

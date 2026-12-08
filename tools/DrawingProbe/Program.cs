@@ -108,6 +108,11 @@ namespace AutoEDM.Tools.DrawingProbe
                 TurnedDimensionPlan plan = TurnedDimensionPlan.Build(profile);
                 Console.WriteLine();
                 Console.WriteLine(TurnedPlanFormatter.Describe(profile, plan));
+                // a lista da janela de face zero, na ordem em que aparece (a 1ª vem marcada)
+                Console.WriteLine();
+                Console.WriteLine("Faces zero (ordem da janela):");
+                foreach (RevolvedFace f in TurnedZeroFace.Candidates(profile))
+                    Console.WriteLine("  • " + TurnedZeroFace.Describe(profile, f));
 
                 if (!generate) return 0;
 
