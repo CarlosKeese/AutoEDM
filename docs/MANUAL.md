@@ -422,7 +422,7 @@ Cada primitiva (`kind` e `heightMm` obrigatórios): `kind` `"caixa"`/`"cilindro"
 
 **`se_wedm_programa`** — o mesmo que `se_wedm_programa_plano`, e grava `{peça}_wedm.cutNN_autoedm.ISO` ao lado do `.par` da peça de corte (substitui se existir). **Escreve em disco, não altera o modelo.**
 
-**`se_dxf_cnc`** — o botão DXF CNC (seção 4.5f). Peça/chapa ativa, ou montagem com ocorrências selecionadas. Grava um `.dxf` por chapa em `CORTES CNC` ao lado do documento. **Escreve em disco, não altera o modelo.**
+**`se_dxf_cnc`** — o botão DXF de corte (seção 4.5f). Peça/chapa ativa, ou montagem com ocorrências selecionadas. Argumento opcional `processo` (`cnc`, `laser`, `plasma`, `oxicorte`; omitido = o sugerido pelo material e espessura). Grava um `.dxf` por chapa na pasta do processo (`CORTES CNC`, `CORTES LASER`…) ao lado do documento. **Escreve em disco; só altera o modelo quando a chapa (.psm) aberta não tem padrão plano (cria um, sem salvar).**
 
 ### 2.3.1 Os botões da ribbon e a troca de ambiente
 
@@ -439,7 +439,7 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 | `se_ficha` | Ficha (spec-sheet) | montagem | arquivos | — |
 | `se_desenho_dobra` | Des. 2D › Chaparia | chapa (`.psm` ou `.par` com recursos de chapa) salva | sim (desenho novo; padrão plano se faltar; título/Nº da peça) | `quantidade` |
 | `se_desenho_chapa` | Des. 2D › Chapa plana | peça/chapa plana salva | sim (desenho novo; título/Nº da peça) | `quantidade` |
-| `se_dxf_cnc` | DXF CNC | peça/chapa salva, ou montagem salva + ocorrências | arquivos | — |
+| `se_dxf_cnc` | DXF de corte | peça/chapa salva, ou montagem salva + ocorrências | arquivos | — |
 | `se_criar_base` | Criar Base | peça **síncrona** | sim | `apenasPlanejar`, `material`, `blank` (nº da lista), `afastamentoMm`, `alturaMm`, `fixacao`, `faixa` |
 | `se_unir_superficies` | Unir superfícies | peça **síncrona** | sim | — |
 | `se_aplicar_gap` | Aplicar GAP | peça **ordenada** | sim | `ra` — omitido = o Ra gravado na peça |
@@ -542,7 +542,7 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 | 37 | Programa CUT 20 | WEDM | peça de corte, ou montagem WEDM | qualquer |
 | 38 | Simular programa | WEDM | qualquer (nem precisa de documento) | qualquer |
 | 30 | Des. 2D | Desenho | peça ou chapa | qualquer |
-| 36 | DXF CNC | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
+| 36 | DXF de corte | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
 | 28 | Malha → sólido | Eng. Reversa | peça (com corpo de malha) | qualquer — cria peça nova **ordenada** |
 | 19 / 21 / 22 / 23 / 20 | Ligar ponte / Status / Liberar escrita / Somente leitura / Desligar | MCP | — | — |
 
@@ -897,11 +897,23 @@ Chapa dobrada modelada como peça comum (`.par`, sem recurso de chapa) não plan
 
 **Chapa plana** — `Drawing/PlateDrawingBuilder.cs` (regras em `PlateDrawingRules`): mesma leitura do DXF CNC (`PlateCncDxfExporter.Analyze`); vista principal deitada no canto sup. esquerdo com o mesmo `SheetDimPlan` da planificada (recortes, furos, comprimento, largura), escala pela fileira de cotas (`ChooseScale` com fileiras: 62 % × 58 % da folha); vista da espessura embaixo; isométrica embaixo à direita e NOTAS no canto inferior esquerdo (mesmo arranjo da Chaparia); NOTAS com material, quantidade, nome do arquivo de corte, furos e canais. Contorno sem borda reta (disco) cai nas cotas totais pelos extremos. Gerado pela sonda no TAMPA DO TANQUE (2026-12-07: 12 cotas conferidas); falta o clique no botão.
 
-## 4.5f DXF CNC — id 36 (peça, chapa ou montagem)
+## 4.5f DXF de corte — id 36 (peça, chapa ou montagem)
 
-DXF de corte para fresadora de chapa plástica com canais de encaixe — trazido da revisão PVC/PC do SaltSpray
-(2026-11-24), onde gerou os 29 arquivos de `4- CORTES CNC`. Código: `Drawing/PlateCncDxfExporter.cs` (COM) e
-`Drawing/PlateCncDxf.cs` (regras puras, cobertas por `PlateCncDxfTests`). Só lê o modelo. Botão validado no SE em 2026-11-30.
+DXF de corte de chapa. Nasceu para a fresadora de chapa plástica com canais de encaixe — trazido da revisão PVC/PC do
+SaltSpray (2026-11-24), onde gerou os 29 arquivos de `4- CORTES CNC`; botão validado no SE em 2026-11-30. Desde
+2026-12-08 serve a qualquer processo (pedido do Carlos): fresadora CNC, laser, plasma ou oxicorte, e chapa dobrada
+pela planificada. Código: `Drawing/PlateCncDxfExporter.cs` (COM), `Drawing/PlateCncDxf.cs` e `Drawing/CutProcess.cs`
+(regras puras, cobertas por `PlateCncDxfTests` e `CutProcessTests`); janela `UI/CutProcessForm.cs`. Só lê o modelo,
+exceto a chapa (.psm) aberta sozinha e dobrada sem padrão plano, que ganha um (fica alterada, sem salvar).
+
+| Processo | Regra / valor | Onde |
+|---|---|---|
+| Sugerido na janela | plástico → CNC; aço carbono (e material desconhecido) até 12,7 mm → laser, até 25,4 → plasma, acima → oxicorte; inox/alumínio/cobre até 12 → laser, acima → plasma. Material e espessura da peça ativa ou da 1ª ocorrência selecionada (espessura = menor lado da planificada, se houver) | `CutProcessRules.Suggest`, `PlateCncDxfExporter.Peek` |
+| Pasta | `CORTES CNC`, `CORTES LASER`, `CORTES PLASMA`, `CORTES OXICORTE` ao lado do documento; nome do arquivo igual | `CutProcessRules.FolderName` |
+| Furo mínimo (térmicos) | laser = espessura (≥ 1 mm), plasma = 1,5 × espessura (≥ 5 mm), oxicorte = 2 × espessura (≥ 10 mm). Círculo de `CORTE` menor que isso (e que não é o contorno da peça) vira cruz do tamanho do furo na camada `FURAR`, para furar depois | `CutProcessRules.MinHoleMm`, `Apply` |
+| Canal (térmicos) | `CANAL_*` sai do arquivo e o resumo lista as camadas ignoradas | `CutProcessRules.Apply` |
+| Avisos de material | PVC no térmico (solta cloro); oxicorte em inox/alumínio; aço na fresadora | `CutProcessRules.MaterialWarning` |
+| Chapa dobrada | peça com padrão plano é lida pelo corpo da planificada (`FlatPatternModels.Item(1).Body`); padrão desatualizado (`IsUpToDate` falso) = pulada com aviso. Zona de dobra = face do lado visto cuja área fica entre a da face interna (r) e a da externa (r + e) de uma dobra do dobrado (faces cilíndricas parciais, ≥ 4 arestas, pareadas por raio r / r+e e razão de áreas r/(r+e)); a linha de centro (meio das duas retas que ela divide com as abas) vai para `DOBRA`. Aresta dividida por duas faces coplanares não é corte. Medido no BASE.par: dobras R2/R5 com 527,8/1319,5 mm² e faixa de 789; R1/R4 com 263,9/1055,6 e faixa de 525,1 | `Analyze`, `CutProcessRules.PairBends`, `IsBendZone`, `BendCenterLine` |
 
 | Passo | Regra / valor | Onde |
 |---|---|---|
@@ -912,7 +924,7 @@ DXF de corte para fresadora de chapa plástica com canais de encaixe — trazido
 | Contorno | todos os laços da face **inteira**, a do lado oposto aos canais — do lado dos canais a face sai partida em tiras quando o canal atravessa a peça | `Analyze` |
 | Vista | pelo lado dos canais (maioria); x = maior lado, y = normal × x; origem no canto mínimo | `Entities` |
 | Entidades | reta = LINE; 3 amostras sobre um círculo = ARC (anti-horário) ou CIRCLE; senão polilinha de 24 segmentos | `PlateCncDxf.FromSamples` |
-| Arquivo | R12 (AC1009), mm; camadas `CORTE` e `CANAL_PROF_<d>MM` (`CANAL_VERSO_PROF_` para canal do outro lado); nome `código - MATERIAL - esp mm - N pc.dxf`, `PC` → `POLICARBONATO`; pasta `CORTES CNC` ao lado do documento ativo | `PlateCncDxf.Write`, `FileName` |
+| Arquivo | R12 (AC1009), mm; camadas `CORTE`, `CANAL_PROF_<d>MM` (`CANAL_VERSO_PROF_` para canal do outro lado), `DOBRA`, `FURAR`; nome `código - MATERIAL - esp mm - N pc.dxf`, `PC` → `POLICARBONATO`; pasta do processo ao lado do documento ativo | `PlateCncDxf.Write`, `FileName` |
 | Conferência | contorno do DXF contra a caixa da peça (±0,05 mm); diferença aparece no relatório | `Write` |
 
 Por que não `SaveAsFlatDXFEx`: com canais de profundidade parcial ele exporta uma tira só (301.03: 204 × 133 em

@@ -37,6 +37,14 @@ namespace AutoEDM.Drawing
         public List<PlateCncGroove> Grooves { get; } = new List<PlateCncGroove>();
         /// <summary>Lado de onde a vista olha: o dos canais (+1/-1 no eixo da espessura).</summary>
         public int ViewSide { get; set; } = 1;
+        /// <summary>Lida da planificada (chapa dobrada): o contorno é o do padrão plano.</summary>
+        public bool FromFlatPattern { get; set; }
+        /// <summary>O padrão plano não existia e foi criado (a peça ficou alterada, sem salvar).</summary>
+        public bool FlatPatternCreated { get; set; }
+        /// <summary>Linha de centro de cada zona de dobra da planificada (2 pontos 3D em metros).</summary>
+        public List<List<double[]>> BendLines { get; } = new List<List<double[]>>();
+        /// <summary>(área interna, área externa) mm² de cada dobra do modelo dobrado; null fora da planificada.</summary>
+        public List<double[]> BendAreas { get; set; }
         /// <summary>Preenchido quando a peça não é chapa plana — nada é gravado.</summary>
         public string Issue { get; set; }
     }
@@ -49,6 +57,17 @@ namespace AutoEDM.Drawing
         public int CutEntities { get; set; }
         public int GrooveEntities { get; set; }
         public List<string> GrooveLayers { get; } = new List<string>();
+        public string Material { get; set; }
+        public double ThicknessMm { get; set; }
+        public int BendLines { get; set; }
+        public bool FromFlatPattern { get; set; }
+        public bool FlatPatternCreated { get; set; }
+        /// <summary>Ø dos furos abaixo do mínimo do processo, marcados na camada FURAR.</summary>
+        public List<double> DrillDiameters { get; } = new List<double>();
+        /// <summary>Canais que ficaram fora do arquivo (processo térmico).</summary>
+        public List<string> DroppedGrooveLayers { get; } = new List<string>();
+        /// <summary>Material que não combina com o processo; null se combina.</summary>
+        public string MaterialWarning { get; set; }
         /// <summary>Contorno de corte medido no DXF (mm), conferido contra a caixa da peça.</summary>
         public double OutlineLengthMm { get; set; }
         public double OutlineWidthMm { get; set; }
@@ -60,28 +79,66 @@ namespace AutoEDM.Drawing
         public bool Ok { get; set; }
         public string Message { get; set; }
         public string Folder { get; set; }
+        public CutProcess Process { get; set; }
         public List<PlateCncFile> Files { get; } = new List<PlateCncFile>();
         /// <summary>"código: motivo" das peças que não viraram DXF.</summary>
         public List<string> Skipped { get; } = new List<string>();
     }
 
     /// <summary>
-    /// DXF de corte CNC de chapas plásticas (PVC, policarbonato…) com canais de encaixe — trazido da revisão
-    /// do SaltSpray (2026-11-24), onde gerou os 29 arquivos de "4- CORTES CNC". Só LÊ o modelo e grava .dxf.
+    /// DXF de corte de chapa — nasceu para a fresadora CNC (chapas plásticas com canais de encaixe, revisão do
+    /// SaltSpray, 2026-11-24) e desde 2026-12-08 serve a qualquer processo (<see cref="CutProcess"/>): chapa
+    /// plana ou dobrada (pela planificada, com as linhas de dobra na camada DOBRA). Só LÊ o modelo e grava
+    /// .dxf — a exceção é a CHAPA (.psm) ativa sem padrão plano, que ganha um (fica alterada, sem salvar).
     ///
     /// PEÇA ativa (.par/.psm): um DXF, quantidade 1. MONTAGEM ativa: as peças das ocorrências SELECIONADAS
     /// (subconjunto selecionado = todas as peças dele), com a quantidade contada na montagem inteira.
-    /// Pasta: "CORTES CNC" ao lado do documento ativo. Nome: "código - MATERIAL - esp mm - N pc.dxf".
+    /// Pasta por processo ("CORTES CNC", "CORTES LASER"…) ao lado do documento ativo. Nome:
+    /// "código - MATERIAL - esp mm - N pc.dxf".
     /// </summary>
     public static class PlateCncDxfExporter
     {
-        public const string FolderName = "CORTES CNC";
         private const int DocAssembly = 3;   // igAssemblyDocument
         private const int QueryAll = 1;      // igQueryAll
 
-        public static PlateCncDxfResult ExportActive(object activeDocument)
+        /// <summary>
+        /// Material e espessura para sugerir o processo: da peça ativa ou, na montagem, da 1ª ocorrência
+        /// selecionada. Espessura = menor lado da planificada (se houver) ou do corpo. False se não deu para ler.
+        /// </summary>
+        public static bool Peek(object activeDocument, out string materialLabel, out double thicknessMm)
         {
-            var result = new PlateCncDxfResult();
+            materialLabel = null; thicknessMm = 0;
+            try
+            {
+                dynamic doc = activeDocument;
+                int type = 0; try { type = (int)doc.Type; } catch { }
+                if (type == DocAssembly)
+                {
+                    dynamic ss = doc.SelectSet;
+                    if ((int)ss.Count < 1) return false;
+                    dynamic item = ss.Item(1);
+                    object d = null;
+                    try { d = item.OccurrenceDocument; } catch { }
+                    if (d == null) { try { d = item.ImmediateParent.OccurrenceDocument; } catch { } }
+                    if (d == null) return false;
+                    doc = d;
+                    try { if ((int)doc.Type == DocAssembly) return false; } catch { }
+                }
+                materialLabel = PlateCncDxf.MaterialLabel(ReadProperty(doc, "MechanicalModeling", "Material"));
+                dynamic body = null;
+                try { if ((int)doc.FlatPatternModels.Count > 0) body = doc.FlatPatternModels.Item(1).Body; } catch { }
+                if (body == null) body = doc.Models.Item(1).Body;
+                double[] a, b;
+                Range(body, out a, out b);
+                thicknessMm = Units.MToMm(Enumerable.Range(0, 3).Min(k => b[k] - a[k]));
+                return thicknessMm > 0;
+            }
+            catch { return false; }
+        }
+
+        public static PlateCncDxfResult ExportActive(object activeDocument, CutProcess process = CutProcess.Cnc)
+        {
+            var result = new PlateCncDxfResult { Process = process };
             dynamic doc = activeDocument;
             string full = null;
             try { full = (string)doc.FullName; } catch { }
@@ -90,7 +147,7 @@ namespace AutoEDM.Drawing
                 result.Message = "Salve o documento antes: o DXF vai para a pasta dele.";
                 return result;
             }
-            result.Folder = Path.Combine(Path.GetDirectoryName(full), FolderName);
+            result.Folder = Path.Combine(Path.GetDirectoryName(full), CutProcessRules.FolderName(process));
 
             int type = 0;
             try { type = (int)doc.Type; } catch { }
@@ -122,14 +179,16 @@ namespace AutoEDM.Drawing
                 {
                     int qty;
                     if (!quantity.TryGetValue(t.Value, out qty)) qty = 1;
-                    PlateCncPart part = Analyze(t.Key, t.Value, qty);
+                    // a chapa (.psm) aberta sozinha e sem padrão plano ganha um; na montagem, não se mexe na peça
+                    bool mayCreate = type != DocAssembly;
+                    PlateCncPart part = Analyze(t.Key, t.Value, qty, true, mayCreate);
                     if (part.Issue != null) { result.Skipped.Add($"{code}: {part.Issue}"); continue; }
-                    result.Files.Add(Write(part, result.Folder));
+                    result.Files.Add(Write(part, result.Folder, process));
                 }
                 catch (Exception ex)
                 {
                     result.Skipped.Add($"{code}: {ex.GetBaseException().Message}");
-                    Log.Error($"DXF CNC {code}", ex);
+                    Log.Error($"DXF {code}", ex);
                 }
             }
             result.Ok = result.Files.Count > 0;
@@ -137,8 +196,13 @@ namespace AutoEDM.Drawing
             return result;
         }
 
-        /// <summary>Lê a chapa: espessura, face inteira (contorno + passantes) e o fundo de cada canal.</summary>
-        public static PlateCncPart Analyze(object partDocument, string file, int quantity)
+        /// <summary>
+        /// Lê a chapa: espessura, face inteira (contorno + passantes) e o fundo de cada canal.
+        /// <paramref name="useFlatPattern"/>: peça com padrão plano é lida pela planificada, com as dobras.
+        /// <paramref name="mayCreateFlatPattern"/>: CHAPA (.psm) dobrada sem padrão plano ganha um (fica alterada).
+        /// </summary>
+        public static PlateCncPart Analyze(object partDocument, string file, int quantity,
+                                           bool useFlatPattern = false, bool mayCreateFlatPattern = false)
         {
             dynamic doc = partDocument;
             var p = new PlateCncPart { File = file, Code = Path.GetFileNameWithoutExtension(file), Quantity = quantity };
@@ -147,6 +211,27 @@ namespace AutoEDM.Drawing
             dynamic models = doc.Models;
             if ((int)models.Count < 1) { p.Issue = "peça sem corpo"; return p; }
             dynamic body = models.Item(1).Body;
+            List<double[]> foldedCyl = null;
+            if (useFlatPattern)
+            {
+                int nfp = 0; try { nfp = (int)doc.FlatPatternModels.Count; } catch { }
+                if (nfp == 0 && mayCreateFlatPattern && IsSheetMetalDoc(doc) && !LooksLikePlate(body))
+                {
+                    string err = SheetMetalDrawingBuilder.CreateFlatPattern(doc);
+                    if (err != null) { p.Issue = "chapa dobrada sem padrão plano, e não consegui criar: " + err; return p; }
+                    p.FlatPatternCreated = true;
+                    nfp = 1;
+                }
+                if (nfp > 0)
+                {
+                    dynamic fpm = doc.FlatPatternModels.Item(1);
+                    bool upToDate = true; try { upToDate = (bool)fpm.IsUpToDate; } catch { }
+                    if (!upToDate) { p.Issue = "padrão plano desatualizado: atualize-o na Solid Edge e gere de novo"; return p; }
+                    p.FromFlatPattern = true;
+                    foldedCyl = FoldedCylinders(body);
+                    body = fpm.Body;
+                }
+            }
             double[] mn, mx;
             Range(body, out mn, out mx);
             double[] dim = { mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2] };
@@ -158,7 +243,8 @@ namespace AutoEDM.Drawing
             p.WidthMm = Units.MToMm(dim[others[1]]);
             if (p.ThicknessMm > p.WidthMm / 3.0)
             {
-                p.Issue = $"não é chapa plana ({Units.MToMm(dim[0]):0.#} x {Units.MToMm(dim[1]):0.#} x {Units.MToMm(dim[2]):0.#} mm)";
+                p.Issue = $"não é chapa plana ({Units.MToMm(dim[0]):0.#} x {Units.MToMm(dim[1]):0.#} x {Units.MToMm(dim[2]):0.#} mm)" +
+                          (useFlatPattern ? "; se for chapa dobrada, crie o padrão plano" : "");
                 return p;
             }
 
@@ -182,6 +268,7 @@ namespace AutoEDM.Drawing
             if (Math.Abs((zHi - zLo) - dim[ax]) > 5e-5) { p.Issue = "as faces extremas não estão nas duas pontas da espessura"; return p; }
             mn[ax] = zLo; mx[ax] = zHi;
             p.ThicknessMm = Units.MToMm(zHi - zLo);
+            if (foldedCyl != null) p.BendAreas = CutProcessRules.PairBends(foldedCyl, p.ThicknessMm);
 
             // fundos de canal: faces paralelas entre as duas faces extremas
             foreach (var f in parallel)
@@ -222,18 +309,46 @@ namespace AutoEDM.Drawing
                 double aHi = parallel.Where(f => Math.Abs(f.Value[0][ax] - zHi) < 1e-6).Sum(f => (double)((dynamic)f.Key).Area);
                 zFull = aHi >= aLo ? zHi : zLo;
             }
+            // a face inteira pode vir em várias faces coplanares (na planificada: abas + zonas de dobra); a aresta
+            // que duas delas dividem não é corte — e as que uma zona de dobra divide dão a linha de dobra
+            var full = new List<KeyValuePair<bool, List<List<double[]>>>>();   // (é zona de dobra, arestas)
             foreach (var f in parallel.Where(x => Math.Abs(x.Value[0][ax] - zFull) < 1e-6))
             {
-                dynamic loops = ((dynamic)f.Key).Loops;
+                dynamic face = f.Key;
+                var es = new List<List<double[]>>();
+                dynamic loops = face.Loops;
                 int nl = loops.Count;
                 for (int l = 1; l <= nl; l++)
                 {
                     dynamic edges = loops.Item(l).Edges;
                     int ne = edges.Count;
-                    for (int e = 1; e <= ne; e++) p.CutEdges.Add(Sample(edges.Item(e)));
+                    for (int e = 1; e <= ne; e++) es.Add(Sample(edges.Item(e)));
                 }
+                bool bend = false;
+                if (p.BendAreas != null && p.BendAreas.Count > 0)
+                {
+                    double area = 0; try { area = (double)face.Area * 1e6; } catch { }
+                    bend = CutProcessRules.IsBendZone(area, p.BendAreas);
+                }
+                full.Add(new KeyValuePair<bool, List<List<double[]>>>(bend, es));
             }
-            Log.Info($"DXF CNC {p.Code}: {p.ThicknessMm:0.##} x {p.WidthMm:0.##} x {p.LengthMm:0.##} mm, " +
+            var count = new Dictionary<string, int>();
+            foreach (var f in full)
+                foreach (string k in f.Value.Select(EdgeKey).Distinct())
+                { int c; count.TryGetValue(k, out c); count[k] = c + 1; }
+            foreach (var f in full)
+            {
+                var shared = new List<List<double[]>>();
+                foreach (List<double[]> e in f.Value)
+                {
+                    if (count[EdgeKey(e)] < 2) p.CutEdges.Add(e);
+                    else if (f.Key && e.Count == 2) shared.Add(e);
+                }
+                List<double[]> mid = BendCenterLine(shared);
+                if (mid != null) p.BendLines.Add(mid);
+            }
+            Log.Info($"DXF {p.Code}: {p.ThicknessMm:0.##} x {p.WidthMm:0.##} x {p.LengthMm:0.##} mm" +
+                     (p.FromFlatPattern ? $" (planificada, {p.BendLines.Count} dobra(s))" : "") + ", " +
                      $"{p.CutEdges.Count} aresta(s) de corte, {p.Grooves.Count} canal(is) " +
                      string.Join(" ", p.Grooves.Select(x => $"[prof {x.DepthMm:0.##}, {x.Edges.Count} arestas, {x.ThroughLoops} passante(s)]")));
             return p;
@@ -266,29 +381,97 @@ namespace AutoEDM.Drawing
                 string layer = PlateCncDxf.GrooveLayer(g.DepthMm, g.OpenSide != p.ViewSide);
                 foreach (List<double[]> e in g.Edges) ents.AddRange(PlateCncDxf.FromSamples(layer, e.Select(to2).ToList()));
             }
+            foreach (List<double[]> b in p.BendLines)
+                ents.AddRange(PlateCncDxf.FromSamples(CutProcessRules.BendLayer, b.Select(to2).ToList()));
             outlineLengthMm = cutPts.Count == 0 ? 0 : cutPts.Max(q => q[0]) - cutPts.Min(q => q[0]);
             outlineWidthMm = cutPts.Count == 0 ? 0 : cutPts.Max(q => q[1]) - cutPts.Min(q => q[1]);
             return ents;
         }
 
-        public static PlateCncFile Write(PlateCncPart p, string folder)
+        public static PlateCncFile Write(PlateCncPart p, string folder, CutProcess process = CutProcess.Cnc)
         {
             double l, w;
-            List<CncEntity> ents = Entities(p, out l, out w);
+            var adj = new CutProcessRules.Adjustment();
+            List<CncEntity> ents = CutProcessRules.Apply(Entities(p, out l, out w), process, p.ThicknessMm, l, w, adj);
             string path = Path.Combine(folder, PlateCncDxf.FileName(p.Code, p.Material, p.ThicknessMm, p.Quantity));
+            Func<string, bool> groove = x => x.StartsWith(CutProcessRules.GroovePrefix, StringComparison.Ordinal);
             var f = new PlateCncFile
             {
                 Code = p.Code, Path = path, Replaced = File.Exists(path),
+                Material = PlateCncDxf.MaterialLabel(p.Material), ThicknessMm = p.ThicknessMm,
                 CutEntities = ents.Count(e => e.Layer == PlateCncDxf.CutLayer),
-                GrooveEntities = ents.Count(e => e.Layer != PlateCncDxf.CutLayer),
+                GrooveEntities = ents.Count(e => groove(e.Layer)),
+                BendLines = p.BendLines.Count, FromFlatPattern = p.FromFlatPattern, FlatPatternCreated = p.FlatPatternCreated,
                 OutlineLengthMm = l, OutlineWidthMm = w,
                 OutlineMatches = Math.Abs(l - p.LengthMm) < 0.05 && Math.Abs(w - p.WidthMm) < 0.05,
             };
-            f.GrooveLayers.AddRange(ents.Select(e => e.Layer).Where(x => x != PlateCncDxf.CutLayer).Distinct());
+            f.MaterialWarning = CutProcessRules.MaterialWarning(process, f.Material);
+            f.GrooveLayers.AddRange(ents.Select(e => e.Layer).Where(groove).Distinct());
+            f.DrillDiameters.AddRange(adj.DrillDiameters);
+            f.DroppedGrooveLayers.AddRange(adj.DroppedGrooveLayers);
             File.WriteAllText(path, PlateCncDxf.Write(ents), System.Text.Encoding.ASCII);   // conteúdo só ASCII (camadas e números)
-            Log.Info($"DXF CNC {p.Code}: {path} — contorno {l:0.##} x {w:0.##} mm ({(f.OutlineMatches ? "confere" : "DIFERE")} do 3D), " +
-                     $"{f.CutEntities} de corte, {f.GrooveEntities} de canal");
+            Log.Info($"DXF {CutProcessRules.Label(process)} {p.Code}: {path} — contorno {l:0.##} x {w:0.##} mm ({(f.OutlineMatches ? "confere" : "DIFERE")} do 3D), " +
+                     $"{f.CutEntities} de corte, {f.GrooveEntities} de canal, {f.BendLines} dobra(s), {f.DrillDiameters.Count} a furar, " +
+                     $"{f.DroppedGrooveLayers.Count} canal(is) ignorado(s)");
             return f;
+        }
+
+        /// <summary>Chave da aresta pelas pontas e pelo meio (0,001 mm), igual nos dois sentidos.</summary>
+        public static string EdgeKey(List<double[]> e)
+        {
+            Func<double[], string> k = q => string.Join(",", q.Select(v => Math.Round(v * 1e6).ToString("0", System.Globalization.CultureInfo.InvariantCulture)));
+            string a = k(e[0]), b = k(e[e.Count - 1]), m = k(e[e.Count / 2]);
+            if (e.Count == 2) m = k(new[] { (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2, (e[0][2] + e[1][2]) / 2 });
+            return string.CompareOrdinal(a, b) <= 0 ? a + "|" + m + "|" + b : b + "|" + m + "|" + a;
+        }
+
+        /// <summary>
+        /// Linha de centro da zona de dobra: o meio das duas retas que ela divide com as abas (as mais longas,
+        /// paralelas). Null se a zona não tem esse par.
+        /// </summary>
+        public static List<double[]> BendCenterLine(List<List<double[]>> shared)
+        {
+            if (shared.Count < 2) return null;
+            Func<List<double[]>, double> len = e => Dist(e[0], e[1]);
+            var two = shared.OrderByDescending(len).Take(2).ToList();
+            double[] a0 = two[0][0], a1 = two[0][1], b0 = two[1][0], b1 = two[1][1];
+            if (Math.Abs(len(two[0]) - len(two[1])) > 1e-5) return null;
+            if (Dist(a0, b0) > Dist(a0, b1)) { double[] t = b0; b0 = b1; b1 = t; }
+            Func<double[], double[], double[]> mid = (u, v) => new[] { (u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2 };
+            return new List<double[]> { mid(a0, b0), mid(a1, b1) };
+        }
+
+        /// <summary>(raio mm, área mm²) das faces cilíndricas parciais do dobrado (as de furo são inteiras, 2 arestas).</summary>
+        private static List<double[]> FoldedCylinders(dynamic body)
+        {
+            var cyl = new List<double[]>();
+            dynamic faces = body.Faces(QueryAll);
+            int n = faces.Count;
+            for (int i = 1; i <= n; i++)
+            {
+                dynamic f = faces.Item(i);
+                double r;
+                try { r = (double)f.Geometry.Radius; } catch { continue; }
+                int ne = 0; try { ne = (int)f.Edges.Count; } catch { }
+                if (ne < 4) continue;
+                cyl.Add(new[] { Units.MToMm(r), (double)f.Area * 1e6 });
+            }
+            return cyl;
+        }
+
+        private static bool IsSheetMetalDoc(dynamic doc)
+        {
+            try { int t = (int)doc.Type; return t == 4 || t == 9; } catch { return false; }
+        }
+
+        /// <summary>Corpo com cara de placa (espessura ≤ 1/3 da largura)? Igual ao teste do <see cref="Analyze"/>.</summary>
+        private static bool LooksLikePlate(dynamic body)
+        {
+            double[] a, b;
+            Range(body, out a, out b);
+            double[] d = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
+            Array.Sort(d);
+            return d[0] <= d[1] / 3.0;
         }
 
         // ---------------------------------------------------------------- montagem

@@ -57,7 +57,7 @@ namespace AutoEDM.AddIn
         // ids 6, 8, 9, 13, 15 e 24 (Inspecionar, gravador, sondas de rosca, inter-part e malha) foram
         // aposentados em 2026-11-09: viraram ferramentas MCP (se_inspecionar_selecao, se_gravador_*, se_sonda_*).
         private const int CmdAlivioExtratores = 35;  // MOLDE: alívio nos furos de extrator que abrem na face clicada (PEÇA ordenada)
-        private const int CmdDxfCnc = 36;            // DESENHO: DXF de corte CNC de chapa plástica, canais em camada própria
+        private const int CmdDxfCnc = 36;            // DESENHO: DXF de corte por processo (CNC, laser, plasma, oxicorte)
         private const int CmdProgramaCut20 = 37;     // WEDM: peça de corte CUTnn → programa ISO da CUT 20 (só lê o modelo)
         private const int CmdSimularPrograma = 38;   // WEDM: janela de simulação de um ISO da CUT 20 (não toca no CAD)
 
@@ -1235,17 +1235,29 @@ namespace AutoEDM.AddIn
         }
 
         /// <summary>
-        /// Botão "DXF CNC" do grupo Desenho (revisão PVC/PC do SaltSpray, 2026-11-24): DXF de corte para a
-        /// fresadora, gerado dos laços do modelo — CORTE (contorno + passantes) e CANAL_PROF_&lt;d&gt;MM (canais
-        /// de encaixe e rebaixos), visto pelo lado dos canais. Peça aberta = 1 arquivo; montagem = as peças
-        /// selecionadas, com a quantidade da montagem inteira. Não altera o modelo.
+        /// Botão "DXF de corte" do grupo Desenho (fresadora CNC desde a revisão PVC/PC do SaltSpray, 2026-11-24;
+        /// laser, plasma e oxicorte em 2026-12-08): a janela pede o processo (vem marcado o provável pelo
+        /// material e espessura) e o DXF sai dos laços do modelo — CORTE, CANAL_PROF_&lt;d&gt;MM (só CNC), DOBRA
+        /// (planificada) e FURAR (furo abaixo do mínimo do térmico). Peça aberta = 1 arquivo; montagem = as
+        /// peças selecionadas, com a quantidade da montagem inteira.
         /// </summary>
         private void DxfCnc()
         {
-            const string title = "AutoEDM — DXF CNC";
+            const string title = "AutoEDM — DXF de corte";
             Run(CmdDxfCnc, (connector, doc, p) =>
             {
-                Drawing.PlateCncDxfResult r = Drawing.PlateCncDxfExporter.ExportActive((object)doc);
+                string name = null; try { name = (string)doc.Name; } catch { }
+                string material; double thickness;
+                bool read = Drawing.PlateCncDxfExporter.Peek((object)doc, out material, out thickness);
+                Drawing.CutProcess suggested = read ? Drawing.CutProcessRules.Suggest(material, thickness) : Drawing.CutProcess.Cnc;
+                Drawing.CutProcess process;
+                using (var form = new CutProcessForm(name, read ? material : null, read ? thickness : 0, suggested))
+                {
+                    if (form.ShowDialog() != DialogResult.OK) return;
+                    process = form.Process;
+                }
+
+                Drawing.PlateCncDxfResult r = Drawing.PlateCncDxfExporter.ExportActive((object)doc, process);
                 var sb = new System.Text.StringBuilder();
                 if (!r.Ok)
                 {
@@ -1255,16 +1267,23 @@ namespace AutoEDM.AddIn
                     return;
                 }
 
-                sb.AppendLine($"{r.Files.Count} DXF gravado(s) em:");
+                sb.AppendLine($"{Drawing.CutProcessRules.Label(process)}: {r.Files.Count} DXF gravado(s) em:");
                 sb.AppendLine(r.Folder);
                 sb.AppendLine();
                 bool attention = r.Skipped.Count > 0;
                 foreach (Drawing.PlateCncFile f in r.Files)
                 {
-                    string canais = f.GrooveLayers.Count == 0 ? "sem canais" : string.Join(", ", f.GrooveLayers);
+                    var parts = new System.Collections.Generic.List<string>();
+                    if (f.GrooveLayers.Count > 0) parts.Add(string.Join(", ", f.GrooveLayers));
+                    if (f.FromFlatPattern) parts.Add($"planificada, {f.BendLines} dobra(s)");
+                    if (parts.Count == 0) parts.Add("só corte");
                     string check = f.OutlineMatches ? "" : $"  — ATENÇÃO: contorno {f.OutlineLengthMm:0.##} x {f.OutlineWidthMm:0.##} difere do 3D";
                     if (!f.OutlineMatches) attention = true;
-                    sb.AppendLine($"   {System.IO.Path.GetFileName(f.Path)}  —  {canais}{(f.Replaced ? " (substituído)" : "")}{check}");
+                    sb.AppendLine($"   {System.IO.Path.GetFileName(f.Path)}  —  {string.Join("; ", parts)}{(f.Replaced ? " (substituído)" : "")}{check}");
+                    if (f.FlatPatternCreated) { sb.AppendLine("      padrão plano CRIADO: a peça ficou alterada, sem salvar"); attention = true; }
+                    if (f.DrillDiameters.Count > 0) { sb.AppendLine($"      furar depois (camada FURAR): {Drawing.CutProcessRules.DrillSummary(f.DrillDiameters)}"); attention = true; }
+                    if (f.DroppedGrooveLayers.Count > 0) { sb.AppendLine($"      canal(is) ignorado(s), usinar à parte: {string.Join(", ", f.DroppedGrooveLayers)}"); attention = true; }
+                    if (f.MaterialWarning != null) { sb.AppendLine($"      ATENÇÃO: {f.MaterialWarning}"); attention = true; }
                 }
                 if (r.Skipped.Count > 0)
                 {
@@ -1273,7 +1292,9 @@ namespace AutoEDM.AddIn
                     foreach (string s in r.Skipped) sb.AppendLine("   " + s);
                 }
                 sb.AppendLine();
-                sb.AppendLine("Camadas: CORTE = contorno e recortes passantes; CANAL_PROF_<d>MM = canal/rebaixo a usinar com profundidade d, visto pelo lado dos canais.");
+                sb.AppendLine(process == Drawing.CutProcess.Cnc
+                    ? "Camadas: CORTE = contorno e recortes passantes; CANAL_PROF_<d>MM = canal/rebaixo com profundidade d, visto pelo lado dos canais; DOBRA = linha de dobra."
+                    : $"Camadas: CORTE = contorno e recortes; DOBRA = linha de dobra; FURAR = centro dos furos abaixo de {Drawing.CutProcessRules.MinHoleMm(process, r.Files[0].ThicknessMm):0.#} mm.");
                 sb.AppendLine();
                 sb.Append("Abrir a pasta?");
                 if (MessageBox.Show(sb.ToString(), title, MessageBoxButtons.YesNo,
@@ -1874,7 +1895,7 @@ namespace AutoEDM.AddIn
                 { CmdDesenho2D,           new CommandSpec("DES. 2D",DocKind.PartOrSheetMetal, ModelingEnv.Any) },
                 // DXF CNC: só LÊ a geometria e grava .dxf. Peça/chapa aberta ou peças selecionadas na
                 // montagem — o tipo é conferido no próprio comando.
-                { CmdDxfCnc,              new CommandSpec("DXF CNC (chapa plástica com canais)", DocKind.Any, ModelingEnv.Any) },
+                { CmdDxfCnc,              new CommandSpec("DXF de corte (CNC, laser, plasma, oxicorte)", DocKind.Any, ModelingEnv.Any) },
                 // WEDM: só LÊ as curvas e grava .igs. Síncrono porque é onde o Carlos prepara os perfis.
                 { CmdExportarPerfisWedm,  new CommandSpec("EXPORTAR PERFIS WEDM (IGES por Z)", DocKind.Part, ModelingEnv.Synchronous) },
                 // Cria curva derivada a partir das arestas das superfícies: mesmo ambiente do
