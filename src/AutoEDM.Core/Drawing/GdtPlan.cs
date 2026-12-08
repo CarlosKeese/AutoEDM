@@ -68,17 +68,31 @@ namespace AutoEDM.Drawing
         public static bool IsPrecision(RevolvedFace f) =>
             f?.Finish != null && !f.Finish.NeedsReview && PrecisionCodes.Contains(f.Finish.Code);
 
-        public static GdtPlan Build(TurnedProfile profile, double tolerance = DefaultTolerance)
+        /// <param name="zeroZ">Z da face zero do desenho: a referência B é ela quando é de precisão (Carlos, 14862.100,
+        /// 2026-12-08: as cotas no eixo partem dela, então o B vai nela, e não na maior face plana).</param>
+        public static GdtPlan Build(TurnedProfile profile, double tolerance = DefaultTolerance, double? zeroZ = null)
         {
             var g = new GdtPlan();
-            List<RevolvedFace> precise = profile.Faces.Where(IsPrecision).ToList();
+            // Fundo de furo cego (plano no meio da peça que chega ao eixo) não leva quadro: o Carlos tirou o do Z=6,841.
+            List<RevolvedFace> precise = profile.Faces.Where(IsPrecision).Where(f => !IsBoreBottom(f, profile)).ToList();
 
             g.DatumA = precise.Where(f => f.Kind == RevolvedKind.Cylinder).OrderByDescending(Area).FirstOrDefault();
-            g.DatumB = precise.Where(f => f.Kind == RevolvedKind.Plane).OrderByDescending(Area).FirstOrDefault();
+            var planes = precise.Where(f => f.Kind == RevolvedKind.Plane).ToList();
+            g.DatumB = (zeroZ.HasValue ? planes.Where(f => Math.Abs(f.Z0 - zeroZ.Value) < 0.01).OrderByDescending(Area).FirstOrDefault() : null)
+                       ?? planes.OrderByDescending(Area).FirstOrDefault();
 
+            // Face plana partida em pedaços (rasgos, cavidade: 6 na 14862.100) é UMA face no desenho: um quadro por Z,
+            // e nenhum no mesmo Z da referência B.
+            var planeZ = new List<double>();
+            if (g.DatumB != null) planeZ.Add(g.DatumB.Z0);
             foreach (RevolvedFace f in precise)
             {
                 if (ReferenceEquals(f, g.DatumA) || ReferenceEquals(f, g.DatumB)) continue;
+                if (f.Kind == RevolvedKind.Plane)
+                {
+                    if (planeZ.Any(z => Math.Abs(z - f.Z0) < 0.01)) continue;
+                    planeZ.Add(f.Z0);
+                }
                 if ((f.Kind == RevolvedKind.Cylinder || f.Kind == RevolvedKind.Cone) && g.DatumA != null)
                 {
                     g.Frames.Add(new GdtFrame { Face = f, Symbol = GdtSymbol.Position, Tolerance = tolerance, Datum = "A",
@@ -91,6 +105,10 @@ namespace AutoEDM.Drawing
             }
             return g;
         }
+
+        /// <summary>Plano entre as pontas que chega ao eixo: só pode ser o fundo de um furo cego.</summary>
+        public static bool IsBoreBottom(RevolvedFace f, TurnedProfile p) =>
+            f.Kind == RevolvedKind.Plane && f.R0 < 1e-3 && f.Z0 > p.ZMin + 0.01 && f.Z0 < p.ZMax - 0.01;
 
         /// <summary>Área da face (mm²) — só para escolher a referência, então aproximada.</summary>
         public static double Area(RevolvedFace f)

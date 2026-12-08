@@ -354,4 +354,20 @@ ITypeInfo, ao vivo.
 | PDF só da folha de trabalho: `SetGlobalParameter(172, 0)` em volta do `SaveCopyAs` | ✅ | 8 desenhos do SaltSpray |
 | `ApplyMaterial(doc, "INOX 316")` | ❌ fora do intervalo — a biblioteca Panflight não tem INOX 316; gravar `MechanicalModeling.Material` como texto funciona | 301.01 (2026-11-13) |
 
+## Desenho de torno/CDT: vista de topo, corte A-A e balão (SE 2023, 14862.100, 2026-12-08)
+
+| Operação | Status | Evidência |
+|---|---|---|
+| `Dimension.Style.TextOrientation = 1` (horizontal): texto deitado com patamar mesmo com a chamada inclinada; `Dimension.Style` é da cota, as outras ficam em 3 (paralelo) | ✅ | Ø dos furos, Desenho17/21 |
+| …aplicado ANTES do `SetKeyPoint(3, …)` da ponta, numa chamada para a esquerda o texto fica do lado de dentro (sobre a peça); DEPOIS, fica para fora | ⚠️ ordem importa | Desenho18 × 19 |
+| `AddDistanceBetweenObjects` entre dois centros mede ALINHADO (18,028); `MeasurementAxisEx = 3` (Explicit) mede horizontal/vertical, `MeasurementAxisDirection` troca 15 ↔ 10 | ✅ | posição do 2x Ø13 |
+| Keypoints de cota de distância com `TrackDistance = 0` leem 0: amostrar em 0,01 e 0,02 e resolver linear | ⚠️ contornado | `PlaceAcross` |
+| Corte A-A: `vistaTopo.CuttingPlanes.Add()` → `.Profile.Lines2d.AddBy2Points` (coord. de folha) → `.ViewSide = 2` → `.CreateView(0)` → `.Update()`; depois `SetOrigin`. `SetCaptionPosition(x,y)` move o "SECTION A-A"; `ModelToView` funciona no corte | ✅ | Desenho25–29 |
+| Ângulo entre retas quase paralelas (cone interno de 2,5°, vértice a ~180 mm): só 1 das 8 combinações (ordem das retas × `MeasureLineDirection` × `AngleClockwise`) dá o valor com o arco junto do corte; `TrackDistance` resolve linear no y do keypoint 4; `SetKeyPoint(6)` move o texto | ⚠️ procurar a combinação | 14862.100 |
+| Símbolo de referência/FCF preso a cota: a chamada sai sempre perpendicular ao elemento; para chamada vertical numa cota de Ø vertical, prender no ponto da linha de chamada (keypoint 0/2) | ✅ | A no Ø52 |
+| `CenterMarks.AddByCenter(ref, x, y, 0, true)` põe a marca de centro no arco | ✅ | 8 marcas |
+| `Edge.GetEndPoints(double[3], double[3])` ([in,out]): pontas da aresta, em m | ✅ | Z0/Z1 dos chatos |
+| `Balloon`: a SE ignora o ponto do `Balloons.Add` e põe o texto junto da ponta; `Move` não faz nada; `SetVertex(1, x, y, 0)` move o texto (bloco de 5 linhas vai de +3 a −16 mm do vértice) | ✅ | Desenho27/28 |
+| Cota entre chatos por `AddDistanceBetweenObjects` depende de onde os cliques caem na folha: a vista 5 mm ao lado fez o rasgo 6 medir 44,8; pares extras a 1/4 e 3/4 da reta resolveram | ⚠️ frágil | Desenho26 |
+
 Detalhes e receitas: skill `solid-edge-com`, `references/draft-properties-events.md` (seção *Sheet-metal and welded-assembly drawings*).

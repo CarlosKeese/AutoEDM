@@ -100,7 +100,9 @@ namespace AutoEDM.Tools.DrawingProbe
                 dynamic part = type == 2 ? doc.ModelLinks.Item(1).ModelDocument : doc;
                 Console.WriteLine($"Peça: {(string)part.FullName}");
 
-                TurnedProfile profile = TurnedProfileReader.Read((object)part, new FinishCatalog());
+                // --cdt: modo centro de torneamento (furos, chatos, fora dos limites); sem ele, Torno
+                TurningMode mode = args.Any(a => a.Equals("--cdt", StringComparison.OrdinalIgnoreCase)) ? TurningMode.TurningCenter : TurningMode.Lathe;
+                TurnedProfile profile = TurnedProfileReader.Read((object)part, new FinishCatalog(), mode);
                 if (!profile.IsTurned) { Console.WriteLine("Não é peça torneada."); return 3; }
 
                 TurnedDimensionPlan plan = TurnedDimensionPlan.Build(profile);
@@ -114,7 +116,11 @@ namespace AutoEDM.Tools.DrawingProbe
                                  .Select(a => a.Substring(6)).FirstOrDefault();
 
                 TurnedDrawingResult result;
-                try { result = TurnedDrawingBuilder.Create((object)app, (object)part, profile, plan, new TurnedDrawingOptions()); }
+                // --zero=<Face.ID>: a face zero, como a janela do botão escolhe
+                string zeroArg = args.Where(a => a.StartsWith("--zero=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(7)).FirstOrDefault();
+                var opts = new TurnedDrawingOptions();
+                if (int.TryParse(zeroArg, out int zeroId)) opts.ZeroFaceId = zeroId;
+                try { result = TurnedDrawingBuilder.Create((object)app, (object)part, profile, plan, opts); }
                 catch (Exception ex) { Console.WriteLine("ERRO ao gerar: " + ex); return 4; }
                 Console.WriteLine();
                 Console.WriteLine(result.Summary);

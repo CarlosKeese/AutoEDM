@@ -687,7 +687,8 @@ namespace AutoEDM.AddIn
                 }
                 if (kind == Drawing2DKind.SheetMetal) Desenho2DChaparia(doc, qty);
                 else if (kind == Drawing2DKind.Plate) Desenho2DChapaPlana(doc, qty);
-                else Desenho2DTorno(doc);
+                else Desenho2DTorno(doc, kind == Drawing2DKind.TurningCenter
+                    ? AutoEDM.Drawing.TurningMode.TurningCenter : AutoEDM.Drawing.TurningMode.Lathe);
             });
         }
 
@@ -697,9 +698,15 @@ namespace AutoEDM.AddIn
         /// comprimento partem dela e ela fica virada para a direita, como no torno — e mostra o plano de
         /// cotas, que o Carlos confere antes de gastar o tempo de montar as vistas.
         /// </summary>
-        private void Desenho2DTorno(dynamic doc)
+        /// <remarks>
+        /// Modos (Carlos, 2026-12-08): Torno cota só o concêntrico ao eixo e ignora o resto; CDT (centro de
+        /// torneamento, sem eixo Y) cota também chatos e furos axiais/radiais e, se a peça tem o que a máquina
+        /// não faz, lista e pergunta antes de desenhar o resto.
+        /// </remarks>
+        private void Desenho2DTorno(dynamic doc, AutoEDM.Drawing.TurningMode mode)
         {
-            const string title = "AutoEDM — Des. 2D (Torno)";
+            bool cdt = mode == AutoEDM.Drawing.TurningMode.TurningCenter;
+            string title = cdt ? "AutoEDM — Des. 2D (CDT)" : "AutoEDM — Des. 2D (Torno)";
             string partPath = null;
             try { partPath = (string)doc.FullName; } catch { }
             if (string.IsNullOrEmpty(partPath))
@@ -710,15 +717,26 @@ namespace AutoEDM.AddIn
             }
 
             AutoEDM.Drawing.TurnedProfile profile =
-                AutoEDM.Drawing.TurnedProfileReader.Read((object)doc, new AutoEDM.Drawing.FinishCatalog(Config.BuildColorMap()));
+                AutoEDM.Drawing.TurnedProfileReader.Read((object)doc, new AutoEDM.Drawing.FinishCatalog(Config.BuildColorMap()), mode);
             if (!profile.IsTurned)
             {
                 MessageBox.Show(
-                    "Esta peça não é torneada — o Des. 2D (Torno) só cota peças de revolução (um eixo só; chatos paralelos ao eixo são aceitos)." +
+                    "Esta peça não é torneada — o Des. 2D precisa de faces de revolução em torno de um eixo." +
                     Environment.NewLine + Environment.NewLine +
                     string.Join(Environment.NewLine, System.Linq.Enumerable.Take(profile.Rejected, 8)),
                     title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
+            }
+            if (cdt && profile.OutOfLimits.Count > 0)
+            {
+                string list = string.Join(Environment.NewLine, System.Linq.Enumerable.Take(
+                    AutoEDM.Drawing.TurnedPlanFormatter.Grouped(profile.OutOfLimits), 10));
+                if (MessageBox.Show(
+                        $"{profile.OutOfLimits.Count} face(s) fora dos limites do CDT (sem eixo Y):" + Environment.NewLine + list +
+                        Environment.NewLine + Environment.NewLine +
+                        "Desenhar o resto, com a nota \"DEMAIS DETALHES CONFORME 3D\"?",
+                        title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
             }
 
             AutoEDM.Drawing.TurnedDimensionPlan plan = AutoEDM.Drawing.TurnedDimensionPlan.Build(profile);
@@ -733,7 +751,12 @@ namespace AutoEDM.AddIn
                 (object)AddInSession.App, (object)doc, profile, plan,
                 new AutoEDM.Drawing.TurnedDrawingOptions { ZeroFaceId = zero?.Id });
 
-            MessageBox.Show(res.Summary + Environment.NewLine + "O desenho está aberto e AINDA NÃO FOI SALVO.", title,
+            string undrawn = "";
+            int skipped = profile.Ignored.Count + profile.OutOfLimits.Count + profile.FaceMilled.Count;
+            if (skipped > 0)
+                undrawn = $"Não cotado ({skipped} face(s) {(cdt ? "fresadas na face ou fora dos limites do CDT" : "fora do eixo")}): " +
+                          "nota \"DEMAIS DETALHES CONFORME 3D\"." + Environment.NewLine;
+            MessageBox.Show(res.Summary + undrawn + "O desenho está aberto e AINDA NÃO FOI SALVO.", title,
                 MessageBoxButtons.OK, res.Failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 

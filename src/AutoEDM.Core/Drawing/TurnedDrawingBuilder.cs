@@ -42,6 +42,188 @@ namespace AutoEDM.Drawing
         public string Summary { get; set; }
     }
 
+    /// <summary>Faixas de cota em volta de uma vista (m de folha).</summary>
+    public sealed class ViewRoom
+    {
+        public double Left, Right, Top, Bottom;
+    }
+
+    /// <summary>Escala e disposição planejadas do desenho de torno (m de folha).</summary>
+    public sealed class TurnedLayout
+    {
+        public double Scale;
+        /// <summary>Centro da peça na vista lateral (X) e linha de centro das duas vistas (Y).</summary>
+        public double SideCenterX, CenterY;
+        /// <summary>Centro da vista de topo (X).</summary>
+        public double EndCenterX;
+        /// <summary>Caixa da isométrica {x0, y0, x1, y1}: embaixo à esquerda, com lugar para o balão à direita.</summary>
+        public double[] IsoBox;
+        /// <summary>A escala escolhida cabe (false = a menor da lista, apertada).</summary>
+        public bool Fits;
+        /// <summary>Corte A-A embaixo da vista de topo: centro da peça no corte (Y de folha); NaN = sem corte.</summary>
+        public double SectionCenterY = double.NaN;
+        /// <summary>Com o corte a isométrica fica à esquerda dele e o balão de propriedades vai ACIMA dela.</summary>
+        public bool IsoBalloonAbove;
+    }
+
+    /// <summary>
+    /// Disposição do "Des. 2D" de torno (Carlos, 2026-12-08: "espaço mal aproveitado, cotas se sobrepondo" na 14862.100
+    /// a 1:1 — cabia 2:1). Como na chaparia: estima as faixas de cota de cada vista, escolhe a maior escala da casa em
+    /// que vista de topo + lateral cabem entre o carimbo e a tabela de revisões, e centra o conjunto nessa faixa. A
+    /// isométrica vai embaixo à esquerda, à esquerda do carimbo, com o balão de propriedades ao lado. Puro (testável).
+    /// </summary>
+    public static class TurnedLayoutRules
+    {
+        /// <summary>Moldura do template (borda a 10 mm), topo do carimbo e começo dele (frações da folha A3 PanFlight).</summary>
+        public const double Margin = 0.012, TitleTopFrac = 0.188, TitleLeftFrac = 0.64;
+        /// <summary>Faixa de cima reservada (tabela de revisões, NOTAS) e vão entre as vistas.</summary>
+        public const double TopReserve = 0.022, Gap = 0.014;
+        /// <summary>Largura do balão de propriedades à direita da isométrica.</summary>
+        public const double BalloonRoom = 0.085;
+        private const double FirstStep = 0.014, Pitch = 0.009, Text = 0.006, FrameRow = 0.008;
+
+        /// <summary>Fileira das cotas no eixo acima da peça: longe quando há ângulo ou chanfro de cima entre elas e a
+        /// peça (desenho à mão do 15142.101), perto quando não há (o Carlos baixou para ~9 mm no 14862.100).</summary>
+        public const double StationGapFar = 0.036, StationGapNear = 0.009;
+
+        /// <param name="diameters">Cotas de Ø da lateral (escadinha dividida entre os dois lados).</param>
+        /// <param name="topFrames">Quadros de GD&amp;T de Ø (acima da escadinha).</param>
+        /// <param name="bottomFrames">Quadros abaixo da peça (faces planas sem cota no eixo, símbolo A).</param>
+        /// <param name="belowLabels">Chanfro/raio com rótulo descendo abaixo da peça.</param>
+        /// <param name="radialHoles">Furos radiais (posição cotada embaixo da peça).</param>
+        /// <param name="stationGap"><see cref="StationGapFar"/> ou <see cref="StationGapNear"/>.</param>
+        public static ViewRoom SideRoom(int diameters, int topFrames, int bottomFrames, bool belowLabels, int radialHoles = 0,
+                                        double stationGap = StationGapFar)
+        {
+            int perSide = (diameters + 1) / 2;
+            double ladder = FirstStep + perSide * Pitch + Text;
+            return new ViewRoom
+            {
+                Left = ladder, Right = ladder,
+                // fileira de cotas no eixo + texto em pé com tolerância (~19 mm); os quadros de Ø ficam entre a peça e
+                // essa fileira, só os que passam de dois empurram a faixa
+                Top = stationGap + 0.020 + Math.Max(0, topFrames - 2) * FrameRow,
+                Bottom = 0.010 + bottomFrames * FrameRow + (belowLabels ? 0.014 : 0) + radialHoles * Pitch,
+            };
+        }
+
+        /// <param name="holeGroups">Grupos de furos axiais (posição à esquerda e embaixo, Ø com chamada para fora).</param>
+        /// <param name="belowDims">Cotas de chato entre faces de fora (embaixo da vista).</param>
+        /// <param name="slotDims">Cotas de rasgo (vão para o lado livre, em cima).</param>
+        public static ViewRoom EndRoom(int holeGroups, int belowDims, bool holeLeaders, int slotDims = 0)
+        {
+            // Medido no desenho que o Carlos afinou (14862.100, 2026-12-08): posições em duas colunas à esquerda
+            // (as que vão para cima e para baixo do centro dividem a coluna), embaixo a menor perto e o chato por
+            // fora (~22 mm), chamadas de Ø saindo na diagonal com o texto deitado (~47 mm à direita).
+            int rowsBelow = belowDims + (holeGroups > 0 ? 1 : 0);
+            return new ViewRoom
+            {
+                Left = holeGroups > 0 ? 0.010 + Math.Min(holeGroups, 2) * Pitch + Text + 0.008 : 0.008,
+                Right = holeLeaders ? 0.048 : 0.008,
+                Top = holeLeaders || slotDims > 0 ? 0.030 : 0.008,
+                Bottom = rowsBelow > 0 ? 0.008 + rowsBelow * Pitch + 0.005 : 0.008,
+            };
+        }
+
+        /// <param name="above">Ø internos cotados acima do corte.</param>
+        /// <param name="below">Ø internos cotados abaixo (com o quadro de GD&amp;T ao lado).</param>
+        /// <param name="flatSteps">Altura de chato cotada à direita do corte.</param>
+        public static ViewRoom SectionRoom(int above, int below, bool flatSteps)
+        {
+            return new ViewRoom
+            {
+                Left = 0.004,
+                Right = flatSteps ? 0.016 : 0.004,
+                // a legenda "SECTION A-A" vai no canto de cima à direita
+                Top = Math.Max(0.012, above > 0 ? 0.010 + above * Pitch : 0.004),
+                Bottom = below > 0 ? 0.010 + below * Pitch : 0.004,
+            };
+        }
+
+        /// <param name="section">Faixas do corte A-A embaixo da vista de topo; null = sem corte.</param>
+        public static TurnedLayout Plan(double sheetW, double sheetH, double lengthMm, double diaMm, ViewRoom side, ViewRoom end,
+                                        double[] scales, ViewRoom section = null)
+        {
+            double x0 = Margin, x1 = sheetW - Margin;
+            double y0 = TitleTopFrac * sheetH, y1 = sheetH - TopReserve;
+            double[] list = scales == null || scales.Length == 0 ? new[] { 1.0 } : scales;
+            foreach (double s in list)
+            {
+                TurnedLayout l = Try(s, lengthMm, diaMm, side, end, section, x0, x1, y0, y1, sheetW);
+                if (l.Fits) return l;
+            }
+            return Try(list[list.Length - 1], lengthMm, diaMm, side, end, section, x0, x1, y0, y1, sheetW);
+        }
+
+        private static TurnedLayout Try(double s, double lengthMm, double diaMm, ViewRoom side, ViewRoom end, ViewRoom section,
+                                        double x0, double x1, double y0, double y1, double sheetW)
+        {
+            double len = lengthMm / 1000.0 * s, dia = diaMm / 1000.0 * s;
+            double endW = end.Left + dia + end.Right;
+            double sideW = side.Left + len + side.Right;
+            double w = endW + Gap + sideW;
+            double left = x0 + Math.Max(0, (x1 - x0 - w) / 2);
+            double titleLeft = TitleLeftFrac * sheetW;
+            double endL = left, endR = left + endW, sideL = endR + Gap, sideR = left + w;
+
+            // Piso de cada vista: o carimbo só ocupa a direita — o que fica à esquerda dele desce até deixar o
+            // mínimo da isométrica; o que passa por cima dele fica acima do carimbo.
+            double isoFloor = Margin + IsoMin;
+            double endCx = endL + end.Left + dia / 2;
+            double floorEnd = endR > titleLeft ? y0 : isoFloor;
+            double secL = 0, secTop = 0;
+            if (section != null)
+            {
+                // Corte A-A embaixo da vista de topo, no mesmo X (rebatimento); desce até a moldura se não passa por
+                // cima do carimbo — a isométrica fica à esquerda dele.
+                secL = endCx - dia / 2 - section.Left;
+                double secR = endCx + dia / 2 + section.Right;
+                secTop = section.Top + len + section.Bottom;
+                floorEnd = (secR > titleLeft ? y0 : Margin) + secTop + Gap;
+            }
+            double floorSide = sideR > titleLeft ? y0 : isoFloor;
+            double cyMin = Math.Max(floorEnd + end.Bottom, floorSide + side.Bottom) + dia / 2;
+            double cyMax = y1 - Math.Max(side.Top, end.Top) - dia / 2;
+            // as duas vistas dividem a linha de centro (rebatimento); a sobra vai metade para cima (mais isométrica)
+            double cy = cyMax >= cyMin ? (cyMin + cyMax) / 2 : cyMin;
+            var l = new TurnedLayout
+            {
+                Scale = s,
+                Fits = w <= x1 - x0 + 1e-9 && cyMax >= cyMin - 1e-9,
+                EndCenterX = endCx,
+                SideCenterX = sideL + side.Left + len / 2,
+                CenterY = cy,
+            };
+
+            // Isométrica embaixo à esquerda do carimbo, até a base das vistas que passam por cima dessa faixa;
+            // o balão de propriedades fica à direita dela.
+            double boxR = titleLeft - BalloonRoom;
+            double top = y1;
+            if (endL < titleLeft) top = Math.Min(top, cy - dia / 2 - end.Bottom);
+            if (sideL < titleLeft) top = Math.Min(top, cy - dia / 2 - side.Bottom);
+            l.IsoBox = new[] { x0 + 0.003, Margin + 0.003, boxR, Math.Max(Margin + 0.02, top - 0.004) };
+            if (section != null)
+            {
+                l.SectionCenterY = cy - dia / 2 - end.Bottom - Gap - section.Top - len / 2;
+                // com o corte: isométrica entre a moldura e o corte, balão de propriedades em cima dela
+                if (secL - 0.006 - (x0 + 0.003) >= 0.030)
+                {
+                    l.IsoBox = new[] { x0 + 0.003, Margin + 0.003, secL - 0.006, Math.Max(Margin + 0.02, top - 0.004 - IsoBalloonH) };
+                    l.IsoBalloonAbove = true;
+                }
+            }
+            return l;
+        }
+
+        /// <summary>Altura do balão de propriedades (5 linhas) quando ele vai acima da isométrica.</summary>
+        public const double IsoBalloonH = 0.026;
+
+        /// <summary>Altura mínima reservada para a isométrica embaixo das vistas (m).</summary>
+        public const double IsoMin = 0.040;
+
+        private static double Area(double[] b) => Math.Max(0, b[2] - b[0]) * Math.Max(0, b[3] - b[1]);
+    }
+
     /// <summary>
     /// Monta o desenho 2D de uma peça torneada a partir do <see cref="TurnedDimensionPlan"/>:
     /// documento novo do template da casa, vista lateral com o eixo na horizontal, vista de topo
@@ -112,27 +294,52 @@ namespace AutoEDM.Drawing
             double sheetW = (double)sheet.SheetSetup.SheetWidth, sheetH = (double)sheet.SheetSetup.SheetHeight;
             dynamic link = draft.ModelLinks.Add(partPath);
 
-            // --- escala: a maior da lista em que a vista lateral cabe
-            double lenM = profile.Length / 1000.0, diaM = 2 * profile.RMax / 1000.0;
-            double scale = options.Scales.FirstOrDefault(s =>
-                lenM * s <= options.MaxWidthFraction * sheetW && diaM * s <= options.MaxHeightFraction * sheetH);
-            if (scale <= 0) scale = options.Scales.Last();
-            result.Scale = scale;
-
-            GdtPlan gdt = GdtPlan.Build(profile);
-
-            // --- vista lateral: eixo na horizontal e a face ZERO virada para a direita, como a peça
-            // vista do torno — vale para qualquer eixo e posição da peça no modelo. Sem face plana,
-            // a cabeça (o Ø maior) à esquerda, como no desenho à mão.
+            // Face ZERO primeiro: as cotas no eixo partem dela e a referência B é ela.
             RevolvedFace zero = options.ZeroFaceId.HasValue ? TurnedZeroFace.Find(profile, options.ZeroFaceId.Value) : null;
             if (options.ZeroFaceId.HasValue && zero == null)
                 result.Failed.Add($"face zero {options.ZeroFaceId}: não é face plana da peça — usada a ponta padrão");
             zero = zero ?? TurnedZeroFace.Default(profile);
+            GdtPlan gdt = GdtPlan.Build(profile, zeroZ: zero?.Z0);
+
+            // Corte A-A (Carlos, 14862.100, 2026-12-08): com furo/alojamento no eixo, o interno vai para um corte embaixo
+            // da vista de topo, com os Ø, o ângulo e o GD&T dele; a lateral fica só com o de fora.
+            bool hasSection = profile.InternalFaces.Any();
+            List<FlatSpec> flatSpecs = FlatPlan.Build(profile);
+            int internalDiams = hasSection ? plan.Diameters.Count(d => !d.Face.External) : 0;
+            bool sideAngles = plan.Angles.Any(a => !hasSection || a.Face.External);
+            double stationGap = sideAngles || plan.Chamfers.Count > 1 ? TurnedLayoutRules.StationGapFar : TurnedLayoutRules.StationGapNear;
+
+            // --- escala e disposição (Carlos, 2026-12-08: aproveitar a folha como na chaparia): a maior escala da
+            // casa em que a vista de topo e a lateral, com as faixas de cota em volta, cabem entre o carimbo e a
+            // tabela de revisões; o conjunto fica centrado nessa faixa.
+            double diaM = 2 * profile.RMax / 1000.0;
+            List<CdtHoleGroup> holeGroups = CdtHolePlan.Build(profile);
+            int axialGroups = holeGroups.Count(g => !g.Radial);
+            // quadros das faces planas penduram nas cotas no eixo, em cima; embaixo fica só o símbolo A
+            var sideRoom = TurnedLayoutRules.SideRoom(plan.Diameters.Count - internalDiams,
+                                                      gdt.Frames.Count(f => f.Face.Kind != RevolvedKind.Plane && (!hasSection || f.Face.External)),
+                                                      gdt.DatumA != null ? 1 : 0,
+                                                      plan.Chamfers.Count > 0 || plan.Radii.Count > 0, holeGroups.Count(g => g.Radial), stationGap);
+            var endRoom = TurnedLayoutRules.EndRoom(axialGroups, flatSpecs.Count(f => f.External), axialGroups > 0, flatSpecs.Count(f => !f.External));
+            ViewRoom sectionRoom = hasSection
+                ? TurnedLayoutRules.SectionRoom((internalDiams + 1) / 2 + (plan.Angles.Any(a => !a.Face.External) ? 1 : 0), internalDiams / 2,
+                                                flatSpecs.Any(f => f.External && FlatStep(f, profile)))
+                : null;
+            TurnedLayout layout = TurnedLayoutRules.Plan(sheetW, sheetH, profile.Length, 2 * profile.RMax, sideRoom, endRoom, options.Scales, sectionRoom);
+            double scale = layout.Scale;
+            result.Scale = scale;
+            Log.Info($"Desenho: disposição {ScaleText(scale)} (cabe: {layout.Fits}); lateral em x={layout.SideCenterX * 1000:0}, topo em x={layout.EndCenterX * 1000:0}, " +
+                     $"linha de centro y={layout.CenterY * 1000:0} mm; isométrica em [{string.Join("; ", layout.IsoBox.Select(v => (v * 1000).ToString("0")))}].");
+            if (!layout.Fits) result.Failed.Add($"nem a {ScaleText(scale)} tudo cabe com folga na folha — conferir a disposição");
+
+            // --- vista lateral: eixo na horizontal e a face ZERO virada para a direita, como a peça
+            // vista do torno — vale para qualquer eixo e posição da peça no modelo. Sem face plana,
+            // a cabeça (o Ø maior) à esquerda, como no desenho à mão.
             var frame = zero != null
                 ? ViewFrame.For(profile, headAtMaxZ: TurnedZeroFace.Facing(profile, zero) < 0)
                 : ViewFrame.For(profile, HeadAtMaxZ(profile));
             Log.Info(zero != null ? $"Desenho: face zero {zero.Id} em Z={N(zero.Z0)}, virada para a direita." : "Desenho: peça sem face plana — origem pela regra antiga.");
-            double sideX = 0.64 * sheetW, sideY = 0.556 * sheetH;   // onde o Carlos pôs a vista lateral
+            double sideX = layout.SideCenterX, sideY = layout.CenterY;
             dynamic views = sheet.DrawingViews;
             dynamic side = views.AddPartView(link, DraftViewFront, scale, sideX, sideY, 0);
             side.SetViewOrientation(frame.View[0], frame.View[1], frame.View[2],
@@ -146,23 +353,42 @@ namespace AutoEDM.Drawing
             try { side.SetOrigin(sideX, sideY); } catch { }
 
             var map = new SideViewMap((object)side, profile, frame);
+            // A origem da vista não é o centro da peça: mede onde a peça caiu e leva o centro dela ao ponto planejado.
+            try
+            {
+                double dx = sideX - map.SheetX((map.LeftLocalX + map.RightLocalX) / 2), dy = sideY - map.SheetY(0);
+                if (Math.Abs(dx) > 1e-4 || Math.Abs(dy) > 1e-4)
+                {
+                    SheetMetalDrawingBuilder.Move((object)side, dx, dy);
+                    map = new SideViewMap((object)side, profile, frame);
+                }
+            }
+            catch (Exception ex) { result.Failed.Add("posição da vista lateral: " + Msg(ex)); }
             Log.Info($"Desenho: escala {ScaleText(scale)}, folha {sheetW * 1000:0}×{sheetH * 1000:0} mm, " +
                      $"vista lateral com {map.Lines.Count} linha(s) e {map.Arcs.Count} arco(s).");
 
-            // --- vista de topo (rebatida à esquerda, deixando lugar para a escadinha de Ø da esquerda) e isométrica
+            // --- vista de topo (rebatida à esquerda, no lugar planejado) e isométrica
             object endView = null, isoView = null;
             try
             {
-                int leftDiameters = Math.Max(plan.Diameters.Count / 2, 1);
-                double leftEdge = map.SheetX(map.LeftLocalX) - DimensionWriter.FirstStep - leftDiameters * DimensionWriter.Pitch;
-                double endX = leftEdge - diaM * scale / 2 - 0.03;
-                endView = (object)views.AddByFold(side, FoldLeft, Math.Max(endX, diaM * scale / 2 + 0.025), sideY);
+                endView = (object)views.AddByFold(side, FoldLeft, layout.EndCenterX, map.SheetY(0));
+                double[] er = SheetMetalDrawingBuilder.ViewRange(endView);
+                double ex0 = layout.EndCenterX - (er[0] + er[2]) / 2;
+                if (Math.Abs(ex0) > 1e-4) SheetMetalDrawingBuilder.Move(endView, ex0, 0);
             }
             catch (Exception ex) { result.Failed.Add("vista de topo: " + Msg(ex)); }
+
+            object sectionView = null; ViewFrame cutFrame = null;
+            if (hasSection && endView != null && !double.IsNaN(layout.SectionCenterY))
+            {
+                try { sectionView = CreateSection(endView, profile, frame, layout, scale, out cutFrame, seApp); }
+                catch (Exception ex) { result.Failed.Add("corte A-A: " + Msg(ex) + " — os Ø internos ficam na lateral"); sectionView = null; }
+            }
             try
             {
                 // Isométrica deitada, como a do Carlos — no 15142.101-CDT dá (0,577; 0,577; −0,577) / (−0,707; 0; −0,707).
-                dynamic iso = views.AddPartView(link, DraftViewIso, scale, 0.187 * sheetW, 0.184 * sheetH, 0);
+                double[] box = layout.IsoBox;
+                dynamic iso = views.AddPartView(link, DraftViewIso, scale, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 0);
                 // Em termos do X local da lateral (que aponta para a face zero): olhar =
                 // vista + cima + X, X local = X − vista. Assim a isométrica acompanha a lateral em
                 // qualquer eixo e com a peça de qualquer lado no modelo.
@@ -171,25 +397,56 @@ namespace AutoEDM.Drawing
                 double[] ix = Normalize(new[] { lx[0] - frame.View[0], lx[1] - frame.View[1], lx[2] - frame.View[2] });
                 iso.SetViewOrientation(iv[0], iv[1], iv[2], ix[0], ix[1], ix[2]);
                 iso.Update();
-                try { iso.SetOrigin(0.187 * sheetW, 0.184 * sheetH); } catch { }
+                // maior escala da casa que cabe na caixa (à esquerda do carimbo, com o balão ao lado), embaixo à esquerda
+                double[] ir = SheetMetalDrawingBuilder.ViewRange((object)iso);
+                double iw = ir[2] - ir[0], ih = ir[3] - ir[1];
+                if (iw > 0 && ih > 0)
+                {
+                    iso.ScaleFactor = PlateDrawingRules.StandardAtMost(scale * Math.Min((box[2] - box[0]) / iw, (box[3] - box[1]) / ih));
+                    try { seApp.DoIdle(); } catch { }
+                    ir = SheetMetalDrawingBuilder.ViewRange((object)iso);
+                }
+                SheetMetalDrawingBuilder.Move((object)iso, box[0] - ir[0], box[1] - ir[1]);
                 isoView = (object)iso;
             }
             catch (Exception ex) { result.Failed.Add("isométrica: " + Msg(ex)); }
 
             // --- cotas
-            var dims = new DimensionWriter((object)sheet, map, options, result) { EndView = endView, IsoView = isoView, AllFaces = profile.Faces, DatumA = gdt.DatumA };
-            if (endView != null && profile.Flats.Count > 0)
+            var dims = new DimensionWriter((object)sheet, map, options, result)
+            {
+                EndView = endView, IsoView = isoView, AllFaces = profile.Faces, DatumA = gdt.DatumA, StationGap = stationGap,
+                IsoBalloonAbove = layout.IsoBalloonAbove,
+            };
+            if (sectionView != null)
+                try { dims.SectionMap = new SideViewMap(sectionView, profile, cutFrame); dims.CutDir = cutFrame.Up; }
+                catch (Exception ex) { result.Failed.Add("corte A-A (leitura): " + Msg(ex)); }
+            bool axialHoles = profile.Holes.Any(h => !h.Radial);
+            if (endView != null && axialHoles)
+            {
+                // furo axial que entra pela outra ponta só aparece na vista de topo como círculo OCULTO
+                try { ((dynamic)endView).Defaults_ShowHiddenEdges = true; ((dynamic)endView).Update(); }
+                catch (Exception ex) { result.Failed.Add("arestas ocultas na vista de topo: " + Msg(ex)); }
+            }
+            if (endView != null && (profile.Flats.Count > 0 || axialHoles))
                 try { dims.EndMap = new SideViewMap(endView, profile, frame); }
-                catch (Exception ex) { result.Failed.Add("vista de topo (chatos): " + Msg(ex)); }
+                catch (Exception ex) { result.Failed.Add("vista de topo (chatos/furos): " + Msg(ex)); }
             dims.CenterLine();
             dims.Stations(plan, zero != null ? zero.Z0 : OriginZ(profile, plan, gdt, map));
             dims.Diameters(plan);
-            dims.Flats(FlatPlan.Build(profile), profile);
+            dims.Flats(flatSpecs, profile);
+            dims.Holes(holeGroups, profile, zero != null ? zero.Z0 : OriginZ(profile, plan, gdt, map));
+            dims.EndBelowArrange();
+            dims.CenterMarks(profile);
+            dims.Section(plan, flatSpecs, profile);
             dims.Chamfers(plan);
             dims.Angles(plan);
             dims.Gdt(gdt);
             dims.Radii(plan);   // depois do GD&T: o rótulo desce além dos quadros de baixo
+            if (isoView != null) GrowIso(isoView, (object)sheet, endView, layout.IsoBox, layout.IsoBalloonAbove ? TurnedLayoutRules.IsoBalloonH : 0, seApp, result);
             dims.PropertyBalloon();
+
+            // O que não foi cotado (Torno: fora do eixo; CDT: fresado na face e fora dos limites) fica para o 3D.
+            if (profile.HasUndrawn) UndrawnNote((object)sheet, sheetH, result);
 
             // Carimbo: os campos ligados às propriedades da peça só resolvem depois do vínculo.
             try { draft.UpdatePropertyTextCacheAndDisplay(); } catch { }
@@ -211,6 +468,116 @@ namespace AutoEDM.Drawing
         /// absurdo (0,00016 no 15335.105-CDT, em 16/11/2026): a folha vira um ponto e o
         /// desenho parece em branco. Com <c>SheetWindow.Fit()</c> o zoom foi a 78,9 e tudo apareceu.
         /// </summary>
+        /// <summary>
+        /// Nota "DEMAIS DETALHES CONFORME 3D" (Carlos, 2026-12-08) no canto superior esquerdo da folha — o inferior
+        /// esquerdo é da isométrica. Vai quando há detalhe que o desenho não cota.
+        /// </summary>
+        private static void UndrawnNote(object sheet, double sheetH, TurnedDrawingResult result)
+        {
+            try
+            {
+                double c = SheetMetalDrawingRules.NotesCornerM;
+                dynamic tb = ((dynamic)sheet).TextBoxes.Add(c, sheetH - c, 0.0);
+                tb.Text = "NOTAS:\rDEMAIS DETALHES CONFORME 3D.";
+                try
+                {
+                    dynamic ed = tb.Edit;
+                    ed.SetSelect(0, ((string)tb.Text).Length, 5);   // seTextSelectAll
+                    ed.TextSize = 0.003;
+                }
+                catch { }
+                double[] g = SheetMetalDrawingBuilder.Range((object)tb);
+                tb.Move(g[0], g[3], c, sheetH - c);   // canto de cima à esquerda da caixa no canto da folha
+            }
+            catch (Exception ex) { result.Failed.Add("nota de detalhes conforme 3D: " + Msg(ex)); }
+        }
+
+        /// <summary>Chato que não vai de ponta a ponta: a altura dele é cotada no corte (o "7" do 14862.100).</summary>
+        internal static bool FlatStep(FlatSpec f, TurnedProfile p) =>
+            f.A != null && f.A.AxialLength > 0.01 && f.A.AxialLength < p.Length - 0.01;
+
+        /// <summary>
+        /// Corte A-A pelo centro da vista de topo, na horizontal, com o corte embaixo dela — como o do Carlos no
+        /// 14862.100 (2026-12-08). Receita medida no SE 2023: <c>DrawingView.CuttingPlanes.Add()</c> →
+        /// <c>Profile.Lines2d.AddBy2Points</c> (coordenadas da FOLHA) → <c>ViewSide = 2</c> (olha para cima: corte
+        /// embaixo) → <c>CreateView(0)</c> (nasce vazia, desatualizada) → <c>Update()</c>. Legenda no canto de cima à
+        /// direita por <c>SetCaptionPosition</c>. <paramref name="cut"/>: o "para cima" do mapa do corte é a direção
+        /// do modelo que anda na horizontal da vista de topo.
+        /// </summary>
+        private static object CreateSection(object endView, TurnedProfile p, ViewFrame frame, TurnedLayout layout, double scale,
+                                            out ViewFrame cut, object app)
+        {
+            double[] c = Add(p.AxisPoint, Mul(p.AxisDir, (p.ZMin + p.ZMax) / 2));
+            double[] cs = SheetOf(endView, c);
+            double[][] cands = { frame.View, Mul(frame.View, -1), frame.Up, Mul(frame.Up, -1) };
+            double[] cutDir = cands.OrderByDescending(d => SheetOf(endView, Add(c, Mul(d, 10)))[0] - cs[0]).First();
+            double half = p.RMax / 1000.0 * scale + 0.004;
+
+            dynamic cp = ((dynamic)endView).CuttingPlanes.Add();
+            cp.Profile.Lines2d.AddBy2Points(cs[0] - half, cs[1], cs[0] + half, cs[1]);
+            try { cp.ViewSide = 2; } catch { }   // igRightProfileSide
+            dynamic sv = cp.CreateView(0);       // seDraftSectionViewTypeStandard
+            sv.Update();
+            try { ((dynamic)app).DoIdle(); } catch { }
+
+            // centro da peça no corte → X da vista de topo, Y planejado
+            double[] now = SheetOf((object)sv, c);
+            SheetMetalDrawingBuilder.Move((object)sv, cs[0] - now[0], layout.SectionCenterY - now[1]);
+            double lenS = p.Length / 1000.0 * scale;
+            try { sv.SetCaptionPosition(cs[0] + p.RMax / 1000.0 * scale, layout.SectionCenterY + lenS / 2 + 0.008); } catch { }
+
+            cut = new ViewFrame { View = frame.View, LocalX = p.AxisDir, Up = cutDir };
+            Log.Info($"Desenho: corte A-A em y={layout.SectionCenterY * 1000:0} mm, direção do corte ({string.Join("; ", cutDir.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture)))}).");
+            return (object)sv;
+        }
+
+        /// <summary>Ponto do modelo (mm) → folha (m) numa vista: origem + escala × ModelToView.</summary>
+        private static double[] SheetOf(object view, double[] ptMm)
+        {
+            object[] o = Call(view, "GetOrigin", new object[] { 0.0, 0.0 }, 0, 1);
+            object[] r = Call(view, "ModelToView", new object[] { ptMm[0] / 1000.0, ptMm[1] / 1000.0, ptMm[2] / 1000.0, 0.0, 0.0 }, 3, 4);
+            double s = (double)((dynamic)view).ScaleFactor;
+            return new[] { (double)o[0] + s * (double)r[3], (double)o[1] + s * (double)r[4] };
+        }
+
+        /// <summary>
+        /// A caixa da isométrica vem da ESTIMATIVA das cotas da vista de topo, que é folgada; depois das cotas, a
+        /// isométrica cresce até o que de fato está acima dela (vista de topo e cotas que caem sobre a caixa).
+        /// No 14862.100 a caixa estimada tinha 37 mm de altura e o espaço real, ~70.
+        /// </summary>
+        private static void GrowIso(object isoView, object sheet, object endView, double[] box, double balloonH, object app, TurnedDrawingResult result)
+        {
+            try
+            {
+                double top = double.MaxValue;
+                if (endView != null) top = SheetMetalDrawingBuilder.ViewRange(endView)[1];
+                dynamic dims = ((dynamic)sheet).Dimensions;
+                int n = (int)dims.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    double[] g;
+                    try { g = SheetMetalDrawingBuilder.Range((object)dims.Item(i)); } catch { continue; }
+                    if (g[2] > box[0] && g[0] < box[2] && g[3] > box[1]) top = Math.Min(top, g[1]);
+                }
+                if (top == double.MaxValue) return;
+                double[] nb = { box[0], box[1], box[2], top - 0.006 - balloonH };
+                if (nb[3] - nb[1] <= box[3] - box[1] + 0.002) return;
+                dynamic iso = isoView;
+                double[] ir = SheetMetalDrawingBuilder.ViewRange(isoView);
+                double iw = ir[2] - ir[0], ih = ir[3] - ir[1];
+                if (iw <= 0 || ih <= 0) return;
+                double sf = (double)iso.ScaleFactor;
+                double want = PlateDrawingRules.StandardAtMost(sf * Math.Min((nb[2] - nb[0]) / iw, (nb[3] - nb[1]) / ih));
+                if (want <= sf * 1.0001) return;
+                iso.ScaleFactor = want;
+                try { ((dynamic)app).DoIdle(); } catch { }
+                ir = SheetMetalDrawingBuilder.ViewRange(isoView);
+                SheetMetalDrawingBuilder.Move(isoView, nb[0] - ir[0], nb[1] - ir[1]);
+                Log.Info($"Desenho: isométrica cresceu de {sf:0.###} para {want:0.###} (caixa real até y={nb[3] * 1000:0} mm).");
+            }
+            catch (Exception ex) { result.Failed.Add("isométrica (aumentar): " + Msg(ex)); }
+        }
+
         internal static void FitWindow(object app)
         {
             try { ((dynamic)app).ActiveWindow.Fit(); }
@@ -309,6 +676,13 @@ namespace AutoEDM.Drawing
                 FlatFace flat = p.Flats.Where(f => f.Offset > 0).OrderBy(f => f.Id).FirstOrDefault()
                                 ?? p.Flats.OrderBy(f => f.Id).FirstOrDefault();
                 if (flat != null) e = flat.Normal;
+                else if (p.PreferredView != null) e = p.PreferredView;   // torno: chato não cotado, mesma vista
+                // CDT sem chato e com furo radial: olha de frente para o furo, que aparece como círculo na lateral.
+                else
+                {
+                    CdtHole radial = p.Holes.Where(h => h.Radial).OrderByDescending(h => h.Diameter).FirstOrDefault();
+                    if (radial != null) e = radial.Dir;
+                }
                 double[] v = Normalize(Sub(e, Mul(a, Dot(e, a))));
                 double[] x = Mul(a, headAtMaxZ ? -1 : 1);   // X local = da esquerda para a direita da vista
                 return new ViewFrame { View = v, LocalX = x, Up = Cross(v, x) };
@@ -345,6 +719,8 @@ namespace AutoEDM.Drawing
             public readonly double OriginX, OriginY, Scale;   // folha (m)
             public readonly List<DvLine> Lines = new List<DvLine>();
             public readonly List<DvArc> Arcs = new List<DvArc>();
+            /// <summary>Círculos inteiros (furos vistos de frente, Ø sem chato na vista de topo).</summary>
+            public readonly List<DvArc> Circles = new List<DvArc>();
             public const double Tol = 0.005; // mm
 
             public SideViewMap(object view, TurnedProfile p, ViewFrame f)
@@ -380,6 +756,22 @@ namespace AutoEDM.Drawing
                         Cx = (double)c[0] * 1000, Cy = (double)c[1] * 1000, R = (double)((dynamic)a).Radius * 1000,
                     });
                 }
+                try
+                {
+                    dynamic circles = v.DVCircles2d;
+                    n = (int)circles.Count;
+                    for (int i = 1; i <= n; i++)
+                    {
+                        object k = circles.Item(i);
+                        object[] c = Call(k, "GetCenterPoint", new object[] { 0.0, 0.0 }, 0, 1);
+                        Circles.Add(new DvArc
+                        {
+                            Ref = (object)((dynamic)k).Reference,
+                            Cx = (double)c[0] * 1000, Cy = (double)c[1] * 1000, R = (double)((dynamic)k).Radius * 1000,
+                        });
+                    }
+                }
+                catch (Exception ex) { Log.Warn("Círculos da vista não lidos: " + Msg(ex)); }
             }
 
             /// <summary>Ponto (z no eixo, r para cima) → local da vista (mm).</summary>
@@ -417,9 +809,15 @@ namespace AutoEDM.Drawing
             {
                 Local(z0, rAt0, out double ax, out double ay);
                 Local(z1, rAt1, out double bx, out double by);
-                return Lines.FirstOrDefault(l => !l.Vertical &&
+                DvLine exact = Lines.FirstOrDefault(l => !l.Vertical &&
                     ((Near(l.X1, ax) && Near(l.Y1, ay) && Near(l.X2, bx) && Near(l.Y2, by)) ||
                      (Near(l.X1, bx) && Near(l.Y1, by) && Near(l.X2, ax) && Near(l.Y2, ay))));
+                if (exact != null || !Near(ay, by)) return exact;
+                // Cilindro com a silhueta partida (rasgo raso na ponta, 14862.100): a reta mais longa nessa altura,
+                // dentro do trecho do cilindro.
+                double lo = Math.Min(ax, bx) - Tol, hi = Math.Max(ax, bx) + Tol;
+                return Lines.Where(l => l.Horizontal && Near(l.Y1, ay) && l.MinX >= lo && l.MaxX <= hi)
+                            .OrderByDescending(l => l.MaxX - l.MinX).FirstOrDefault();
             }
 
             /// <summary>Geratriz de cima (não vertical) com uma ponta na posição z.</summary>
@@ -458,9 +856,16 @@ namespace AutoEDM.Drawing
             private readonly TurnedDrawingOptions _o;
             private readonly TurnedDrawingResult _r;
             private object _centerLine;
-            // Fileira das cotas no eixo ~36 mm acima da peça, como no desenho à mão: o vão entre as
-            // duas fica para os ângulos (logo acima da peça) e para a chamada do chanfro de cima.
-            private const double TextGap = 0.036;
+            /// <summary>Fileira das cotas no eixo acima da peça (<see cref="TurnedLayoutRules.StationGapFar"/>: o vão fica para
+            /// os ângulos e a chamada do chanfro de cima; sem eles, perto).</summary>
+            public double StationGap { get; set; } = TurnedLayoutRules.StationGapFar;
+            /// <summary>Balão de propriedades acima da isométrica (com o corte ao lado dela).</summary>
+            public bool IsoBalloonAbove { get; set; }
+            /// <summary>Corte A-A (eixo na vertical): os Ø, ângulos e GD&amp;T internos vão para ele.</summary>
+            public SideViewMap SectionMap { get; set; }
+            /// <summary>Direção do modelo que anda na horizontal do corte.</summary>
+            public double[] CutDir { get; set; }
+            private readonly HashSet<object> _sectionDims = new HashSet<object>();
             /// <summary>Escadinha de Ø (m de folha): 1ª linha a partir da ponta da peça, depois o passo.</summary>
             public const double FirstStep = 0.014, Pitch = 0.009;
             public object EndView, IsoView;
@@ -510,7 +915,7 @@ namespace AutoEDM.Drawing
             public void Stations(TurnedDimensionPlan plan, double originZ)
             {
                 if (plan.Stations.Count == 0) return;
-                double textY = _m.SheetY(_m.TopLocalY) + TextGap;
+                double textY = _m.SheetY(_m.TopLocalY) + StationGap;
                 AxialStation o = plan.Stations.OrderBy(st => Math.Abs(st.Z - originZ)).First();
                 StationRef originRef = StationEdge(o);
                 if (originRef == null) { _r.Failed.Add($"origem das cotas no eixo (Z={N(o.Z)}): aresta não achada"); return; }
@@ -581,9 +986,10 @@ namespace AutoEDM.Drawing
 
                 double center = _m.SheetX((_m.LeftLocalX + _m.RightLocalX) / 2);
                 double left = _m.SheetX(_m.LeftLocalX), right = _m.SheetX(_m.RightLocalX);
-                var specs = plan.Diameters.Where(d => !ReferenceEquals(d, flange)).ToList();
-                var rightSide = specs.Where(d => FaceCenterX(d.Face) >= center).OrderBy(d => d.Diameter).ToList();
-                var leftSide = specs.Where(d => FaceCenterX(d.Face) < center).OrderBy(d => d.Diameter).ToList();
+                var specs = plan.Diameters.Where(d => !ReferenceEquals(d, flange) && (SectionMap == null || d.Face.External)).ToList();
+                // face de ponta a ponta (centrada) vai à esquerda: a face zero, o B e o chanfro ficam à direita (Carlos, 14862.100)
+                var rightSide = specs.Where(d => FaceCenterX(d.Face) > center + 1e-4).OrderBy(d => d.Diameter).ToList();
+                var leftSide = specs.Where(d => FaceCenterX(d.Face) <= center + 1e-4).OrderBy(d => d.Diameter).ToList();
                 Ladder(rightSide, right, +1);
                 Ladder(leftSide, left, -1);
             }
@@ -635,6 +1041,8 @@ namespace AutoEDM.Drawing
                 double rAtPick = f.Kind == RevolvedKind.Cylinder ? f.R0 : (pickZ == f.Z0 ? f.R0 : f.R1);
                 _m.Local(pickZ, rAtPick, out double lx, out double ly);
                 double pickX = _m.SheetX(lx);
+                // silhueta partida (geratriz achada pela reta mais longa): pega no meio da reta que existe
+                if (f.Kind == RevolvedKind.Cylinder && (lx < line.MinX || lx > line.MaxX)) pickX = _m.SheetX((line.X1 + line.X2) / 2);
 
                 // A pega na linha de centro decide o LADO: a ponta dela do lado da escadinha.
                 // Dentro do prolongamento de ~3,5 mm da linha de centro presa às pontas.
@@ -677,7 +1085,9 @@ namespace AutoEDM.Drawing
                 double[] c = Add(p.AxisPoint, Mul(p.AxisDir, (p.ZMin + p.ZMax) / 2));
                 EndMap.LocalOf(c, out double cx, out double cy);
                 double rSheet = p.RMax / 1000.0 * EndMap.Scale;
-                int row = 0;
+                // fileira POR DIREÇÃO: um rasgo na diagonal não empurra a cota de baixo (14862.100: 50 embaixo, 3 e 6 na diagonal)
+                var rows = new Dictionary<string, int>();
+                int below = 0;
                 foreach (FlatSpec s in specs)
                 {
                     string what = s.B != null ? $"{N(s.Value)} {(s.External ? "entre chatos" : "largura do rasgo")}" : $"{N(s.Value)} do eixo ao chato";
@@ -701,6 +1111,14 @@ namespace AutoEDM.Drawing
                         picks.Add(new[] { ax, ay, 0, lb.X2, lb.Y2, 1 });
                         picks.Add(new[] { la.X1, la.Y1, 1, (lb.X1 + lb.X2) / 2, (lb.Y1 + lb.Y2) / 2, 0 });
                         picks.Add(new[] { la.X2, la.Y2, 1, (lb.X1 + lb.X2) / 2, (lb.Y1 + lb.Y2) / 2, 0 });
+                        // a escolha da SE depende de onde os cliques caem na folha (o 6 do 14862.100 falhou com a vista
+                        // 5 mm ao lado): mais dois pares, a 1/4 e 3/4 da reta, com o pé no outro chato
+                        foreach (double t in new[] { 0.25, 0.75 })
+                        {
+                            double qx = la.X1 + t * (la.X2 - la.X1), qy = la.Y1 + t * (la.Y2 - la.Y1);
+                            Foot(lb, qx, qy, out double gx, out double gy);
+                            picks.Add(new[] { qx, qy, 0, gx, gy, 0 });
+                        }
                     }
                     else
                     {
@@ -737,13 +1155,29 @@ namespace AutoEDM.Drawing
                     SetStyle((object)d, StylePan);
                     ApplyTolerance((object)d, s.Finish, s.External, withFit: false);
 
-                    // Linha de cota perpendicular à medida (u), para baixo (ou para a direita) e fora da vista.
+                    // Linha de cota perpendicular à medida (u) e fora da vista. Entre chatos (de fora): para baixo (ou
+                    // para a direita), na fileira com as posições dos furos. Rasgo: para o lado LIVRE, em cima (ou à
+                    // esquerda), com a profundidade — o Carlos levou o 3 e o 6 do 14862.100 para cima à esquerda.
                     double wx = -uy, wy = ux;
                     if (wy > 1e-6 || (Math.Abs(wy) <= 1e-6 && wx < 0)) { wx = -wx; wy = -wy; }
-                    double target = EndMap.SheetX(cx) * wx + EndMap.SheetY(cy) * wy + rSheet + 0.012 + row * Pitch;
+                    if (s.External)
+                    {
+                        double px = -wy, py = wx;   // ao longo da medida
+                        double a0 = KeyX((object)d, 0) * px + KeyY((object)d, 0) * py, a2 = KeyX((object)d, 2) * px + KeyY((object)d, 2) * py;
+                        Defer((object)d, wx, wy, EndMap.SheetX(cx), EndMap.SheetY(cy), rSheet,
+                              double.IsNaN(a0) || double.IsNaN(a2) ? -1 : Math.Min(a0, a2), double.IsNaN(a0) || double.IsNaN(a2) ? 1 : Math.Max(a0, a2));
+                        continue;
+                    }
+                    wx = -wx; wy = -wy;
+                    double prof = s.A?.AxialLength ?? 0;
+                    if (prof > 0.001 && prof < p.Length - 0.01) TrySet(() => d.SubfixString = $"PROF. {N(prof)}");
+                    string dirKey = $"{Math.Round(wx, 1)};{Math.Round(wy, 1)}";
+                    rows.TryGetValue(dirKey, out int row);
+                    double target = EndMap.SheetX(cx) * wx + EndMap.SheetY(cy) * wy + rSheet + 0.016 + row * 0.018;
                     PlaceAcross((object)d, wx, wy, target);
-                    row++;
+                    rows[dirKey] = row + 1;
                 }
+                EndBelowRows = below;
             }
 
             /// <summary>
@@ -784,10 +1218,454 @@ namespace AutoEDM.Drawing
                         double k4 = KeyX(dimObj, 4) * wx + KeyY(dimObj, 4) * wy;
                         if (Math.Abs(k4 - target) < 0.002) return;
                     }
-                    d.TrackDistance = target - k1;
+                    // Nenhum dos dois sinais: mede a resposta (k4 é linear no TrackDistance) e resolve. Cota entre dois
+                    // pontos-chave (posição de furo, 14862.100) não segue a regra de k1 acima. Com TrackDistance = 0 a
+                    // cota fica degenerada e os pontos-chave voltam zerados: amostra em 0,01 e 0,02.
+                    d.TrackDistance = 0.01;
+                    double p1 = KeyX(dimObj, 4) * wx + KeyY(dimObj, 4) * wy;
+                    d.TrackDistance = 0.02;
+                    double p2 = KeyX(dimObj, 4) * wx + KeyY(dimObj, 4) * wy;
+                    double slope = (p2 - p1) / 0.01;
+                    double t = Math.Abs(slope) > 1e-6 ? 0.01 + (target - p1) / slope : 0.01;
+                    d.TrackDistance = Math.Abs(t) < 1e-4 ? 1e-4 : t;
                 }
                 catch { }
             }
+
+            // ---------------------------------------------------------------- furos do CDT
+
+            /// <summary>
+            /// Furos do CDT (Carlos, 2026-12-08). Axial: na vista de topo, Ø de cada trecho com "Nx" e a profundidade
+            /// embaixo do valor, e a posição do centro do furo a partir do centro da peça (na horizontal e/ou vertical).
+            /// Radial: na vista lateral, quando o furo está de frente (círculo), Ø e posição no eixo a partir da face zero.
+            /// Toda cota é conferida contra o 3D.
+            /// </summary>
+            public void Holes(List<CdtHoleGroup> groups, TurnedProfile p, double originZ)
+            {
+                int leftRow = 0, belowRow = EndBelowRows, sideRow = 0;
+                foreach (CdtHoleGroup g in groups)
+                {
+                    try
+                    {
+                        if (g.Radial) RadialHole(g, p, originZ, ref sideRow);
+                        else AxialHole(g, p, ref leftRow, ref belowRow);
+                    }
+                    catch (Exception ex) { _r.Failed.Add($"furo {g.Describe()}: {Msg(ex)}"); }
+                }
+            }
+
+            /// <summary>Fileiras de cota já usadas embaixo da vista de topo (os chatos vêm antes dos furos).</summary>
+            public int EndBelowRows { get; private set; }
+
+            /// <summary>Pontas das chamadas de Ø já postas na vista de topo (folha), para a próxima não cair em cima.</summary>
+            private readonly List<double[]> _knees = new List<double[]>();
+
+            private void AxialHole(CdtHoleGroup g, TurnedProfile p, ref int leftRow, ref int belowRow)
+            {
+                string what = "furo " + g.Describe();
+                if (EndMap == null) { _r.Failed.Add(what + ": sem vista de topo — cotar à mão"); return; }
+                double[] c = Add(p.AxisPoint, Mul(p.AxisDir, (p.ZMin + p.ZMax) / 2));
+                EndMap.LocalOf(c, out double cx, out double cy);
+
+                // representante: o furo do grupo mais perto de um eixo da vista (uma cota de posição só)
+                CdtHole rep = null; DvArc circle = null; double hx = 0, hy = 0, score = double.MaxValue;
+                foreach (CdtHole h in g.Members)
+                {
+                    EndMap.LocalOf(h.Point, out double x, out double y);
+                    DvArc k = HoleCircle(EndMap, x, y, h.Diameter);
+                    if (k == null) continue;
+                    double sc = Math.Min(Math.Abs(x - cx), Math.Abs(y - cy));
+                    if (sc < score) { score = sc; rep = h; circle = k; hx = x; hy = y; }
+                }
+                if (rep == null) { _r.Failed.Add(what + ": círculo do furo não achado na vista de topo — cotar à mão"); return; }
+
+                double rSheet = p.RMax / 1000.0 * EndMap.Scale;
+                double csx = EndMap.SheetX(cx), csy = EndMap.SheetY(cy);
+                string spacing = g.EvenlySpaced && g.Count > 2 ? $" - {g.Count}x A {N(360.0 / g.Count)}°" : "";
+
+                // Chamadas como o Carlos afinou no 14862.100 (2026-12-08): saem do furo para FORA da peça na direção
+                // do raio, com o texto deitado (Style.TextOrientation = 1); perto da vertical a chamada tomba 45° para
+                // o lado livre. O furo do grupo é o mais perto da diagonal de cima à direita que não bata nas pontas
+                // já usadas; rebaixo e furo saem do MESMO furo, o 2º Ø girado 30° e um pouco mais perto.
+                var members = new List<double[]>();      // local x, y; folha x, y
+                foreach (CdtHole h in g.Members)
+                {
+                    EndMap.LocalOf(h.Point, out double x, out double y);
+                    if (HoleCircle(EndMap, x, y, h.Diameter) != null) members.Add(new[] { x, y, EndMap.SheetX(x), EndMap.SheetY(y) });
+                }
+                if (members.Count == 0) { _r.Failed.Add(what + ": círculo do furo não achado na vista de topo"); return; }
+                int bestM = 0; double bestPhi = 0, bestScore = double.MinValue;
+                for (int m = 0; m < members.Count; m++)
+                {
+                    double phi = CalloutAngle(members[m][2] - csx, members[m][3] - csy, csx);
+                    double[] knee = Knee(members[m][2], members[m][3], phi, csx, csy, rSheet + 0.018);
+                    double radialPhi = Math.Atan2(members[m][3] - csy, members[m][2] - csx);
+                    double sc = Math.Cos(radialPhi - Math.PI / 4);
+                    if (Math.Abs(Math.Cos(radialPhi)) < 0.34) sc -= 0.5;   // chamada que precisaria tombar perde para a de lado
+                    if (KneeClash(knee)) sc -= 3;
+                    if (sc > bestScore) { bestScore = sc; bestM = m; bestPhi = phi; }
+                }
+                double hsx = members[bestM][2], hsy = members[bestM][3];
+                for (int i = 0; i < rep.Diameters.Count; i++)
+                {
+                    double dia = rep.Diameters[i];
+                    bool last = i == rep.Diameters.Count - 1;
+                    double phi = i == 0 ? bestPhi : bestPhi + (Math.Cos(bestPhi) >= 0 ? -1 : 1) * i * Math.PI / 6;
+                    double reach = rSheet + (i == 0 ? 0.018 : 0.014);
+                    double[] knee = Knee(hsx, hsy, phi, csx, csy, reach);
+                    for (int t = 0; t < 4 && KneeClash(knee); t++) { reach += 0.010; knee = Knee(hsx, hsy, phi, csx, csy, reach); }
+
+                    DvArc k = HoleCircle(EndMap, members[bestM][0], members[bestM][1], dia);
+                    if (k == null) { _r.Failed.Add($"Ø{N(dia)} do {what}: círculo não achado na vista de topo"); continue; }
+                    dynamic d = _dims.AddRadialDiameter(k.Ref);
+                    if (!Check((object)d, dia, $"Ø{N(dia)} ({what})")) continue;
+                    SetStyle((object)d, StylePan);
+                    if (g.Count > 1) TrySet(() => d.PrefixString = g.Count + "x ");
+                    // o menor Ø é o furo de fato (PASSANTE ou a profundidade); o maior é rebaixo, com a profundidade dele
+                    double depth = i < rep.DiameterDepths.Count ? rep.DiameterDepths[i] : 0;
+                    string sub = last ? (rep.Through ? "PASSANTE" : $"PROF. {N(rep.Depth)}") + spacing
+                                      : depth > 0.01 ? $"PROF. {N(depth)}" : "";
+                    if (sub.Length > 0) TrySet(() => d.SubfixString = sub);
+                    ApplyTolerance((object)d, rep.Finish, external: false);
+                    _endViewDims.Add((object)d);
+                    _knees.Add(knee);
+                    try
+                    {
+                        TrySet(() => d.TerminatorPosition = false);
+                        TrySet(() => d.BreakPosition = 3);
+                        d.SetKeyPoint(3, knee[0], knee[1], 0.0);
+                        // texto deitado DEPOIS da ponta: antes dela, à esquerda, o texto fica do lado de dentro (sobre a peça).
+                        // Dimension.Style é a cópia da cota: não mexe nas outras (14862.100, 2026-12-08).
+                        TrySet(() => d.Style.TextOrientation = 1);   // igDimStyleTextHorizontal
+                    }
+                    catch (Exception ex) { _r.Failed.Add($"Ø{N(dia)} ({what}): texto não foi para fora ({Msg(ex)}) — ajustar à mão"); }
+                    Log.Info($"Desenho: Ø{N(dia)} ({what}) pelo furo {bestM + 1}/{members.Count}, chamada a {phi * 180 / Math.PI:0}°.");
+                }
+
+                // posição: do centro da peça ao centro do furo, na horizontal e/ou na vertical da vista
+                object center = EndMap.Circles.Concat(EndMap.Arcs)
+                                      .Where(a => Math.Abs(a.Cx - cx) < 0.01 && Math.Abs(a.Cy - cy) < 0.01)
+                                      .OrderByDescending(a => a.R).Select(a => a.Ref).FirstOrDefault();
+                if (center == null) { _r.Failed.Add(what + ": círculo/arco do centro não achado na vista de topo — posição à mão"); return; }
+                double dx = Math.Abs(hx - cx), dy = Math.Abs(hy - cy), radial = Math.Sqrt(dx * dx + dy * dy);
+                var wanted = new List<bool>();          // true = medida na horizontal
+                if (dx > 0.01) wanted.Add(true);
+                if (dy > 0.01) wanted.Add(false);
+                foreach (bool horiz in wanted)
+                {
+                    double expected = horiz ? dx : dy;
+                    dynamic d = _dims.AddDistanceBetweenObjects(center, EndMap.SheetX(cx), EndMap.SheetY(cy), 0.0, true,
+                                                                circle.Ref, EndMap.SheetX(hx), EndMap.SheetY(hy), 0.0, true);
+                    // Entre dois centros a SE mede ALINHADO (o raio da furação, 18,03 no 14862.100). Eixo explícito
+                    // (igDimAxisModeExplicit) mede na horizontal/vertical da folha; MeasurementAxisDirection escolhe qual.
+                    TrySet(() => d.MeasurementAxisEx = 3);
+                    double got = Value(d);
+                    if (Math.Abs(got - expected) > _o.CheckToleranceMm)
+                    {
+                        try { d.MeasurementAxisDirection = !(bool)d.MeasurementAxisDirection; } catch { }
+                        got = Value(d);
+                    }
+                    bool aligned = Math.Abs(got - radial) <= _o.CheckToleranceMm && wanted.Count > 1;
+                    if (Math.Abs(got - expected) > _o.CheckToleranceMm && !aligned)
+                    {
+                        _r.Failed.Add($"posição do {what}: a cota mediu {N(got)} e o 3D diz {N(expected)} — apagada");
+                        try { d.Delete(); } catch { }
+                        continue;
+                    }
+                    _r.Created++;
+                    SetStyle((object)d, StylePan);
+                    if (aligned)
+                    {
+                        // a SE mediu o raio da furação (do centro ao furo): linha de cota paralela, logo ao lado
+                        double ux = (hx - cx) / radial, uy = (hy - cy) / radial;
+                        double px = -uy, py = ux;
+                        if (py < 0 || (Math.Abs(py) < 1e-9 && px < 0)) { px = -px; py = -py; }
+                        PlaceAcross((object)d, px, py, EndMap.SheetX(cx) * px + EndMap.SheetY(cy) * py + 0.006);
+                        break;   // uma cota basta
+                    }
+                    // embaixo / à esquerda; a fileira sai no fim, com as dos chatos (EndBelowArrange)
+                    Defer((object)d, horiz ? 0 : -1, horiz ? -1 : 0, csx, csy, rSheet,
+                          horiz ? Math.Min(csx, EndMap.SheetX(hx)) : Math.Min(csy, EndMap.SheetY(hy)),
+                          horiz ? Math.Max(csx, EndMap.SheetX(hx)) : Math.Max(csy, EndMap.SheetY(hy)));
+                }
+            }
+
+            /// <summary>Marcas de centro na vista de topo: na peça e em cada furo axial (o Carlos pôs as 8 no 14862.100).</summary>
+            public void CenterMarks(TurnedProfile p)
+            {
+                if (EndMap == null) return;
+                var centers = new List<double[]>();
+                EndMap.LocalOf(Add(p.AxisPoint, Mul(p.AxisDir, (p.ZMin + p.ZMax) / 2)), out double cx, out double cy);
+                centers.Add(new[] { cx, cy });
+                foreach (CdtHole h in p.Holes.Where(h => !h.Radial))
+                {
+                    EndMap.LocalOf(h.Point, out double x, out double y);
+                    if (!centers.Any(q => Math.Abs(q[0] - x) < 0.01 && Math.Abs(q[1] - y) < 0.01)) centers.Add(new[] { x, y });
+                }
+                int made = 0;
+                foreach (double[] c in centers)
+                {
+                    DvArc k = EndMap.Circles.Concat(EndMap.Arcs).Where(a => Math.Abs(a.Cx - c[0]) < 0.01 && Math.Abs(a.Cy - c[1]) < 0.01)
+                                     .OrderByDescending(a => a.R).FirstOrDefault();
+                    if (k == null) continue;
+                    try { _sheet.CenterMarks.AddByCenter(k.Ref, EndMap.SheetX(c[0]), EndMap.SheetY(c[1]), 0.0, true); made++; }
+                    catch (Exception ex) { _r.Failed.Add("marca de centro: " + Msg(ex)); break; }
+                }
+                if (made > 0) Log.Info($"Desenho: {made} marca(s) de centro na vista de topo.");
+            }
+
+            // ---------------------------------------------------------------- corte A-A
+
+            /// <summary>
+            /// Corte A-A (eixo na vertical): linha de centro, Ø internos (simétricos à linha de centro, em cima ou embaixo
+            /// conforme a ponta onde cada Ø é medido), ângulo do cone interno e a altura do chato que não vai de ponta a
+            /// ponta, à direita. Os quadros de GD&amp;T dos Ø internos penduram nestas cotas (<see cref="Gdt"/>).
+            /// </summary>
+            public void Section(TurnedDimensionPlan plan, List<FlatSpec> flats, TurnedProfile p)
+            {
+                SideViewMap m = SectionMap;
+                if (m == null) return;
+                m.Local(p.ZMin, 0, out double ax, out double ay);
+                m.Local(p.ZMax, 0, out double bx, out double by);
+                double clx = m.SheetX((ax + bx) / 2);
+                double yLo = Math.Min(m.SheetY(ay), m.SheetY(by)), yHi = Math.Max(m.SheetY(ay), m.SheetY(by));
+                object cl = null;
+                try { cl = (object)_sheet.CenterLines.Add(clx, yLo - 0.004, 0.0, clx, yHi + 0.004, 0.0); }
+                catch (Exception ex) { _r.Failed.Add("corte A-A, linha de centro: " + Msg(ex)); }
+
+                int above = 0, below = 0;
+                bool innerAngles = plan.Angles.Any(a => !a.Face.External);
+                foreach (DiameterSpec spec in cl == null ? new List<DiameterSpec>() : plan.Diameters.Where(d => !d.Face.External).ToList())
+                {
+                    RevolvedFace f = spec.Face;
+                    string what = $"Ø{N(spec.Diameter)} (corte)";
+                    m.Local(f.Z0, f.R0, out double x0, out double y0);
+                    m.Local(f.Z1, f.R1, out double x1, out double y1);
+                    DvLine line = SectionLine(m, x0, y0, x1, y1);
+                    if (line == null) { _r.Failed.Add(what + ": geratriz não achada no corte"); continue; }
+                    double pickZ; bool keyPoint;
+                    if (f.Kind == RevolvedKind.Cylinder) { pickZ = (f.Z0 + f.Z1) / 2; keyPoint = false; }
+                    else { pickZ = Math.Abs(spec.Z - f.Z0) < Math.Abs(spec.Z - f.Z1) ? f.Z0 : f.Z1; keyPoint = true; }
+                    double rAt = f.Kind == RevolvedKind.Cylinder ? f.R0 : (pickZ == f.Z0 ? f.R0 : f.R1);
+                    m.Local(pickZ, rAt, out double px, out double py);
+                    if (f.Kind == RevolvedKind.Cylinder) { px = (line.X1 + line.X2) / 2; py = (line.Y1 + line.Y2) / 2; }
+                    dynamic d;
+                    try
+                    {
+                        d = _dims.AddSymmetricalDiameter(cl, clx, m.SheetY(py), 0.0, false, line.Ref, m.SheetX(px), m.SheetY(py), 0.0, keyPoint);
+                    }
+                    catch (Exception ex) { _r.Failed.Add(what + ": " + Msg(ex)); continue; }
+                    if (!Check((object)d, 2 * rAt, what, dd => dd.MeasurementAxisDirection = !(bool)dd.MeasurementAxisDirection)) continue;
+                    if (spec.Count > 1) TrySet(() => d.PrefixString = spec.Count + "x ");
+                    SetStyle((object)d, StylePan);
+                    ApplyTolerance((object)d, spec.Finish, f.External);
+                    TrySet(() => d.DisplayHalf = true);
+                    _diamDims[f] = (object)d;
+                    _sectionDims.Add((object)d);
+                    // a ponta medida mais perto de baixo do corte → cota embaixo; senão em cima
+                    bool down = m.SheetY(py) < (yLo + yHi) / 2;
+                    // em cima, o arco do ângulo interno fica colado no corte e o Ø uma fileira acima (Carlos, 14862.100)
+                    double target = down ? -(yLo - 0.010 - below++ * Pitch) : yHi + 0.010 + (innerAngles ? Pitch : 0) + above++ * Pitch;
+                    PlaceAcross((object)d, 0, down ? -1 : 1, target);
+                }
+
+                foreach (AngleSpec spec in plan.Angles.Where(a => !a.Face.External))
+                {
+                    RevolvedFace f = spec.Face;
+                    string what = $"ângulo {N(spec.IncludedDeg)}° (corte)";
+                    m.Local(f.Z0, f.R0, out double a0x, out double a0y); m.Local(f.Z1, f.R1, out double a1x, out double a1y);
+                    m.Local(f.Z0, -f.R0, out double b0x, out double b0y); m.Local(f.Z1, -f.R1, out double b1x, out double b1y);
+                    DvLine la = SectionLine(m, a0x, a0y, a1x, a1y), lb = SectionLine(m, b0x, b0y, b1x, b1y);
+                    if (la == null || lb == null) { _r.Failed.Add(what + ": geratrizes não achadas no corte"); continue; }
+                    // Cone interno é quase um cilindro: o vértice fica a ~180 mm e, na combinação errada, o arco vai
+                    // para o outro lado do vértice (meia-volta fora da folha). Medido no 14862.100 (2026-12-08): das 8
+                    // combinações (ordem das retas × MeasureLineDirection × AngleClockwise), fica a que dá o valor E
+                    // põe as pontas do arco junto do corte; depois o arco vai logo acima dele.
+                    double expected = spec.IncludedDeg * Math.PI / 180.0 * 1000.0, tolA = 0.5 * Math.PI / 180.0 * 1000.0 / 60.0;
+                    dynamic d = null;
+                    foreach (bool swap in new[] { false, true })
+                    {
+                        foreach (bool mld in new[] { true, false })
+                            foreach (bool cw in new[] { true, false })
+                            {
+                                if (d != null) break;
+                                dynamic t;
+                                try
+                                {
+                                    t = swap
+                                        ? _dims.AddAngleBetweenObjects(lb.Ref, m.SheetX((b0x + b1x) / 2), m.SheetY((b0y + b1y) / 2), 0.0, false,
+                                                                       la.Ref, m.SheetX((a0x + a1x) / 2), m.SheetY((a0y + a1y) / 2), 0.0, false)
+                                        : _dims.AddAngleBetweenObjects(la.Ref, m.SheetX((a0x + a1x) / 2), m.SheetY((a0y + a1y) / 2), 0.0, false,
+                                                                       lb.Ref, m.SheetX((b0x + b1x) / 2), m.SheetY((b0y + b1y) / 2), 0.0, false);
+                                }
+                                catch { continue; }
+                                TrySet(() => t.MeasureLineDirection = mld);
+                                TrySet(() => t.AngleClockwise = cw);
+                                double k4 = KeyY((object)t, 4), k5 = KeyY((object)t, 5);
+                                bool near = !double.IsNaN(k4) && !double.IsNaN(k5) &&
+                                            Math.Abs(k4 - (yLo + yHi) / 2) < (yHi - yLo) + 0.03 && Math.Abs(k5 - (yLo + yHi) / 2) < (yHi - yLo) + 0.03;
+                                if (Math.Abs(Value(t) - expected) <= tolA && near) { d = t; break; }
+                                try { t.Delete(); } catch { }
+                            }
+                        if (d != null) break;
+                    }
+                    if (d == null) { _r.Failed.Add(what + ": nenhuma combinação deu o ângulo com o arco junto do corte — cotar à mão"); continue; }
+                    _r.Created++;
+                    SetStyle((object)d, StylePan);
+                    // arco logo acima do corte: a ponta 4 anda linear com o TrackDistance
+                    try
+                    {
+                        double want = yHi + 0.004;
+                        d.TrackDistance = 0.01; double p1 = KeyY((object)d, 4);
+                        d.TrackDistance = 0.02; double p2 = KeyY((object)d, 4);
+                        double slope = (p2 - p1) / 0.01;
+                        if (Math.Abs(slope) > 1e-6) d.TrackDistance = 0.01 + (want - p1) / slope;
+                    }
+                    catch { }
+                    // texto à direita da linha de centro: à esquerda fica o Ø de cima (como o 2,5° do Carlos)
+                    object angObj = d;
+                    TrySet(() => Call(angObj, "SetKeyPoint", new object[] { 6, clx + 0.016, KeyY(angObj, 4) + 0.002, 0.0 }));
+                }
+
+                // Altura do chato que não vai de ponta a ponta (o "7" do Carlos): a reta do chato no corte, à direita.
+                double right = m.Lines.Count == 0 ? clx : m.SheetX(m.RightLocalX);
+                int col = 0;
+                foreach (FlatSpec fs in flats.Where(x => x.External && FlatStep(x, p)))
+                {
+                    FlatFace fa = fs.A;
+                    if (CutDir == null || Math.Abs(Dot(fa.Normal, CutDir)) < 0.99) continue;   // o corte não passa pelo chato
+                    string what = $"altura do chato {N(fs.Value)} (corte)";
+                    // os dois chatos aparecem no corte: fica o da direita (à esquerda fica a isométrica)
+                    DvLine line = null; double bestX = double.MinValue;
+                    foreach (double sgn in new[] { 1.0, -1.0 })
+                    {
+                        m.Local(fa.Z0, sgn * fa.Distance, out double x0, out double y0);
+                        m.Local(fa.Z1, sgn * fa.Distance, out double x1, out double y1);
+                        DvLine l = SectionLine(m, x0, y0, x1, y1);
+                        if (l != null && m.SheetX(l.X1) > bestX) { bestX = m.SheetX(l.X1); line = l; }
+                    }
+                    if (line == null) { _r.Failed.Add(what + ": reta não achada no corte"); continue; }
+                    dynamic d;
+                    try { d = _dims.AddLength(line.Ref); }
+                    catch (Exception ex) { _r.Failed.Add(what + ": " + Msg(ex)); continue; }
+                    if (!Check((object)d, fa.AxialLength, what)) continue;
+                    SetStyle((object)d, StylePan);
+                    double lx = m.SheetX((line.X1 + line.X2) / 2);
+                    int side = lx >= clx ? 1 : -1;
+                    PlaceAcross((object)d, side, 0, side * (side > 0 ? right : m.SheetX(m.LeftLocalX)) + 0.008 + col++ * Pitch);
+                }
+            }
+
+            /// <summary>Reta do corte entre dois pontos locais (mm): pontas iguais ou, sem elas, a colinear mais longa que os cobre.</summary>
+            private static DvLine SectionLine(SideViewMap m, double x0, double y0, double x1, double y1)
+            {
+                const double tol = 0.02;
+                Func<double, double, bool> near = (a, b) => Math.Abs(a - b) < tol;
+                DvLine exact = m.Lines.FirstOrDefault(l =>
+                    (near(l.X1, x0) && near(l.Y1, y0) && near(l.X2, x1) && near(l.Y2, y1)) ||
+                    (near(l.X1, x1) && near(l.Y1, y1) && near(l.X2, x0) && near(l.Y2, y0)));
+                if (exact != null) return exact;
+                double dx = x1 - x0, dy = y1 - y0, len = Math.Sqrt(dx * dx + dy * dy);
+                if (len < 1e-6) return null;
+                dx /= len; dy /= len;
+                Func<double, double, double> off = (x, y) => Math.Abs((x - x0) * dy - (y - y0) * dx);
+                return m.Lines.Where(l => off(l.X1, l.Y1) < tol && off(l.X2, l.Y2) < tol)
+                              .OrderByDescending(l => Math.Pow(l.X2 - l.X1, 2) + Math.Pow(l.Y2 - l.Y1, 2)).FirstOrDefault();
+            }
+
+            /// <summary>Direção da chamada (rad): a do raio, tombada 45° para fora quando ficaria quase vertical.</summary>
+            private double CalloutAngle(double dx, double dy, double csx)
+            {
+                double phi = Math.Atan2(dy, dx);
+                if (Math.Abs(Math.Cos(phi)) < 0.34)
+                {
+                    // lado livre: o que tem menos pontas já usadas (o Ø4 H7 tombou para a esquerda, longe do Ø13)
+                    int right = _knees.Count(q => q[0] >= csx), left = _knees.Count(q => q[0] < csx);
+                    double tilt = right > left ? 1 : -1;      // +1 = gira para a esquerda (anti-horário em cima)
+                    phi += (Math.Sin(phi) >= 0 ? tilt : -tilt) * Math.PI / 4;
+                }
+                return phi;
+            }
+
+            /// <summary>Ponta da chamada: sai do furo na direção <paramref name="phi"/> até <paramref name="reach"/> do centro.</summary>
+            private static double[] Knee(double hx, double hy, double phi, double cx, double cy, double reach)
+            {
+                double ux = Math.Cos(phi), uy = Math.Sin(phi);
+                double ox = hx - cx, oy = hy - cy;
+                double b = ox * ux + oy * uy, c = ox * ox + oy * oy - reach * reach;
+                double t = -b + Math.Sqrt(Math.Max(0, b * b - c));
+                return new[] { hx + t * ux, hy + t * uy };
+            }
+
+            private bool KneeClash(double[] k) => _knees.Any(q => Math.Abs(q[0] - k[0]) < 0.030 && Math.Abs(q[1] - k[1]) < 0.009);
+
+            // ---------------------------------------------------------------- fileiras da vista de topo
+
+            private sealed class EndRowDim { public object Dim; public double Wx, Wy, Base, Lo, Hi; }
+            private readonly List<EndRowDim> _endRows = new List<EndRowDim>();
+
+            /// <summary>Guarda a cota para a fileira: direção w (para fora), centro e raio da peça, trecho que ela mede.</summary>
+            private void Defer(object d, double wx, double wy, double csx, double csy, double rSheet, double lo, double hi) =>
+                _endRows.Add(new EndRowDim { Dim = d, Wx = wx, Wy = wy, Base = csx * wx + csy * wy + rSheet, Lo = lo, Hi = hi });
+
+            /// <summary>
+            /// Fileiras das cotas da vista de topo (Carlos, 14862.100): a cota menor mais perto da peça; cotas que não
+            /// se sobrepõem dividem a fileira (o 14 para cima e o 21 para baixo do centro na mesma coluna).
+            /// </summary>
+            public void EndBelowArrange()
+            {
+                foreach (var grp in _endRows.GroupBy(e => $"{Math.Round(e.Wx, 1)};{Math.Round(e.Wy, 1)}"))
+                {
+                    var rows = new List<List<EndRowDim>>();
+                    foreach (EndRowDim e in grp.OrderBy(x => x.Hi - x.Lo))
+                    {
+                        int r = 0;
+                        while (r < rows.Count && rows[r].Any(o => e.Lo < o.Hi - 1e-4 && e.Hi > o.Lo + 1e-4)) r++;
+                        if (r == rows.Count) rows.Add(new List<EndRowDim>());
+                        rows[r].Add(e);
+                        PlaceAcross(e.Dim, e.Wx, e.Wy, e.Base + 0.009 + r * 0.011);
+                    }
+                }
+            }
+
+            private void RadialHole(CdtHoleGroup g, TurnedProfile p, double originZ, ref int row)
+            {
+                CdtHole rep = g.Rep;
+                string what = "furo " + g.Describe();
+                // o furo aparece como círculo na lateral só se olha de frente para ele
+                _m.Local(rep.Z0, 0, out double hx, out double hy);
+                DvArc k = HoleCircle(_m, hx, hy, rep.Diameter);
+                if (k == null) { _r.Failed.Add(what + ": não aparece de frente na vista lateral — cotar à mão"); return; }
+
+                dynamic d = _dims.AddCircularDiameter(k.Ref);
+                if (Check((object)d, rep.Diameter, $"Ø{N(rep.Diameter)} ({what})"))
+                {
+                    SetStyle((object)d, StylePan);
+                    if (g.Count > 1) TrySet(() => d.PrefixString = g.Count + "x ");
+                    TrySet(() => d.SubfixString = rep.Through ? "PASSANTE" : $"PROF. {N(rep.Depth)}");
+                    ApplyTolerance((object)d, rep.Finish, external: false);
+                    double rr = rep.Diameter / 2000.0 * _m.Scale;
+                    TrySet(() => d.TrackDistance = rr + 0.012);
+                    TrySet(() => d.TrackAngle = -Math.PI / 4);
+                }
+
+                // posição no eixo: da face zero ao centro do furo, embaixo da peça
+                DvLine zeroLine = _m.VerticalAt(originZ);
+                if (zeroLine == null) { _r.Failed.Add(what + ": aresta da face zero não achada — posição à mão"); return; }
+                double expected = Math.Abs(rep.Z0 - originZ);
+                dynamic pd = _dims.AddDistanceBetweenObjects(zeroLine.Ref, _m.SheetX(zeroLine.X1), _m.SheetY((zeroLine.Y1 + zeroLine.Y2) / 2), 0.0, false,
+                                                             k.Ref, _m.SheetX(hx), _m.SheetY(hy), 0.0, true);
+                if (!Check((object)pd, expected, $"posição do {what}",
+                           dd => dd.MeasurementAxisDirection = !(bool)dd.MeasurementAxisDirection)) return;
+                SetStyle((object)pd, StylePan);
+                double target = -(_m.SheetY(_m.BottomLocalY)) + 0.02 + row * Pitch;
+                PlaceAcross((object)pd, 0, -1, target);
+                row++;
+            }
+
+            private static DvArc HoleCircle(SideViewMap m, double x, double y, double diameter) =>
+                m.Circles.Where(a => Math.Abs(a.R - diameter / 2) < 0.01 && Math.Abs(a.Cx - x) < 0.02 && Math.Abs(a.Cy - y) < 0.02)
+                         .FirstOrDefault();
 
             /// <summary>Ø do flange na vista de topo: diâmetro circular no círculo de fora, acima dele.</summary>
             private bool EndViewDiameter(DiameterSpec spec)
@@ -917,12 +1795,17 @@ namespace AutoEDM.Drawing
                     TrySet(() => d.BreakPosition = down ? 3 : 1);
                     TrySet(() => d.BreakDistance = 0.004);
                     PlaceAndVerify((object)d, drop, kd => down ? KeyY(kd, 4) < chY : KeyY(kd, 4) > chY);
+                    if (down)
+                        try { _lowestLabel = Math.Min(_lowestLabel, SheetMetalDrawingBuilder.Range((object)d)[1]); } catch { }
                 }
             }
 
+            /// <summary>Base (Y de folha) do rótulo mais baixo embaixo da peça (chanfro que desce): o GD&amp;T começa abaixo.</summary>
+            private double _lowestLabel = double.MaxValue;
+
             public void Angles(TurnedDimensionPlan plan)
             {
-                foreach (AngleSpec spec in plan.Angles)
+                foreach (AngleSpec spec in plan.Angles.Where(a => SectionMap == null || a.Face.External))
                 {
                     RevolvedFace f = spec.Face;
                     string what = $"ângulo {N(spec.IncludedDeg)}°";
@@ -998,6 +1881,27 @@ namespace AutoEDM.Drawing
                 else
                     Staircase(leftDiam.OrderBy(i => i.Ax), -1, y, +FrameRow);
 
+                // Corte A-A: o quadro na linha de cota do Ø, à esquerda (como o Carlos pôs o do Ø4,02).
+                foreach (FrameItem it in items.Where(i => i.Kind == AnchorKind.Section))
+                    Place(it, -1, it.Ax - SectionFrameLead, it.Ay, vertical: false);
+
+                // Face plana COM cota no eixo: o quadro pendura na linha de chamada dela, logo acima da peça e
+                // para fora, na altura do símbolo B (Carlos, 14862.100). Duas do mesmo lado sobem um degrau.
+                double topY = _m.SheetY(_m.TopLocalY) + DatumLift;
+                var used = new Dictionary<int, int>();
+                foreach (FrameItem it in items.Where(i => i.Kind == AnchorKind.Plane).ToList())
+                {
+                    StationDim st = _stationDims.FirstOrDefault(s => Math.Abs(s.Z - it.Frame.Face.Z0) < SideViewMap.Tol);
+                    if (st == null) continue;
+                    int side = st.X < mid ? -1 : +1;
+                    used.TryGetValue(side, out int k);
+                    if (side == _datumSide) k = Math.Max(k, 1);
+                    used[side] = k + 1;
+                    it.Target = st.Dim; it.Ax = st.X; it.Ay = topY + k * FrameRow;
+                    Place(it, side, st.X, it.Ay, vertical: false);
+                    items.Remove(it);
+                }
+
                 // Faces planas: em cima a chamada vertical cairia sobre a linha de chamada da cota no
                 // eixo da mesma face, então todas descem — pega no pé da aresta, escada abaixo da
                 // escadinha de Ø, caixa à direita, a pega mais à direita no 1º degrau. As duas metades
@@ -1006,9 +1910,18 @@ namespace AutoEDM.Drawing
                 foreach (FrameItem it in planes)
                     if (AnchorOnFace(it.Frame.Face, below: true, out object t, out double bx, out double by)) { it.Target = t; it.Ax = bx; it.Ay = by; }
                 y = Math.Min(LowestDiameterEnd(), _m.SheetY(_m.BottomLocalY)) - FrameGap - 0.006;
-                double a = Staircase(planes.Where(i => i.Ax >= mid).OrderByDescending(i => i.Ax), +1, y, -FrameRow);
-                double b = Staircase(planes.Where(i => i.Ax < mid).OrderByDescending(i => i.Ax), +1, y, -FrameRow);
-                LowestFrameY = double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Min(a, b);
+                if (_lowestLabel < double.MaxValue) y = Math.Min(y, _lowestLabel - FrameGap - 0.004);
+                // Peça curta (a caixa é mais larga que meia peça): uma escada só, senão as caixas das duas metades,
+                // no mesmo degrau, se cobrem (14862.100: 14 mm de comprimento).
+                double boxes = planes.Select(i => i.Width + BreakLeg).DefaultIfEmpty(0).Max();
+                if (right - left < 2 * boxes + 0.010)
+                    LowestFrameY = Staircase(planes.OrderByDescending(i => i.Ax), +1, y, -FrameRow);
+                else
+                {
+                    double a = Staircase(planes.Where(i => i.Ax >= mid).OrderByDescending(i => i.Ax), +1, y, -FrameRow);
+                    double b = Staircase(planes.Where(i => i.Ax < mid).OrderByDescending(i => i.Ax), +1, y, -FrameRow);
+                    LowestFrameY = double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Min(a, b);
+                }
             }
 
             /// <summary>Margem da moldura da folha (m): o template da casa desenha a borda a 10 mm.</summary>
@@ -1022,7 +1935,10 @@ namespace AutoEDM.Drawing
             /// <summary>Y (folha) do degrau mais baixo usado pelo GD&amp;T embaixo da peça — os raios descem além dele.</summary>
             public double LowestFrameY { get; private set; } = double.NaN;
 
-            private enum AnchorKind { EndView, Diameter, Plane }
+            private enum AnchorKind { EndView, Diameter, Plane, Section }
+
+            /// <summary>Lado (−1/+1) da chamada do símbolo B na fileira de cima (0 = não foi para cima).</summary>
+            private int _datumSide;
 
             private sealed class FrameItem
             {
@@ -1054,14 +1970,20 @@ namespace AutoEDM.Drawing
                     {
                         double y = _m.SheetY(_m.TopLocalY) + DatumLift;
                         int side = st.X < mid ? -1 : +1;
+                        _datumSide = side;
                         df = _sheet.DatumFrames.AddByTerminator(st.Dim, st.X, y, 0.0, false);
                         df.Datum = letter;
                         df.AddVertex(st.X + side * DatumLeader, y, 0.0);
                     }
                     else if (_diamDims.TryGetValue(face, out object dim))
                     {
-                        // Eixo: triângulo na ponta de baixo da linha de cota do Ø, chamada para baixo.
-                        double x = KeyX(dim, 5), y = KeyY(dim, 5);
+                        // Eixo: triângulo na LINHA DE CHAMADA de baixo, no X da linha de cota, e a caixa embaixo dela
+                        // (Carlos, 14862.100). Preso na linha de cota, a chamada saía na horizontal (sai sempre
+                        // perpendicular ao elemento preso) e a caixa caía ao lado.
+                        int low = KeyY(dim, 4) <= KeyY(dim, 5) ? 4 : 5;
+                        double x = KeyX(dim, low);
+                        double y = Math.Min(KeyY(dim, 0), KeyY(dim, 2));
+                        if (double.IsNaN(y)) y = KeyY(dim, low);
                         df = _sheet.DatumFrames.AddByTerminator(dim, x, y, 0.0, false);
                         df.Datum = letter;
                         df.AddVertex(x, y - DatumLeader, 0.0);
@@ -1081,7 +2003,9 @@ namespace AutoEDM.Drawing
             }
 
             /// <summary>Símbolo de referência: altura acima da peça e comprimento da chamada (m de folha).</summary>
-            private const double DatumLift = 0.006, DatumLeader = 0.010;
+            private const double DatumLift = 0.0015, DatumLeader = 0.010;
+            /// <summary>Quadro do corte: a caixa sai à esquerda do texto do Ø (o Carlos deu ~28 mm de chamada no Ø4,02).</summary>
+            private const double SectionFrameLead = 0.018;
 
             /// <summary>
             /// Onde a chamada do quadro pega: Ø da lateral na ponta de CIMA da linha de cota (é o
@@ -1095,6 +2019,14 @@ namespace AutoEDM.Drawing
                 if (_diamDims.TryGetValue(f.Face, out object dim))
                 {
                     it.Target = dim;
+                    if (_sectionDims.Contains(dim))
+                    {
+                        // ponta na linha de cota, no lado esquerdo (a seta da esquerda)
+                        it.Kind = AnchorKind.Section;
+                        it.Ax = Math.Min(KeyX(dim, 0), KeyX(dim, 2)); it.Ay = KeyY(dim, 4);
+                        if (double.IsNaN(it.Ax)) it.Ax = Math.Min(KeyX(dim, 4), KeyX(dim, 5));
+                        return it;
+                    }
                     if (_endViewDims.Contains(dim)) { it.Kind = AnchorKind.EndView; it.Ax = KeyX(dim, 4); it.Ay = KeyY(dim, 4); return it; }
                     it.Kind = AnchorKind.Diameter;
                     int high = KeyY(dim, 4) >= KeyY(dim, 5) ? 4 : 5;
@@ -1232,7 +2164,8 @@ namespace AutoEDM.Drawing
                         object li = lines.Item(i);
                         object[] ai = Call(li, "GetStartPoint", new object[] { 0.0, 0.0 }, 0, 1);
                         object[] bi = Call(li, "GetEndPoint", new object[] { 0.0, 0.0 }, 0, 1);
-                        double mx = ((double)ai[0] + (double)bi[0]) / 2;
+                        // balão em cima (com o corte ao lado): a aresta mais alta; senão a mais à direita
+                        double mx = IsoBalloonAbove ? ((double)ai[1] + (double)bi[1]) / 2 : ((double)ai[0] + (double)bi[0]) / 2;
                         if (mx > best) { best = mx; l = li; a = ai; b = bi; }
                     }
                     object[] o = Call(IsoView, "GetOrigin", new object[] { 0.0, 0.0 }, 0, 1);
@@ -1241,20 +2174,26 @@ namespace AutoEDM.Drawing
                     double py = (double)o[1] + sc * ((double)a[1] + (double)b[1]) / 2;
                     // Texto logo à direita da isométrica, um pouco acima da ponta; a chamada vem por último
                     // (SetTerminator depois das propriedades — na ordem contrária a ponta se perde).
-                    double textX = px + 0.02;
+                    double textX = px + 0.02, textY = py + 0.017;
                     try
                     {
                         object[] rg = Call(IsoView, "Range", new object[] { 0.0, 0.0, 0.0, 0.0 }, 0, 1, 2, 3);
                         textX = Math.Max(textX, (double)rg[2] + 0.004);
+                        // vértice do texto: o bloco de 5 linhas vai de +3 a −16 mm dele (medido no Desenho28) →
+                        // +18 mm deixa a base 2 mm acima da isométrica
+                        if (IsoBalloonAbove) { textX = (double)rg[0] + 0.020; textY = (double)rg[3] + 0.018; }
                     }
                     catch { }
-                    dynamic balloon = _sheet.Balloons.Add(textX, py + 0.017, 0.0);
+                    dynamic balloon = _sheet.Balloons.Add(textX, textY, 0.0);
                     TrySet(() => balloon.Leader = true);
                     TrySet(() => balloon.Callout = 1);
                     TrySet(() => balloon.BalloonType = 0);
                     balloon.BalloonText = "%{Nome do Arquivo|GP}\rMaterial: %{Material|GP}\rÁrea de superfície: %{Área de superfície|GP}" +
                                           "\rPeso: %{Massa|GP}\rVolume: %{Volume|GP}";
                     balloon.SetTerminator((object)((dynamic)l).Reference, px, py, 0.0, false);
+                    // a SE ignora o ponto do Add e põe o texto junto da ponta (sobre a isométrica, 14862.100);
+                    // o vértice 1 é o texto (Move não mexe nele) — medido em 2026-12-08
+                    if (IsoBalloonAbove) TrySet(() => balloon.SetVertex(1, textX, textY, 0.0));
                 }
                 catch (Exception ex) { _r.Failed.Add("balão de propriedades: " + Msg(ex)); }
             }

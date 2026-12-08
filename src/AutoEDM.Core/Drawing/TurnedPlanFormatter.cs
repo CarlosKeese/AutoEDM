@@ -13,6 +13,7 @@ namespace AutoEDM.Drawing
         public static string Describe(TurnedProfile profile, TurnedDimensionPlan plan, RevolvedFace zero = null)
         {
             var sb = new StringBuilder();
+            sb.AppendLine($"Modo: {(profile.Mode == TurningMode.TurningCenter ? "CDT (centro de torneamento, sem eixo Y)" : "Torno (só o concêntrico ao eixo)")}");
             sb.AppendLine($"Peça torneada: comprimento {N(profile.Length)} mm, Ø máx {N(2 * profile.RMax)} mm, {profile.Faces.Count} faces.");
 
             double origin = zero?.Z0 ?? (plan.Stations.Count > 0 ? plan.Stations[0].Z : 0);
@@ -46,6 +47,25 @@ namespace AutoEDM.Drawing
                                   Why(f.B == null ? $"eixo até o chato, face {f.A.Id}" : $"{(f.External ? "entre chatos" : "rasgo")}, faces {f.A.Id} e {f.B.Id}", f.Finish));
             }
 
+            if (profile.Holes.Count > 0)
+            {
+                var holes = CdtHolePlan.Build(profile);
+                sb.AppendLine($"Furos (CDT): {profile.Holes.Count} furo(s) em {holes.Count} grupo(s)");
+                foreach (CdtHoleGroup g in holes) sb.AppendLine($"  {g.Describe()}{Tol(g.Rep.Finish, false)}");
+            }
+
+            var inner = profile.InternalFaces.ToList();
+            if (inner.Count > 0)
+            {
+                sb.AppendLine($"Interno (furo/alojamento no eixo): {inner.Count} face(s) — vão para a vista em corte (a fazer; hoje saem em aresta oculta)");
+                foreach (RevolvedFace f in inner.OrderBy(x => x.Z0))
+                    sb.AppendLine($"  {(f.Kind == RevolvedKind.Torus ? "R" + N(f.MinorRadius) : "Ø" + N(2 * f.RMax))} {f.Kind} z=[{N(f.Z0)};{N(f.Z1)}]");
+            }
+
+            Section(sb, "Fresamento na face (C+X) — ainda sem cota automática, conforme 3D", profile.FaceMilled);
+            Section(sb, "FORA DOS LIMITES DO CDT (sem eixo Y) — conforme 3D / outro processo", profile.OutOfLimits);
+            Section(sb, "Não cotado no modo Torno (não concêntrico ao eixo)", profile.Ignored);
+
             GdtPlan gdt = GdtPlan.Build(profile);
             sb.AppendLine($"GD&T (posição 0,01 — nota da tabela): {gdt.Frames.Count} quadro(s)");
             if (gdt.DatumA != null) sb.AppendLine($"  referência A = eixo do Ø{N(2 * gdt.DatumA.R0)} ({gdt.DatumA.Finish.ColorName})");
@@ -68,6 +88,37 @@ namespace AutoEDM.Drawing
         }
 
         private static string N(double v) => v.ToString("0.###", Br);
+
+        /// <summary>Lista agrupada pelo motivo (o texto depois de "face N (Tipo): "), com até 4 faces de exemplo.</summary>
+        private static void Section(StringBuilder sb, string title, System.Collections.Generic.List<string> items)
+        {
+            if (items.Count == 0) return;
+            sb.AppendLine($"{title}: {items.Count}");
+            foreach (string line in Grouped(items)) sb.AppendLine("  " + line);
+        }
+
+        /// <summary>"Nx motivo (faces 1, 2, ...)" por motivo, do mais frequente para o menos.</summary>
+        public static System.Collections.Generic.IEnumerable<string> Grouped(System.Collections.Generic.IEnumerable<string> items)
+        {
+            foreach (var g in items.GroupBy(Reason).OrderByDescending(g => g.Count()))
+            {
+                var ids = g.Select(FaceTag).Where(t => t != null).Take(4).ToList();
+                yield return $"{g.Count()}x {g.Key}{(ids.Count > 0 ? " (faces " + string.Join(", ", ids) + (g.Count() > ids.Count ? ", ..." : "") + ")" : "")}";
+            }
+        }
+
+        private static string Reason(string item)
+        {
+            int i = item.IndexOf("): ", System.StringComparison.Ordinal);
+            return i >= 0 ? item.Substring(i + 3) : item;
+        }
+
+        private static string FaceTag(string item)
+        {
+            if (!item.StartsWith("face ", System.StringComparison.Ordinal)) return null;
+            int sp = item.IndexOf(' ', 5);
+            return sp > 5 ? item.Substring(5, sp - 5) : null;
+        }
 
         private static string Feature(RevolvedFace f) =>
             f.Kind == RevolvedKind.Plane ? $"face Z={N(f.Z0)}" : $"Ø{N(2 * f.RMax)} ({(f.External ? "eixo" : "furo")})";

@@ -105,7 +105,10 @@ namespace AutoEDM.Mcp
         private const string FaceZeroArg =
             "{\"type\":\"object\",\"properties\":{" +
             "\"face_zero\":{\"type\":\"integer\",\"description\":\"Face.ID da face plana de onde partem as cotas de comprimento " +
-            "(fica virada para a direita). Os números estão no fim de 'se_desenho_2d_plano'. Omitido = a ponta oposta à cabeça.\"}}," +
+            "(fica virada para a direita). Os números estão no fim de 'se_desenho_2d_plano'. Omitido = a ponta oposta à cabeça.\"}," +
+            "\"modo\":{\"type\":\"string\",\"enum\":[\"torno\",\"cdt\"],\"description\":\"torno (padrão) = só o concêntrico ao eixo, o resto " +
+            "não é cotado; cdt = centro de torneamento sem eixo Y: também chatos, furos axiais (posição pelo C) e radiais pelo centro, " +
+            "e lista o que fica fora dos limites da máquina.\"}}," +
             "\"additionalProperties\":false}";
 
         public static readonly IReadOnlyList<ToolSpec> All = new List<ToolSpec>
@@ -550,7 +553,9 @@ namespace AutoEDM.Mcp
                     "toro) no sistema do eixo, resolve a cor pela tabela da ferramentaria (estilo de face '11 - MED CALIB', " +
                     "'20 - VEDAÇÃO'... ou o RGB) e lista as cotas que 'se_desenho_2d' criaria — posições no eixo a partir da face zero, diâmetros, " +
                     "raios, chanfros e ângulos — com a tolerância de cada uma — e o GD&T (referências A/B e quadros de 0,01). " +
-                    "No fim lista as faces planas que podem ser a face zero, com o número de cada uma. Chatos (planos paralelos ao eixo) são aceitos e viram cota entre chatos na vista de topo; outra face fora do eixo recusa a peça. Nada é alterado."
+                    "No fim lista as faces planas que podem ser a face zero, com o número de cada uma. Modo 'torno' ignora o que não é concêntrico; " +
+                    "modo 'cdt' cota também chatos e furos axiais/radiais e lista fresamento na face e o que está fora dos limites do CDT (sem eixo Y). " +
+                    "Lista também as faces internas (que irão para a vista em corte). Nada é alterado."
             },
             new ToolSpec
             {
@@ -558,7 +563,7 @@ namespace AutoEDM.Mcp
                 Writes = true,
                 InputSchemaJson = FaceZeroArg,
                 Description =
-                    "Botão 'Des. 2D (Torno)'. Cria um DESENHO NOVO (.dft, sem salvar) da PEÇA torneada ativa a partir do template " +
+                    "Botão 'Des. 2D' › Torno ou CDT ('modo'). Cria um DESENHO NOVO (.dft, sem salvar) da PEÇA torneada ativa a partir do template " +
                     "PanFlight: vista lateral com o eixo na horizontal e a face zero virada para a DIREITA (como no torno), vista de topo, " +
                     "isométrica e as cotas do plano — as de comprimento partindo da face zero — com a " +
                     "tolerância da cor e o GD&T das faces de precisão. Toda cota é conferida contra o 3D; a que não bate é apagada e relatada. Não altera a peça."
