@@ -437,7 +437,8 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 | `se_lista_corte` | Lista de corte | montagem + ocorrências | não | — (texto; a impressão fica na janela) |
 | `se_lista_modificacoes` | Lista de modificações | montagem | não | — (só a varredura; o .xlsx fica na janela) |
 | `se_ficha` | Ficha (spec-sheet) | montagem | arquivos | — |
-| `se_desenho_dobra` | Des. 2D › Chaparia | chapa (`.psm`) salva | sim (desenho novo; padrão plano se faltar) | — |
+| `se_desenho_dobra` | Des. 2D › Chaparia | chapa (`.psm` ou `.par` com recursos de chapa) salva | sim (desenho novo; padrão plano se faltar; título/Nº da peça) | `quantidade` |
+| `se_desenho_chapa` | Des. 2D › Chapa plana | peça/chapa plana salva | sim (desenho novo; título/Nº da peça) | `quantidade` |
 | `se_dxf_cnc` | DXF CNC | peça/chapa salva, ou montagem salva + ocorrências | arquivos | — |
 | `se_criar_base` | Criar Base | peça **síncrona** | sim | `apenasPlanejar`, `material`, `blank` (nº da lista), `afastamentoMm`, `alturaMm`, `fixacao`, `faixa` |
 | `se_unir_superficies` | Unir superfícies | peça **síncrona** | sim | — |
@@ -867,7 +868,7 @@ A montagem ativa **não é salva**; a pasta `Porta Molde` e os arquivos dela sã
 
 ## 4.5e Des. 2D — id 30 (peça ou chapa)
 
-O botão abre a escolha **Torno / Chaparia (dobra)** com a opção do documento já marcada (`.par` → torno, `.psm` → chaparia; tipos 4 e 9 contam como chapa). A outra fica desabilitada com o motivo. Nos dois o desenho nasce do template da casa e fica **aberto, sem salvar**.
+O botão abre a escolha **Torno / Chaparia (dobra) / Chapa plana** com a opção do documento já marcada: chapa plana (`PlateDrawingBuilder.LooksFlat`) → Chapa plana; `.psm` (tipos 4 e 9) ou `.par` com padrão plano → Chaparia; senão Torno. A que não serve fica desabilitada com o motivo. A **quantidade** (Chaparia e Chapa plana) vai nas NOTAS. O desenho nasce do template da casa e fica **aberto, sem salvar**; título e Nº vazios/genéricos da peça são preenchidos (a peça fica alterada, sem salvar).
 
 **Torno com chatos** (2026-12-04, 15428.309-CDT) — plano PARALELO ao eixo não recusa mais a peça: vira `FlatFace` em `TurnedProfile.Flats` (`TurnedProfileReader.ToFlat`). Regra pura em `FlatPlan` (`FlatPlanTests`): par de normais opostas = uma cota entre os planos (material entre eles = coluna de eixos; rasgo = coluna de furos), chato sozinho = eixo até o chato, valores iguais (sextavado) uma vez só. No desenho a vista lateral olha de frente para o chato (`ViewFrame.For`), na vista de topo os chatos viram retas e a cota sai embaixo dela, com a tolerância da cor; os cliques seguem a ordem da Chaparia (o 1º par mediu o comprimento da reta, 12,845 em vez de 26). Comprimento do chato no eixo ainda não é cotado. Plano inclinado em relação ao eixo continua recusando. Faces de revolução partidas pelo chato (mesmo tipo, Z, raio e cor) contam uma vez (`TurnedDimensionPlan.Unsplit`): antes saía "2x Ø30" e "6x" chanfro.
 
@@ -878,14 +879,23 @@ O botão abre a escolha **Torno / Chaparia (dobra)** com a opção do documento 
 | Passo | Regra / valor | Onde |
 |---|---|---|
 | Padrão plano ausente | `FlatPatternModels.Add` + `FlatPatterns.Add(aresta, face, vértice, 0)` pela maior face plana e a aresta reta mais longa; a chapa fica alterada, sem salvar | `CreateFlatPattern` |
-| Escala | a maior de 5, 2, 1, 1:2, 1:4, 1:5, 1:10 em que a planificada cabe em 50% × 22% da folha e a dobrada em 28% × 30% | `ChooseScale` |
-| Planificada | `AddSheetMetalView(…, 2)`, deitada (`SetRotationAngle(π/2)`) quando sai em pé; dobra = `DVLine2d.EdgeType 6` | `Create` |
-| Cotas da planificada | comprimento e largura pelas linhas de borda; cada dobra medida da ponta esquerda (ou da borda de baixo), em escada de 7 mm | `Create` |
-| Tabela de dobras | `DraftBendTables.Add`; cabeçalhos SEQ. / RAIO / ÂNGULO / SENTIDO, colunas Feature e Included Angle escondidas; canto sup. direito | `Create` |
-| Dobrada | entre as vistas 4, 1 e 2, a de mais arcos; comprimento embaixo; altura na própria vista se topo e base se sobrepõem em X, senão na lateral; largura na lateral | `Create` |
+| Escala | a maior da casa em que a planificada com as fileiras de cota de cada lado cabe na coluna esquerda (64 %) e, abaixo dela, a dobrada + lateral + NOTAS até o carimbo; a vista é criada em 1:1, planejada e reescalada (`ScaleFactor`). Altura do perfil × profundidade pela linha de dobra mais comprida (`FoldProfile`: perfil U 118×42×30 → 42 × 30; caixa 178×178×63 → 63 × 178) | `ChooseScale`, `FoldProfile` |
+| Planificada | `AddSheetMetalView(…, 2)`, deitada (`SetRotationAngle(π/2)`) quando sai em pé; dobra = `DVLine2d.EdgeType 6`; canto sup. esquerdo do quadro | `Create` |
+| Cotas da planificada | `SheetDimPlan.Flat` (regra pura, `SheetDimPlanTests`), tudo em linha de base: ACIMA dobras verticais e degraus do contorno (recortes/entalhes) a partir da esquerda, comprimento por fora; DIREITA dobras/degraus horizontais a partir de baixo; ESQUERDA altura dos centros de furo e a largura por fora; ABAIXO posição dos centros de furo; um Ø por diâmetro com "Nx". Degrau a ≤ 3 mm de uma dobra = alívio (não cota); coordenada repetida = uma cota; escada de 7 mm | `SheetDimPlan`, `DimWriter.Apply` |
+| Tabela de dobras | `DraftBendTables.Add`; cabeçalhos SEQ. / RAIO / ÂNGULO / SENTIDO, colunas Feature e Included Angle escondidas; canto sup. direito. Todas as dobras no mesmo sentido: coluna SENTIDO escondida e nota "TODAS AS DOBRAS PARA BAIXO/CIMA" (o texto da célula Down/Up **não** aceita sobrescrita, medido 2026-12-07) | `BendTable`, `DirectionNote` |
+| Dobrada | entre as vistas 4, 1 e 2, a de mais arcos de raio de dobra; abaixo da planificada; pontas das abas curtas (retornos) e comprimento embaixo (espessura só nas NOTAS); altura na própria vista se topo e base se sobrepõem em X, senão na lateral; largura na lateral | `Create`, `FoldSteps` |
+| Solda | dobras verticais **e** horizontais = cantos fechados: chamada "PREENCHER FOLGAS COM SOLDA" na isométrica, como o balão do Carlos no BASE.dft (`Balloons.Add` no ponto do texto, `Callout = 1`, `Leader`, `AddVertex` no canto, `SetTerminator` na aresta, `BreakLine`). Medido: vértice 1 = seta, último = texto; `SetTerminator` desloca o balão inteiro, por isso os vértices são repostos depois | `WeldNote`, `HasClosedCorners` |
+| Layout (Carlos afinou no BASE, 2026-12-07) | conjunto planificada + dobradas empurrado para a direita (metade da sobra da coluna, até 25 mm); tabela de dobras presa pelo canto superior direito (`AnchorPoint = 1`) a 15 mm da borda, 0,86 × altura; isométrica na maior escala da casa que caiba entre o carimbo (0,222 × altura) e a tabela, alinhada à direita; NOTAS no canto inferior esquerdo (14 mm) | `ShiftRight`, `TableBottom`, `IsoBox`, `PlaceIso`, `Notes` |
+| Ø | Ø **radial** (`AddRadialDiameter`) com o texto fora da peça: `TerminatorPosition = false`, `BreakPosition = 3`, `SetKeyPoint(3, joelho)`; joelho no canto direito alto/baixo da vista, passando a fileira de cotas da direita, ou chamada curta a 45° quando o canto fica a mais de 65 mm do furo. O patamar com texto horizontal (`Leader`) é só leitura pela API — sai só arrastando na tela | `DimWriter.PullOut` |
+| Cota apertada | menos de 8 mm no papel: texto e setas por fora, do lado da borda de referência (`BreakPosition` 3/1, `TerminatorPosition = true`, `BreakDistance` 4,5 mm) | `DimWriter.TextOutside` |
+| NOTAS | caixa no canto inferior esquerdo: material (`MechanicalModeling/Material`, lido por índice), espessura, quantidade, corte a laser, sentido das dobras, furos passantes, solda dos cantos | `PlateDrawingRules.BentNotes` |
 | Conferência | cliques alinhados (mesma altura / mesma abscissa), depois linha ↔ ponto final; aceita só \|valor − esperado\| ≤ 0,02 mm **e** a linha de cota no alvo e no eixo certo | `PickOrder`, `DimWriter` |
 
-Chapa dobrada modelada como peça comum (`.par`, sem recurso de chapa) não planifica — refazer como `.psm`.
+Chapa dobrada modelada como peça comum (`.par`, sem recurso de chapa) não planifica — refazer como `.psm`. `.par` com recursos de chapa e padrão plano (o BASE.par) funciona.
+
+**Conferência das cotas de furo e degrau** (2026-12-07): clique na aresta pelo **meio** dela; a Solid Edge escolhe sozinha o eixo da cota e às vezes mede o outro — `DimWriter.Measure` lê o valor e, se não bate, inverte `MeasurementAxisDirection` e lê de novo (resolveu os 5 furos do BASE e a "aba a 13"). Furo aceita também a distância da borda oposta (L − x).
+
+**Chapa plana** — `Drawing/PlateDrawingBuilder.cs` (regras em `PlateDrawingRules`): mesma leitura do DXF CNC (`PlateCncDxfExporter.Analyze`); vista principal deitada no canto sup. esquerdo com o mesmo `SheetDimPlan` da planificada (recortes, furos, comprimento, largura), escala pela fileira de cotas (`ChooseScale` com fileiras: 62 % × 58 % da folha); vista da espessura embaixo; isométrica embaixo à direita e NOTAS no canto inferior esquerdo (mesmo arranjo da Chaparia); NOTAS com material, quantidade, nome do arquivo de corte, furos e canais. Contorno sem borda reta (disco) cai nas cotas totais pelos extremos. Gerado pela sonda no TAMPA DO TANQUE (2026-12-07: 12 cotas conferidas); falta o clique no botão.
 
 ## 4.5f DXF CNC — id 36 (peça, chapa ou montagem)
 

@@ -57,7 +57,8 @@ namespace AutoEDM.Mcp
                 case "se_ficha": return SpecSheet(app, doc);
                 case "se_desenho_2d_plano": return TurnedDrawing(app, doc, argsJson, create: false);
                 case "se_desenho_2d": return TurnedDrawing(app, doc, argsJson, create: true);
-                case "se_desenho_dobra": return SheetMetalDrawing(app, doc);
+                case "se_desenho_dobra": return SheetMetalDrawing(app, doc, argsJson);
+                case "se_desenho_chapa": return PlateDrawing(app, doc, argsJson);
                 case "se_ordenar_pathfinder_plano": return SortPathFinder(doc, apply: false);
                 case "se_ordenar_pathfinder": return SortPathFinder(doc, apply: true);
                 case "se_criar_base": return CreateBase(app, doc, argsJson);
@@ -453,15 +454,39 @@ namespace AutoEDM.Mcp
             return res.Summary + "\nO desenho ficou aberto SEM salvar.\n\n" + text;
         }
 
-        /// <summary>"Des. 2D" › Chaparia: desenho da chapa dobrada ativa, aberto e SEM salvar.</summary>
-        private static string SheetMetalDrawing(dynamic app, dynamic doc)
+        /// <summary>"Des. 2D" › Chaparia: desenho da chapa dobrada ativa (.psm ou .par com recursos de chapa), aberto e SEM salvar.</summary>
+        private static string SheetMetalDrawing(dynamic app, dynamic doc, string argsJson)
         {
+            string refuse = SheetPrecheck(doc);
+            if (refuse != null) return refuse;
+            SheetMetalDrawingResult res = SheetMetalDrawingBuilder.Create((object)app, (object)doc,
+                new SheetMetalDrawingOptions { Quantity = ReadInt(argsJson, "quantidade", 1, 1, 9999) });
+            return res.Summary + (res.Ok ? "\nO desenho ficou aberto SEM salvar." : "");
+        }
+
+        /// <summary>"Des. 2D" › Chapa plana: desenho de corte da chapa plana ativa, aberto e SEM salvar.</summary>
+        private static string PlateDrawing(dynamic app, dynamic doc, string argsJson)
+        {
+            string refuse = SheetPrecheck(doc);
+            if (refuse != null) return refuse;
+            if (!PlateDrawingBuilder.LooksFlat((object)doc))
+                return "RECUSADO: a peça ativa não parece uma chapa plana (maior face × espessura ≠ volume). Para chapa dobrada use 'se_desenho_dobra'.";
+            PlateDrawingResult res = PlateDrawingBuilder.Create((object)app, (object)doc,
+                new PlateDrawingOptions { Quantity = ReadInt(argsJson, "quantidade", 1, 1, 9999) });
+            return res.Summary + (res.Ok ? "\nO desenho ficou aberto SEM salvar." : "");
+        }
+
+        /// <summary>Peça ou chapa ativa e salva (o desenho se liga ao arquivo); null = pode seguir.</summary>
+        private static string SheetPrecheck(dynamic doc)
+        {
+            int type = -1; try { type = (int)doc.Type; } catch { }
+            if (type != 1 && type != 4 && type != 9)
+                return "RECUSADO: precisa de uma PEÇA (.par) ou CHAPA (.psm) ativa. Troque a janela em foco no Solid Edge e chame de novo.";
             string path = null;
             try { path = (string)doc.FullName; } catch { }
             if (string.IsNullOrEmpty(path))
-                return "A chapa ainda não foi salva — o desenho precisa do arquivo .psm para o vínculo. Salve e chame de novo.";
-            SheetMetalDrawingResult res = SheetMetalDrawingBuilder.Create((object)app, (object)doc);
-            return res.Summary + (res.Ok ? "\nO desenho ficou aberto SEM salvar." : "");
+                return "A peça ainda não foi salva — o desenho precisa do arquivo para o vínculo. Salve e chame de novo.";
+            return null;
         }
 
         private static string SawCutList(dynamic app, dynamic doc)
