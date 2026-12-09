@@ -358,9 +358,9 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 **Lista tipada no `se_com_chamar` (2026-12-01):** `{"tipo":"Face","refs":["c1","c2"]}` ou `{"tipo":"Face","todos":"caminho da coleção"}` vira `Face[]` do interop (`Array.CreateInstance`), para membros que recusam `object[]` (`DISP_E_TYPEMISMATCH`). Tipos numa lista fixa (Face, Edge, Vertex, Body, Occurrence, objeto); cada elemento passa por `QueryInterface` antes da chamada. Validado: `Constructions.CopySurfaces.Add(n, Face[])` na própria peça cria o `CopySurface` (2 faces e as 19 do corpo).
 
-## 2.3 Referência das 52 ferramentas
+## 2.3 Referência das 54 ferramentas
 
-25 de leitura, 25 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
+26 de leitura, 28 de escrita (a seção 2.3.1 traz as que espelham os botões da ribbon, mais a troca de ambiente). Fonte: `Mcp/ToolCatalog.cs` (schema) e `Mcp/SeToolRunner.cs` (implementação e guardas).
 
 > **Criar eletrodos inteligente (2026-11-12).** `se_criar_eletrodos` (e o botão) agora: em PEÇA cria a montagem `<código>_EDM.asm` (origem na face de fechamento e no centro da peça); acha a queima em todas as peças — rosa "17 - EROS. CAVIDADES" (Ra 1,6), cores de Ra e roxo "16" que a fresa não faz (Ra 3,2); divide por aresta compartilhada, une o que cabe num perfil de cobre e dobra geometria idêntica; com `confirmar` constrói cada eletrodo como SÓLIDO (prisma sobre a pegada − corpo da peça até o plano exato de fechamento, e um pescoço RETO de 1 mm: a seção da ponta no fechamento extrudada na vertical) mais faixa, bloco e fixação. Argumentos: `confirmar`, `margemMm` (1), `unir` (true), `folgaUniaoMm` (5), `roxoNaoFresavel` (true). Só AVISA quando o eletrodo não é fresável; dividir, corte a fio, GAP e pintura ainda não estão no fluxo. Estado, rota e regras: `docs/PLANO_CRIAR_ELETRODOS.md`.
 
@@ -444,6 +444,7 @@ Cada botão virou uma ferramenta que chama **o mesmo método do Core**. Só a bo
 | `se_unir_superficies` | Unir superfícies | peça **síncrona** | sim | — |
 | `se_aplicar_gap` | Aplicar GAP | peça **ordenada** | sim | `ra` — omitido = o Ra gravado na peça |
 | `se_alojamento_oring` | Alojamento de O'ring | peça **ordenada** + a FACE selecionada | sim | `apenasPlanejar` (**padrão true**), `arestas`, `tipo`, `vedacao`, `elastomero`, `pressao`, `metricos`, `secaoMm`, `afastamentoMm`, `anel`, `aceitarForaDaNorma` |
+| `se_fechar_alojamento` | Fechar alojamento | peça **ordenada** + uma parede de cada alojamento selecionada | sim | `apenasPlanejar` (**padrão true**: lista vão, altura e centro), `diametroMm` (Ø do furo do fio, exigido para fechar) |
 | `se_porta_molde_plano` / `se_porta_molde` | Porta-molde | montagem **salva** | só o segundo | `familia` (polimold/mud/babyplast/zamak), `guias`, `pinosRetorno`, `automatico`, `serie`, `p1Mm`, `p2Mm`, `curso`, `tipo`, `aco`, `montagem`, `colunamento`, `centro`, `particaoMm`, `ladoFixoNegativo`, `girar`, `margemMm`, `fundoMm`, `folgaCursoMm`, `alturaExtrairMm`, `canalMm`, `excluir[]`, `produtos[]` — o que não vier sai das escolhas gravadas do projeto e, com porta-molde existente, da configuração dele |
 | `se_sonda_malha` | — (só MCP) | peça | só com `seccionamento` | `seccionamento` — conferido contra a chave de escrita na hora |
 | `se_sonda_interpart` | — (só MCP) | montagem | peças descartáveis | — |
@@ -544,12 +545,13 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 | 38 | Simular programa | WEDM | qualquer (nem precisa de documento) | qualquer |
 | 30 | Des. 2D | Desenho | peça ou chapa | qualquer |
 | 36 | DXF de corte | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
+| 40 | Fechar alojamento | Desenho | peça + uma parede de cada alojamento selecionada | **ORDENADO** |
 | 28 | Malha → sólido | Eng. Reversa | peça (com corpo de malha) | qualquer — cria peça nova **ordenada** |
 | 19 / 21 / 22 / 23 / 20 | Ligar ponte / Status / Liberar escrita / Somente leitura / Desligar | MCP | — | — |
 
 Os cinco comandos MCP ficam **fora** da tabela `Specs` de propósito: a ponte precisa subir com a SE vazia.
 
-**Ids aposentados (2026-11-09):** 6 (Inspecionar seleção), 8/9 (gravador), 13 (Sonda de rosca), 15 (Sonda inter-part) e 24 (Sonda de malha) saíram da ribbon — continuam como ferramentas MCP (`se_inspecionar_selecao`, `se_gravador_*`, `se_sonda_rosca`, `se_sonda_interpart`, `se_sonda_malha`). Cada botão tem o seu ícone (`tools/make_ribbon_res.ps1`, ids de imagem 1–5 e 7–30); mudou a ribbon, sobe o `GuiVersion` (hoje 31).
+**Ids aposentados (2026-11-09):** 6 (Inspecionar seleção), 8/9 (gravador), 13 (Sonda de rosca), 15 (Sonda inter-part) e 24 (Sonda de malha) saíram da ribbon — continuam como ferramentas MCP (`se_inspecionar_selecao`, `se_gravador_*`, `se_sonda_rosca`, `se_sonda_interpart`, `se_sonda_malha`). Cada botão tem o seu ícone (`tools/make_ribbon_res.ps1`, ids de imagem 1–5 e 7–34); mudou a ribbon, sobe o `GuiVersion` (hoje 33).
 
 ## 4.2 Eletrodos
 
@@ -984,6 +986,28 @@ item, no lugar certo e na pose de trabalho. Código: `Mold/EdmPlanBuilder.cs` (r
 
 Medido pela sonda (`DrawingProbe --plano-edm=<par> --lado=PlusX`) numa pasta de teste: placa 788 × 338 × 1,5 com +Z → caixa
 (−394…394, −169…169, −1,5…0); com +X → (−0,75…0,75, −169…169, −788…0); 1 relação (aterramento).
+
+## 4.5h Fechar alojamento — id 40 (peça, **ordenada**)
+
+Prepara a peça de processo para o CAM de fio (Carlos, 2026-12-09). O processista fazia à mão: espessura nas paredes
+do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botão faz isso em cada alojamento
+**passante** (encaixe de postiço, furo de extrator) de que uma parede foi selecionada. Código:
+`Mold/PocketClose/PocketClosePlanner.cs` (regras puras, testes em `PocketClosePlannerTests`) e
+`PocketCloseModeler.cs` (COM); janela `UI/WireHoleDialog.cs` (Ø, lembra o último da sessão).
+
+| Passo | Regra / valor | Onde |
+|---|---|---|
+| Paredes | da face clicada, as faces de normal horizontal (eixo Z só) ligadas por aresta comum (mesmo `Edge.ID`), em busca em largura | `Plan` |
+| Recusas | topo/fundo clicado, chanfro clicado, contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm | `Plan` |
+| Mesmo alojamento | duas faces do mesmo alojamento contam uma vez | `SamePocket` |
+| Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro) | `CloseOne` |
+| Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Se não fechar, apaga os dois recursos | `CloseOne`, `IsClosed` |
+| Furo | Ø digitado (< menor vão − 0,2 mm), no centro da caixa do vão, da tampa de cima até a profundidade das paredes; plano paralelo à tampa a 0 mm (sem chanfro a tampa some no topo: cai no plano de base) + `Holes.AddFinite`, lado conferido | `WireHole` |
+| Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" e "Passagem do fio N Ø…" | `CloseOne` |
+
+As faces lidas morrem a cada recurso: antes de cada alojamento o plano é refeito pela caixa da parede clicada.
+Provado pela ponte MCP em rascunhos: 60 × 60 × 20 com alojamento 20 × 30 e chanfro de 1 mm (fechou, chanfro ficou,
+furo Ø3 de Z 0 a 19 no centro) e dois alojamentos 20 × 20 (Ø4 em cada). MCP: `se_fechar_alojamento`.
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 

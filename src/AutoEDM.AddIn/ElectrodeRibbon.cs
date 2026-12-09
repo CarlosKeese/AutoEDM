@@ -61,6 +61,7 @@ namespace AutoEDM.AddIn
         private const int CmdProgramaCut20 = 37;     // WEDM: peça de corte CUTnn → programa ISO da CUT 20 (só lê o modelo)
         private const int CmdSimularPrograma = 38;   // WEDM: janela de simulação de um ISO da CUT 20 (não toca no CAD)
         private const int CmdNovoPlanoEdm = 39;      // ELETRODOS: peça numa montagem nova em 02 - PROCESSO\<código>\<código>_EDM
+        private const int CmdFecharAlojamento = 40;  // DESENHO: fecha alojamentos passantes mantendo o chanfro + furo do fio (PEÇA ordenada)
 
         public ElectrodeRibbon() : base()
         {
@@ -110,6 +111,7 @@ namespace AutoEDM.AddIn
                 case CmdAlivioExtratores: AlivioExtratores(); break;
                 case CmdDxfCnc: DxfCnc(); break;
                 case CmdNovoPlanoEdm: NovoPlanoEdm(); break;
+                case CmdFecharAlojamento: FecharAlojamento(); break;
             }
         }
 
@@ -827,6 +829,45 @@ namespace AutoEDM.AddIn
                 if (!AutoEDM.Mold.ProcessDrawingBuilder.Build((object)app, plan, out error))
                     MessageBox.Show("O desenho de processo não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
                                     "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            });
+        }
+
+        /// <summary>
+        /// Botão "Fechar alojamento" do grupo Desenho (Carlos, 2026-12-09): na peça de processo ORDENADA, cada
+        /// alojamento passante de que uma parede foi selecionada é fechado mantendo o chanfro (espessura de 1 mm +
+        /// excluir faces) e ganha o furo de passagem do fio com o Ø digitado. Casca fina sobre
+        /// <see cref="AutoEDM.Mold.PocketClose.PocketCloseModeler"/>.
+        /// </summary>
+        private void FecharAlojamento()
+        {
+            const string title = "AutoEDM — Fechar alojamento";
+            Run(CmdFecharAlojamento, (connector, doc, p) =>
+            {
+                dynamic app = AddInSession.App;
+                var faces = new System.Collections.Generic.List<object>();
+                foreach (AutoEDM.Selection.PickedFace f in ElectrodeBuilder.ReadSelectedFaces((object)doc, out int _)) faces.Add(f.Face);
+                if (faces.Count == 0)
+                {
+                    MessageBox.Show("Selecione UMA parede de cada alojamento passante a fechar (a face lateral do encaixe, " +
+                                    "não o chanfro nem o topo) e clique de novo.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                var plans = AutoEDM.Mold.PocketClose.PocketCloseModeler.PlanSelected((object)doc, faces,
+                    out System.Collections.Generic.List<string> problems);
+                if (plans.Count == 0)
+                {
+                    MessageBox.Show("Nenhum alojamento a fechar:" + Environment.NewLine + "  " +
+                                    string.Join(Environment.NewLine + "  ", problems), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                double? dia = WireHoleDialog.Ask(plans.Count);
+                if (dia == null) return;
+
+                var r = AutoEDM.Mold.PocketClose.PocketCloseModeler.Close((object)app, faces, dia.Value);
+                MessageBox.Show(r.Summary(), title, MessageBoxButtons.OK,
+                    r.Failed.Count > 0 || r.Warnings.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
             });
         }
 
@@ -1960,6 +2001,7 @@ namespace AutoEDM.AddIn
                 // montagem — o tipo é conferido no próprio comando.
                 { CmdDxfCnc,              new CommandSpec("DXF de corte (CNC, laser, plasma, oxicorte)", DocKind.Any, ModelingEnv.Any) },
                 { CmdNovoPlanoEdm,        new CommandSpec("Novo plano EDM", DocKind.Any, ModelingEnv.Any) },
+                { CmdFecharAlojamento,    new CommandSpec("FECHAR ALOJAMENTO", DocKind.Part, ModelingEnv.Ordered) },
                 // WEDM: só LÊ as curvas e grava .igs. Síncrono porque é onde o Carlos prepara os perfis.
                 { CmdExportarPerfisWedm,  new CommandSpec("EXPORTAR PERFIS WEDM (IGES por Z)", DocKind.Part, ModelingEnv.Synchronous) },
                 // Cria curva derivada a partir das arestas das superfícies: mesmo ambiente do

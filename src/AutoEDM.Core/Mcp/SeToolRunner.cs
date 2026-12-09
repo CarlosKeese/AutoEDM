@@ -80,6 +80,7 @@ namespace AutoEDM.Mcp
                 { "se_unir_superficies",      new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_aplicar_gap",           new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
                 { "se_alojamento_oring",      new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
+                { "se_fechar_alojamento",     new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
                 { "se_sonda_malha",           new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_sonda_interpart",       new Requirement(DocKind.Assembly, ModelingEnv.Any) },
                 { "se_gravador_iniciar",      new Requirement(DocKind.Any,      ModelingEnv.Any) },

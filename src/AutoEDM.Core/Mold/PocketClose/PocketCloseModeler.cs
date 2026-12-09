@@ -1,0 +1,535 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using AutoEDM.Com;
+using AutoEDM.Diagnostics;
+using AutoEDM.Drawing;
+using AutoEDM.Model;
+using AutoEDM.Sealing;
+using AutoEDM.Selection;
+
+namespace AutoEDM.Mold.PocketClose
+{
+    /// <summary>Resultado do "Fechar alojamento".</summary>
+    public sealed class PocketCloseResult
+    {
+        public readonly List<PocketPlan> Plans = new List<PocketPlan>();
+        public readonly List<string> Done = new List<string>();
+        public readonly List<string> Failed = new List<string>();
+        public readonly List<string> Warnings = new List<string>();
+        public int Closed => Done.Count;
+
+        public string Summary()
+        {
+            var sb = new System.Text.StringBuilder();
+            if (Done.Count > 0) sb.AppendLine($"{Done.Count} alojamento(s) fechado(s):").AppendLine("  " + string.Join(Environment.NewLine + "  ", Done));
+            if (Failed.Count > 0) sb.AppendLine($"{Failed.Count} não fechado(s):").AppendLine("  " + string.Join(Environment.NewLine + "  ", Failed));
+            if (Warnings.Count > 0) sb.AppendLine("Avisos:").AppendLine("  " + string.Join(Environment.NewLine + "  ", Warnings));
+            if (sb.Length == 0) sb.Append("Nada a fazer.");
+            return sb.ToString().TrimEnd();
+        }
+    }
+
+    /// <summary>
+    /// Fecha alojamentos passantes na PEÇA ORDENADA mantendo o chanfro, e fura a passagem do fio (WEDM) no meio —
+    /// o processo manual do processista (15428.200_CDU, lido em 2026-12-09), provado peça por peça num rascunho:
+    /// <list type="number">
+    /// <item><c>Model.Thickens.Add(lado, 1 mm, n, Face[] tipado)</c> nas paredes: a faixa cresce para DENTRO do vão
+    ///   (lado 2 no rascunho; conferido pela medida, lado errado apaga e tenta o outro).</item>
+    /// <item><c>Body.CreateCollection(1 = seFaceCollection)</c> + <c>Faces.Add</c> das faces internas da faixa →
+    ///   <c>Model.DeleteFaces.Add(coleção)</c>: a SE cura (Heal) e o vão fecha; o chanfro, que fica fora da faixa,
+    ///   continua. (No síncrono o DeleteFaces deu E_FAIL — skill solid-edge-com; no ordenado, OK.)</item>
+    /// <item>Furo liso Ø digitado no centro do vão, da tampa de cima da faixa até a de baixo (altura das paredes),
+    ///   pela receita do Alívio de extratores: plano paralelo à face a 0 mm + <c>Holes.AddFinite</c>.</item>
+    /// </list>
+    /// </summary>
+    public static class PocketCloseModeler
+    {
+        private const int igLeft = 1, igRight = 2;
+        private const int igQueryAll = 1;
+        private const int igRegularHole = 33;
+        private const int seFaceCollection = 1;
+        private const long igFeatureOK = 1216476310L, igFeatureFailed = 1216476311L;
+
+        /// <summary>Só lê e planeja: um plano por alojamento (faces clicadas do mesmo alojamento contam uma vez).</summary>
+        public static List<PocketPlan> PlanSelected(dynamic doc, IList<object> seedFaces, out List<string> problems)
+        {
+            problems = new List<string>();
+            var plans = new List<PocketPlan>();
+            object body = BodyOf(doc, seedFaces.FirstOrDefault());
+            List<PocketFace> faces = ReadFaces(body, seedFaces.FirstOrDefault(), out string why);
+            if (faces == null) { problems.Add("faces da peça ilegíveis — " + why); return plans; }
+            FaceGeometry.TryGetBodyRangeMm(body, out double[] bmin, out double[] bmax);
+
+            for (int i = 0; i < seedFaces.Count; i++)
+            {
+                int id = IdOf(seedFaces[i]);
+                PocketPlan p = id < 0 ? new PocketPlan { Error = "a face selecionada não tem ID legível" } : PocketClosePlanner.Plan(faces, id, bmin, bmax);
+                string label = $"face {i + 1}";
+                if (!p.Ok) { problems.Add($"{label}: {p.Error}"); Log.Info($"Fechar alojamento: {label} recusada — {p.Error}"); continue; }
+                if (plans.Any(q => PocketClosePlanner.SamePocket(q, p))) { Log.Info($"Fechar alojamento: {label} é do mesmo alojamento de outra face — conta uma vez."); continue; }
+                Log.Info($"Fechar alojamento: {label} → {p.Describe()}.");
+                plans.Add(p);
+            }
+            return plans;
+        }
+
+        /// <summary>Fecha os alojamentos das faces clicadas e fura a passagem do fio Ø <paramref name="holeDiameterMm"/>.</summary>
+        public static PocketCloseResult Close(dynamic app, IList<object> seedFaces, double holeDiameterMm)
+        {
+            var res = new PocketCloseResult();
+            dynamic doc = null;
+            try { doc = app.ActiveDocument; } catch { }
+            if (doc == null) { res.Failed.Add("documento ativo sumiu."); return res; }
+
+            List<PocketPlan> plans = PlanSelected(doc, seedFaces, out List<string> problems);
+            res.Failed.AddRange(problems);
+            foreach (PocketPlan p in plans)
+            {
+                string bad = PocketClosePlanner.CheckHole(p, holeDiameterMm);
+                if (bad != null) { res.Failed.Add($"{Label(p)}: {bad}"); continue; }
+                res.Plans.Add(p);
+            }
+
+            int n = 0;
+            using (var scope = new SketchScope(doc, "Fechar alojamento"))
+            {
+                foreach (PocketPlan p in res.Plans)
+                {
+                    n++;
+                    try
+                    {
+                        if (CloseOne(app, scope, p, n, holeDiameterMm, res, out string done)) res.Done.Add(done);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Error($"Fechar alojamento {n}: falhou.", e);
+                        res.Failed.Add($"{Label(p)}: {e.GetBaseException().Message}");
+                    }
+                }
+            }
+            Log.Info($"Fechar alojamento: {res.Done.Count} fechado(s), {res.Failed.Count} falha(s).");
+            return res;
+        }
+
+        private static string Label(PocketPlan p)
+        {
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            return string.Format(pt, "alojamento {0:0.##} × {1:0.##} mm", p.SpanAMm, p.SpanBMm);
+        }
+
+        // ------------------------------------------------------------------ um alojamento
+
+        private static bool CloseOne(dynamic app, SketchScope scope, PocketPlan planned, int n, double diaMm, PocketCloseResult res, out string done)
+        {
+            done = null;
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            dynamic doc = app.ActiveDocument;
+
+            // As faces lidas no planejamento morrem a cada recurso: replaneja pela parede clicada, reachada pela caixa.
+            PocketPlan p = Replan(doc, planned, out List<object> walls, out string why);
+            if (p == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
+            Log.Info($"Fechar alojamento {n}: {p.Describe()}.");
+            int ax = p.Axis;
+
+            // (1) Adicionar espessura nas paredes, para dentro do vão.
+            object thicken = null;
+            List<object> inner = null;
+            foreach (int side in new[] { igRight, igLeft })
+            {
+                var typed = walls.Select(w => (SolidEdgeGeometry.Face)w).ToArray();
+                try { thicken = Invoke((object)app.ActiveDocument.Models.Item(1).Thickens, "Add", side, Units.MmToM(PocketClosePlanner.BandMm), typed.Length, typed); }
+                catch (Exception e) { Log.Warn($"  Thickens.Add lado {side}: " + e.GetBaseException().Message); thicken = null; continue; }
+                string st = StatusOf(thicken);
+                inner = InnerFaces(thicken, p, out string measure);
+                Log.Info($"  adicionar espessura lado {side}: {st}; {measure}.");
+                if (st != "igFeatureFailed" && inner != null && inner.Count > 0) break;
+                TryDelete(thicken, "espessura do lado errado");
+                thicken = null;
+                inner = null;
+                // as paredes morreram com o recurso: relê
+                p = Replan(app.ActiveDocument, planned, out walls, out why);
+                if (p == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
+            }
+            if (thicken == null)
+            {
+                // 15335.203 em contexto da 15335.asm (2026-12-09): falhou nos dois lados; a mesma geometria (guia Ø4,05 +
+                // cone + alívio + raio no topo) numa peça avulsa funcionou. Suspeita: edição em contexto.
+                res.Failed.Add($"{Label(p)}: a SE recusou o \"Adicionar espessura\" nos dois lados. Se a peça está aberta " +
+                               "em contexto da montagem, abra o .par sozinho e tente de novo (veja o log).");
+                return false;
+            }
+
+            // (2) Excluir as faces internas da faixa: a SE cura e o vão fecha.
+            object deleteFace = null;
+            try
+            {
+                dynamic body = app.ActiveDocument.Models.Item(1).Body;
+                object coll = (object)body.CreateCollection(seFaceCollection, Type.Missing, Type.Missing);
+                foreach (object f in inner) ((dynamic)coll).Add(f);
+                deleteFace = (object)app.ActiveDocument.Models.Item(1).DeleteFaces.Add(coll);
+            }
+            catch (Exception e) { Log.Warn("  DeleteFaces.Add: " + e.GetBaseException().Message); }
+            string dst = StatusOf(deleteFace);
+            bool closed = deleteFace != null && dst != "igFeatureFailed" && IsClosed(app.ActiveDocument, p, out string closedMeasure);
+            Log.Info($"  excluir face ({inner.Count} face(s)): {dst}" + (deleteFace == null ? "" : closed ? "; vão fechado" : "; vão NÃO fechou"));
+            if (!closed)
+            {
+                TryDelete(deleteFace, "exclusão de faces que não fechou");
+                TryDelete(thicken, "espessura do alojamento que não fechou");
+                res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão (veja o log).");
+                return false;
+            }
+            Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.#} mm)", n, PocketClosePlanner.BandMm));
+            Rename(deleteFace, string.Format(pt, "Fechar alojamento {0}", n));
+
+            // (3) Furo do fio: da tampa de cima da faixa até a de baixo, no centro do vão.
+            object hole = WireHole(app.ActiveDocument, scope, thicken, p, diaMm, out string holeWhy);
+            if (hole == null)
+            {
+                res.Warnings.Add(string.Format(pt, "{0}: fechado, mas o furo do fio não saiu — {1}. Faça o furo Ø{2:0.##} à mão no centro ({3:0.###}; {4:0.###}; {5:0.###}).",
+                    Label(p), holeWhy, diaMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]));
+                done = Label(p) + ": fechado, SEM furo";
+                return true;
+            }
+            Rename(hole, string.Format(pt, "Passagem do fio {0} Ø{1:0.##}", n, diaMm));
+            done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} × {2:0.##} mm em ({3:0.###}; {4:0.###}; {5:0.###})",
+                Label(p), diaMm, p.DepthMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]);
+            return true;
+        }
+
+        /// <summary>Replaneja pela parede clicada (reachada pela caixa): as faces vivas e o plano atualizado.</summary>
+        private static PocketPlan Replan(dynamic doc, PocketPlan planned, out List<object> walls, out string why)
+        {
+            walls = null;
+            why = null;
+            object body = BodyOf(doc, null);
+            var comById = new Dictionary<int, object>();
+            List<PocketFace> faces = ReadFaces(body, null, out why, comById);
+            if (faces == null) { why = "faces da peça ilegíveis — " + why; return null; }
+            PocketFace seed = faces.Where(f => PocketClosePlanner.IsWall(f, planned.Axis))
+                                   .FirstOrDefault(f => SameBox(f.MinMm, planned.SeedMinMm) && SameBox(f.MaxMm, planned.SeedMaxMm));
+            if (seed == null) { why = "a parede clicada não foi reachada no corpo depois do recurso anterior"; return null; }
+            FaceGeometry.TryGetBodyRangeMm(body, out double[] bmin, out double[] bmax);
+            PocketPlan p = PocketClosePlanner.Plan(faces, seed.Id, bmin, bmax);
+            if (!p.Ok) { why = p.Error; return null; }
+            walls = p.WallIds.Select(id => comById[id]).ToList();
+            return p;
+        }
+
+        /// <summary>As faces da faixa paralelas ao eixo e DENTRO do vão (lado certo); null = lado errado ou ilegível.</summary>
+        private static List<object> InnerFaces(object thicken, PocketPlan p, out string measure)
+        {
+            measure = "faces ilegíveis";
+            if (thicken == null) return null;
+            int ax = p.Axis, a = (ax + 1) % 3, b = (ax + 2) % 3;
+            var inner = new List<object>();
+            int outside = 0;
+            try
+            {
+                dynamic faces = ((dynamic)thicken).Faces[igQueryAll];
+                int n = (int)faces.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    object f = (object)faces.Item(i);
+                    PocketFace pf = ReadFace(f, readEdges: false);
+                    if (pf == null || !PocketClosePlanner.IsWall(pf, ax)) continue;
+                    // dentro = a caixa da face cabe no vão encolhido da faixa (com folga de 0,1 mm)
+                    double halfA = p.SpanAMm / 2 - PocketClosePlanner.BandMm + 0.1, halfB = p.SpanBMm / 2 - PocketClosePlanner.BandMm + 0.1;
+                    bool inside = pf.MinMm[a] >= p.CenterMm[a] - halfA && pf.MaxMm[a] <= p.CenterMm[a] + halfA &&
+                                  pf.MinMm[b] >= p.CenterMm[b] - halfB && pf.MaxMm[b] <= p.CenterMm[b] + halfB;
+                    if (inside) inner.Add(f); else outside++;
+                }
+                measure = $"{n} face(s), {inner.Count} parede(s) da faixa dentro do vão, {outside} fora";
+            }
+            catch (Exception e) { measure = "faces da espessura ilegíveis (" + e.GetBaseException().Message + ")"; return null; }
+            return outside == 0 && inner.Count > 0 ? inner : null;
+        }
+
+        /// <summary>Fechou = nenhuma parede (face paralela ao eixo) do corpo dentro do vão encolhido da faixa.</summary>
+        private static bool IsClosed(dynamic doc, PocketPlan p, out string measure)
+        {
+            measure = "";
+            int ax = p.Axis, a = (ax + 1) % 3, b = (ax + 2) % 3;
+            List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out string why);
+            if (faces == null) { measure = why; return true; }   // ilegível: confia no Status
+            double halfA = p.SpanAMm / 2 - PocketClosePlanner.BandMm / 2, halfB = p.SpanBMm / 2 - PocketClosePlanner.BandMm / 2;
+            int left = faces.Count(f => PocketClosePlanner.IsWall(f, ax) &&
+                f.MaxMm[ax] > p.AxisMinMm + 0.01 && f.MinMm[ax] < p.AxisMaxMm - 0.01 &&
+                f.MinMm[a] > p.CenterMm[a] - halfA && f.MaxMm[a] < p.CenterMm[a] + halfA &&
+                f.MinMm[b] > p.CenterMm[b] - halfB && f.MaxMm[b] < p.CenterMm[b] + halfB);
+            measure = $"{left} parede(s) dentro do vão";
+            return left == 0;
+        }
+
+        // ------------------------------------------------------------------ furo do fio
+
+        private static object WireHole(dynamic doc, SketchScope scope, object thicken, PocketPlan p, double diaMm, out string why)
+        {
+            why = "veja o log";
+            int ax = p.Axis;
+            double[] axisVec = ProfilePlaneFrame.AxisVector(ax);
+            double[] into = new double[3]; into[ax] = -1;   // da tampa de cima (AxisMax) para dentro do material
+
+            object cap = TopCap(thicken, p);
+            object plane = FacePlane(doc, scope, cap, p.CenterMm, axisVec, out bool isBase);
+            if (plane == null) { why = "o plano na tampa da faixa não saiu"; return null; }
+
+            object hd = HoleData(doc, diaMm);
+            if (hd == null) { why = "o Solid Edge recusou os dados do furo (HoleData)"; return null; }
+
+            bool? preferRight = null;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                dynamic ps = scope.AddProfileSet();
+                dynamic prof;
+                try { prof = ps.Profiles.Add(plane); }
+                catch (Exception e) { why = "esboço no plano recusado — " + e.GetBaseException().Message; scope.DropProfileSet((object)ps); return null; }
+                ProfilePlaneFrame frame = ProfilePlaneFrame.Discover((object)prof);
+                if (frame == null || !frame.TryTo2dMm((object)prof, p.CenterMm, out double x, out double y))
+                { why = "referencial do esboço ilegível"; scope.DropProfileSet((object)ps); return null; }
+                if (preferRight == null) preferRight = ProfilePlaneFrame.Dot(frame.Normal, into) > 0;
+                int side = (attempt == 0) == preferRight.Value ? igRight : igLeft;
+                prof.Holes2d.Add(Units.MmToM(x), Units.MmToM(y));
+                try { prof.End(1); } catch (Exception e) { Log.Warn("  Profile.End: " + e.GetBaseException().Message); }
+
+                object feat;
+                try { feat = (object)doc.Models.Item(1).Holes.AddFinite(prof, side, Units.MmToM(p.DepthMm), hd); }
+                catch (Exception e) { Log.Warn($"  Holes.AddFinite lado {side}: " + e.GetBaseException().Message); scope.DropProfileSet((object)ps); continue; }
+                string st = StatusOf(feat);
+                double[] inside = ProfilePlaneFrame.Add(p.CenterMm, into, Math.Min(p.DepthMm / 2, 1.0));
+                bool reaches = Covers(feat, inside, out string measure);
+                Log.Info($"  furo do fio lado {side}: {st}; {measure}.");
+                if (st != "igFeatureFailed" && reaches)
+                {
+                    scope.Release((object)ps);
+                    if (!isBase) scope.HideTempPlane(plane);
+                    try { prof.Visible = false; } catch { }
+                    ORingGrooveModeler.HideFeatureSketch(feat);
+                    return feat;
+                }
+                TryDelete(feat, "furo do lado errado");
+                scope.DropProfileSet((object)ps);
+            }
+            why = "a SE não furou em nenhum dos dois lados";
+            return null;
+        }
+
+        /// <summary>A tampa de cima da faixa: face do recurso com a normal no eixo, na cota de cima das paredes.</summary>
+        private static object TopCap(object thicken, PocketPlan p)
+        {
+            try
+            {
+                dynamic faces = ((dynamic)thicken).Faces[igQueryAll];
+                int n = (int)faces.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    object f = (object)faces.Item(i);
+                    PocketFace pf = ReadFace(f, readEdges: false);
+                    if (pf?.Normal == null || Math.Abs(pf.Normal[p.Axis]) < 0.99) continue;
+                    if (Math.Abs(pf.MaxMm[p.Axis] - p.AxisMaxMm) < 0.02 && Math.Abs(pf.MinMm[p.Axis] - p.AxisMaxMm) < 0.02) return f;
+                }
+            }
+            catch (Exception e) { Log.Warn("  tampa da faixa ilegível: " + e.GetBaseException().Message); }
+            Log.Info("  tampa de cima da faixa não achada — plano pelo plano-base.");
+            return null;
+        }
+
+        /// <summary>
+        /// Plano na cota da boca de cima: paralelo à tampa a 0 mm (receita do Alívio de extratores); reserva:
+        /// paralelo ao plano-base perpendicular ao eixo. Conferido por GetRootPoint/GetNormal, sem esboço de sondagem.
+        /// </summary>
+        private static object FacePlane(dynamic doc, SketchScope scope, object face, double[] onPlaneMm, double[] axisVec, out bool isBase)
+        {
+            isBase = false;
+            Func<object, bool> fits = pl =>
+            {
+                ProfilePlaneFrame f = ProfilePlaneFrame.OfRefPlane(pl);
+                return f == null || (Math.Abs(f.SignedDistance(onPlaneMm)) < 0.01 && Math.Abs(ProfilePlaneFrame.Dot(f.Normal, axisVec)) > 0.999);
+            };
+            if (face != null)
+            {
+                try
+                {
+                    object pl = (object)doc.RefPlanes.AddParallelByDistance(face, 0.0, igRight, Type.Missing, Type.Missing, Type.Missing);
+                    if (pl != null && fits(pl)) { scope.TrackTempPlane(pl); return pl; }
+                    Hide(pl);
+                    Log.Info("  [plano] paralelo à tampa fora do lugar — tentando pelo plano-base.");
+                }
+                catch (Exception e) { Log.Warn("  [plano] AddParallelByDistance(tampa, 0): " + e.GetBaseException().Message); }
+            }
+            for (int i = 1; i <= 3; i++)
+            {
+                object basePlane;
+                try { basePlane = (object)doc.RefPlanes.Item(i); } catch { continue; }
+                ProfilePlaneFrame bf = ProfilePlaneFrame.OfRefPlane(basePlane);
+                if (bf == null || Math.Abs(ProfilePlaneFrame.Dot(bf.Normal, axisVec)) < 0.9999) continue;
+                double dist = Math.Abs(bf.SignedDistance(onPlaneMm));
+                if (dist < 0.001) { isBase = true; return basePlane; }
+                foreach (int side in new[] { igRight, igLeft })
+                {
+                    object pl = null;
+                    try { pl = (object)doc.RefPlanes.AddParallelByDistance(basePlane, Units.MmToM(dist), side, Type.Missing, Type.Missing, Type.Missing); }
+                    catch (Exception e) { Log.Warn($"  [plano] AddParallelByDistance(Item({i}), {dist:0.###} mm, lado {side}): " + e.GetBaseException().Message); continue; }
+                    if (pl != null && fits(pl)) { scope.TrackTempPlane(pl); return pl; }
+                    Hide(pl);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Furo liso, fundo reto: <c>HoleDataCollection.Add</c> (21 parâmetros), Ø em metros.</summary>
+        private static object HoleData(dynamic doc, double diameterMm)
+        {
+            try
+            {
+                object hdc = (object)doc.HoleDataCollection;
+                var a = new object[21];
+                for (int i = 0; i < a.Length; i++) a[i] = Type.Missing;
+                a[0] = igRegularHole;
+                a[1] = Units.MmToM(diameterMm);
+                a[20] = true;                       // IgnoreSavedDefaultValues
+                return hdc.GetType().InvokeMember("Add", BindingFlags.InvokeMethod, null, hdc, a);
+            }
+            catch (Exception e) { Log.Warn("  HoleDataCollection.Add: " + e.GetBaseException().Message); return null; }
+        }
+
+        /// <summary>O ponto de dentro do furo cai na caixa de alguma face do recurso?</summary>
+        private static bool Covers(object feat, double[] pointMm, out string measure)
+        {
+            measure = "sem faces legíveis";
+            try
+            {
+                object faces = feat.GetType().InvokeMember("Faces", BindingFlags.GetProperty, null, feat, new object[] { igQueryAll });
+                dynamic coll = faces;
+                int n = 0; try { n = (int)coll.Count; } catch { }
+                if (n == 0) { measure = "furo sem faces"; return false; }
+                for (int i = 1; i <= n; i++)
+                {
+                    if (!FaceGeometry.TryGetRangeMm((object)coll.Item(i), out double[] lo, out double[] hi)) continue;
+                    bool ok = true;
+                    for (int k = 0; k < 3 && ok; k++) ok = pointMm[k] >= lo[k] - 0.05 && pointMm[k] <= hi[k] + 0.05;
+                    if (ok) { measure = $"{n} face(s), ponto de dentro coberto"; return true; }
+                }
+                measure = $"{n} face(s), ponto de dentro NÃO coberto (lado errado)";
+                return false;
+            }
+            catch (Exception e) { measure = "faces do furo ilegíveis (" + e.GetBaseException().Message + ") — aceito pelo Status"; return true; }
+        }
+
+        // ------------------------------------------------------------------ leitura das faces
+
+        /// <summary>O corpo: do documento; se ele recusar (peça em contexto), o da face clicada.</summary>
+        private static object BodyOf(dynamic doc, object seedFace)
+        {
+            try { return (object)doc.Models.Item(1).Body; }
+            catch (Exception e) { Log.Warn("Fechar alojamento: Models.Item(1).Body — " + e.GetBaseException().Message); }
+            try { return seedFace == null ? null : (object)((dynamic)seedFace).Body; } catch { return null; }
+        }
+
+        /// <summary>Todas as faces do corpo; arestas só das paredes candidatas (normal perpendicular a X, Y ou Z).</summary>
+        private static List<PocketFace> ReadFaces(object body, object seedFace, out string why, Dictionary<int, object> comById = null)
+        {
+            why = null;
+            dynamic all = null;
+            try { all = ((dynamic)body).Faces[igQueryAll]; }
+            catch (Exception e)
+            {
+                why = "Body.Faces: " + e.GetBaseException().Message;
+                try { all = ((dynamic)seedFace).Body.Faces[igQueryAll]; why = null; } catch { }
+            }
+            if (all == null) { why = why ?? "corpo sem faces"; return null; }
+            var list = new List<PocketFace>();
+            int n = (int)all.Count;
+            for (int i = 1; i <= n; i++)
+            {
+                object f = (object)all.Item(i);
+                PocketFace pf = ReadFace(f, readEdges: true);
+                if (pf == null) continue;
+                list.Add(pf);
+                if (comById != null) comById[pf.Id] = f;
+            }
+            return list;
+        }
+
+        private static PocketFace ReadFace(object f, bool readEdges)
+        {
+            int id = IdOf(f);
+            if (id < 0) return null;
+            var pf = new PocketFace { Id = id };
+            if (FaceGeometry.TryGetExactRangeMm(f, out double[] mn, out double[] mx)) { pf.MinMm = mn; pf.MaxMm = mx; }
+            // Normal (sai do material) e o ponto onde ela foi lida, no meio do parâmetro — receita do TurnedProfileReader.
+            object[] pr = TurnedProfileReader.TryCall(f, "GetParamRange", new object[] { new double[2], new double[2] }, 0, 1);
+            if (pr != null)
+            {
+                double[] lo = ToDoubles(pr[0]), hi = ToDoubles(pr[1]);
+                var par = new[] { (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 };
+                object[] pt = TurnedProfileReader.TryCall(f, "GetPointAtParam", new object[] { 1, par, new double[3] }, 1, 2);
+                object[] nr = TurnedProfileReader.TryCall(f, "GetNormal", new object[] { 1, (double[])par.Clone(), new double[3] }, 1, 2);
+                if (nr != null) pf.Normal = ProfilePlaneFrame.Normalize(ToDoubles(nr[2]));
+                if (pt != null) pf.PointMm = ToDoubles(pt[2]).Select(Units.MToMm).ToArray();
+            }
+            bool candidate = pf.Normal != null && (Math.Abs(pf.Normal[0]) < 0.01 || Math.Abs(pf.Normal[1]) < 0.01 || Math.Abs(pf.Normal[2]) < 0.01);
+            if (readEdges && candidate)
+            {
+                var ids = new List<int>();
+                try
+                {
+                    dynamic edges = ((dynamic)f).Edges;
+                    int ne = (int)edges.Count;
+                    for (int k = 1; k <= ne; k++) { try { ids.Add((int)edges.Item(k).ID); } catch { } }
+                }
+                catch { }
+                pf.EdgeIds = ids.ToArray();
+            }
+            return pf;
+        }
+
+        private static int IdOf(object f) { try { return (int)((dynamic)f).ID; } catch { return -1; } }
+
+        private static double[] ToDoubles(object o)
+        {
+            if (!(o is Array a)) return new double[3];
+            var d = new double[a.Length];
+            for (int i = 0; i < a.Length; i++) d[i] = Convert.ToDouble(a.GetValue(i));
+            return d;
+        }
+
+        private static bool SameBox(double[] x, double[] y) =>
+            x != null && y != null && Math.Abs(x[0] - y[0]) < 0.01 && Math.Abs(x[1] - y[1]) < 0.01 && Math.Abs(x[2] - y[2]) < 0.01;
+
+        // ------------------------------------------------------------------ miúdos
+
+        private static object Invoke(object target, string method, params object[] args) =>
+            target.GetType().InvokeMember(method, BindingFlags.InvokeMethod, null, target, args);
+
+        private static string StatusOf(object feature)
+        {
+            if (feature == null) return "(null)";
+            try
+            {
+                long v = Convert.ToInt64(((dynamic)feature).Status);
+                return v == igFeatureOK ? "igFeatureOK" : v == igFeatureFailed ? "igFeatureFailed" : v.ToString(CultureInfo.InvariantCulture);
+            }
+            catch { return "(sem Status)"; }
+        }
+
+        private static void TryDelete(object feature, string what)
+        {
+            if (feature == null) return;
+            try { ((dynamic)feature).Delete(); Log.Info($"  {what}: apagado."); }
+            catch (Exception e) { Log.Warn($"  {what}: não apagou — " + e.GetBaseException().Message); }
+        }
+
+        private static void Rename(object feature, string name)
+        {
+            if (feature == null) return;
+            try { ((dynamic)feature).Name = name; }
+            catch (Exception e) { Log.Warn($"  nome '{name}' não aplicado — " + e.GetBaseException().Message); }
+        }
+
+        private static void Hide(object plane) { if (plane == null) return; try { ((dynamic)plane).Visible = false; } catch { } }
+    }
+}

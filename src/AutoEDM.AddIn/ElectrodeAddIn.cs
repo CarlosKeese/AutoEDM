@@ -32,7 +32,7 @@ namespace AutoEDM.AddIn
             AssemblyRedirect.Install();
 
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 32; // incrementar ao mudar a ribbon (v32 = WEDM com CUT 20/simulação, DXF de corte, Novo plano EDM)
+            AddInEx.GuiVersion = 33; // incrementar ao mudar a ribbon (v33 = Fechar alojamento no grupo Desenho)
 
             // Publica a sessão para a ribbon, a ponte MCP e os formulários: eles leem
             // AddInSession em vez de voltar ao ponto de entrada.
