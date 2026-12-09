@@ -28,7 +28,10 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
   o que a API faz.
 - **Antes de escrever ou mudar código COM** (Core, sondas em `tools/`, chamadas `se_com_*`): carregar a skill
   `solid-edge-com` pelo Skill tool e ler a referência do assunto (`references/…`). O `apiq.py` sozinho não basta:
-  dá a assinatura, não o que já falhou.
+  dá a assinatura, não o que já falhou. Assunto de domínio tem skill própria, carregada depois do núcleo:
+  desenho `solid-edge-draft`, eletrodo/o'ring `solid-edge-mold`, malha `solid-edge-mesh`, ribbon/add-in
+  `solid-edge-addin`, animação `solid-edge-motion`.
+- **Botão novo ou ferramenta MCP nova:** seguir a skill de projeto `autoedm-botoes` (`.claude/skills/`).
 - **Ambiente síncrono x ordenado:** nada troca o ambiente sozinho nem no meio de uma operação (a troca reconstrói o corpo
   e mata as faces lidas). Cada botão declara o ambiente em `CommandSpec` (`ElectrodeRibbon`).
 - Handler de botão é casca fina: lê UI/seleção e chama o Core. Botão novo: `<button>` em `Ribbon.xml` (id = `CommandId`),

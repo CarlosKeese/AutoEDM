@@ -9,6 +9,10 @@
   },
   "enabledPlugins": {
     "solid-edge-com@solid-edge-skills": true,
+    "solid-edge-draft@solid-edge-skills": true,
+    "solid-edge-addin@solid-edge-skills": true,
+    "solid-edge-mold@solid-edge-skills": true,
+    "solid-edge-mesh@solid-edge-skills": true,
     "solid-edge-motion@solid-edge-skills": true,
     "csharp-dep-graph@claude-mods": true
   }
