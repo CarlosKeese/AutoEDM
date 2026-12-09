@@ -233,8 +233,10 @@ namespace AutoEDM.Mold.PocketClose
                 return true;
             }
             Rename(hole, string.Format(pt, "Passagem do fio {0} Ø{1:0.##}", n, diaMm));
-            done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} × {2:0.##} mm em ({3:0.###}; {4:0.###}; {5:0.###})",
-                Label(p), diaMm, p.DepthMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]);
+            if (HasBottom(hole, p.Axis))
+                res.Warnings.Add(string.Format(pt, "{0}: o furo do fio Ø{1:0.##} saiu com fundo — não atravessou a peça. Confira e aprofunde à mão.", Label(p), diaMm));
+            done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} passante ({2:0.##} mm) em ({3:0.###}; {4:0.###}; {5:0.###})",
+                Label(p), diaMm, p.WireDepthMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]);
             return true;
         }
 
@@ -423,7 +425,7 @@ namespace AutoEDM.Mold.PocketClose
                 try { prof.End(1); } catch (Exception e) { Log.Warn("  Profile.End: " + e.GetBaseException().Message); }
 
                 object feat;
-                try { feat = (object)doc.Models.Item(1).Holes.AddFinite(prof, side, Units.MmToM(p.DepthMm), hd); }
+                try { feat = (object)doc.Models.Item(1).Holes.AddFinite(prof, side, Units.MmToM(p.WireDepthMm), hd); }
                 catch (Exception e) { Log.Warn($"  Holes.AddFinite lado {side}: " + e.GetBaseException().Message); scope.DropProfileSet((object)ps); continue; }
                 string st = StatusOf(feat);
                 double[] inside = ProfilePlaneFrame.Add(p.CenterMm, into, Math.Min(p.DepthMm / 2, 1.0));
@@ -442,6 +444,30 @@ namespace AutoEDM.Mold.PocketClose
             }
             why = "a SE não furou em nenhum dos dois lados";
             return null;
+        }
+
+        /// <summary>
+        /// O furo tem fundo (face plana com a normal no eixo)? Furo que atravessa só tem o cilindro: 15335.203 deu
+        /// "1 face(s)"; o que parou na face de baixo da 14862.100 deu "2 face(s)" e não passou.
+        /// </summary>
+        private static bool HasBottom(object hole, int axis)
+        {
+            try
+            {
+                dynamic faces = ((dynamic)hole).Faces[igQueryAll];
+                int n = (int)faces.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    PocketFace pf = ReadFace((object)faces.Item(i), readEdges: false);
+                    if (pf?.Normal != null && pf.AxisDir == null && Math.Abs(pf.Normal[axis]) > 0.99)
+                    {
+                        Log.Info("  furo do fio com FUNDO: não atravessou a peça.");
+                        return true;
+                    }
+                }
+            }
+            catch (Exception e) { Log.Warn("  faces do furo do fio ilegíveis: " + e.GetBaseException().Message); }
+            return false;
         }
 
         /// <summary>A tampa de cima da faixa: face do recurso com a normal no eixo, na cota de cima das paredes.</summary>

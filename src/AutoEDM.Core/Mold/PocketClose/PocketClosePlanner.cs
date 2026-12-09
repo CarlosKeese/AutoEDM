@@ -41,6 +41,12 @@ namespace AutoEDM.Mold.PocketClose
         public double SpanAMm, SpanBMm;
 
         public double DepthMm => AxisMaxMm - AxisMinMm;
+        /// <summary>
+        /// Profundidade do furo do fio: da boca de cima até 1 mm além do lado de baixo do CORPO. Parar no fim das paredes
+        /// (<see cref="DepthMm"/>) deixava o fundo do furo coincidindo com a face de baixo e a SE mantinha uma película
+        /// (botão na 14862.100 e num alojamento Ø13,17 em Z, 2026-12-09: furo com 2 faces, cilindro + fundo).
+        /// </summary>
+        public double WireDepthMm;
         public double MinSpanMm => Math.Min(SpanAMm, SpanBMm);
         public string AxisName => Axis < 0 ? "?" : "XYZ"[Axis].ToString();
 
@@ -182,6 +188,7 @@ namespace AutoEDM.Mold.PocketClose
             plan.CenterMm[a] = (minA + maxA) / 2;
             plan.CenterMm[b] = (minB + maxB) / 2;
             plan.CenterMm[ax] = plan.AxisMaxMm;
+            plan.WireDepthMm = (bodyMinMm != null ? plan.AxisMaxMm - bodyMinMm[ax] : plan.DepthMm) + 1.0;
 
             // Alojamento = material do lado de FORA das paredes: a normal da clicada aponta para o centro do vão.
             double[] mid = seed.MidMm;

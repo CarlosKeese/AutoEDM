@@ -1005,7 +1005,7 @@ do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botã
 | Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro) | `CloseOne` |
 | Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Se não fechar, apaga os dois recursos | `CloseOne`, `IsClosed` |
 | Tampão | se a SE recusa a espessura nos dois lados e o alojamento é **um cilindro de boca reta** (2 arestas circulares perpendiculares ao eixo): círculo do Ø do furo no plano da ponta de baixo, `ExtrudedProtrusions.AddFinite` até a de cima; conferido pelo sumiço do cilindro. Caso da guia Ø4,05 de extrator da 15335.203 | `PlugFits`, `Plug` |
-| Furo | Ø digitado (< menor vão − 0,2 mm), no centro da caixa do vão, da tampa de cima até a profundidade das paredes; plano paralelo à tampa a 0 mm (sem chanfro a tampa some no topo: cai no plano de base) + `Holes.AddFinite`, lado conferido | `WireHole` |
+| Furo | Ø digitado (< menor vão − 0,2 mm), no centro da caixa do vão, da tampa de cima até 1 mm além do lado de baixo do **corpo** (`WireDepthMm`; parar no fim das paredes deixava fundo); furo com face plana de fundo vira aviso (`HasBottom`); plano paralelo à tampa a 0 mm (sem chanfro a tampa some no topo: cai no plano de base) + `Holes.AddFinite`, lado conferido | `WireHole` |
 | Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" (ou "Fechar alojamento N (tampão)") e "Passagem do fio N Ø…" | `CloseOne` |
 
 As faces lidas morrem a cada recurso: antes de cada alojamento o plano é refeito pela caixa da parede clicada.
@@ -1015,8 +1015,9 @@ Botão clicado pelo Carlos (2026-12-09): fechou na 15428.200. Pelo harness, em c
 14862.100 (eixo X, clique na superfície de construção) e guia Ø4,05 da 15335.203 (tampão). Furo inclinado (Ø10 do pino
 da 15428.102): a espessura entra, mas a exclusão das faces falha porque a boca é uma elipse; hoje é recusado.
 Teste do Carlos depois do deploy (2026-12-09): furos e alojamentos paralelos aos eixos, ok; furo cônico, fecha, mas o
-furo do fio **não sai passante** (pista: o furo usa `DepthMm`, a altura das paredes agrupadas, e não a espessura da
-peça no eixo — conferir no log se as paredes do cone cobrem a placa toda); furo inclinado, recusado como previsto.
+furo do fio **não sai passante**; furo inclinado, recusado como previsto. Causa, pelo log: o furo parava no fim das
+paredes, coincidindo com a face de baixo, e a SE deixava fundo (furo com 2 faces; no Ø13,17 em Z também). Corrigido: o furo
+vai até 1 mm além do corpo; na cópia da 14862.100 saiu passante (1 face, 15 mm).
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 

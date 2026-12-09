@@ -39,6 +39,7 @@ namespace AutoEDM.Core.Tests
             Assert.Equal(30, p.SpanBMm, 6);   // Y
             Assert.Equal(new double[] { 0, 0, 20 }, p.CenterMm);
             Assert.Equal(20, p.DepthMm, 6);
+            Assert.Equal(21, p.WireDepthMm, 6);
         }
 
         [Fact]
@@ -144,6 +145,8 @@ namespace AutoEDM.Core.Tests
             Assert.Equal(new[] { 14, 0, 0.0 }, p.CenterMm);
             Assert.Equal(7.159, p.DepthMm, 3);
             Assert.Equal(4.336, p.MinSpanMm, 3);
+            // O furo do fio atravessa a placa toda (X 14 → 0) e passa 1 mm: parar em 6,841 deixou fundo no botão.
+            Assert.Equal(15, p.WireDepthMm, 6);
         }
 
         [Fact]
