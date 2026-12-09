@@ -16,6 +16,10 @@ namespace AutoEDM.Mold.PocketClose
         /// <summary>Ponto NA face onde a <see cref="Normal"/> foi lida; null = usa o meio da caixa (que, num furo redondo,
         /// cai no eixo e não serve para saber de que lado está o material).</summary>
         public double[] PointMm;
+        /// <summary>Eixo unitário do cilindro ou cone; null = face plana (ou outra): o eixo sai da espessura da placa.</summary>
+        public double[] AxisDir;
+        /// <summary>Cilindro (raio constante): o único que aceita o tampão extrudado quando a SE recusa a espessura.</summary>
+        public bool IsCylinder;
 
         public double[] MidMm => PointMm ?? new[] { (MinMm[0] + MaxMm[0]) / 2, (MinMm[1] + MaxMm[1]) / 2, (MinMm[2] + MaxMm[2]) / 2 };
     }
@@ -25,7 +29,7 @@ namespace AutoEDM.Mold.PocketClose
     {
         public string Error;
         public bool Ok => Error == null;
-        /// <summary>Eixo do alojamento (e do fio): 0 = X, 1 = Y, 2 = Z (hoje sempre Z, ver <see cref="PocketClosePlanner.ChooseAxis"/>).</summary>
+        /// <summary>Eixo do alojamento (e do fio): 0 = X, 1 = Y, 2 = Z (ver <see cref="PocketClosePlanner.ChooseAxis"/>).</summary>
         public int Axis = -1;
         public List<int> WallIds = new List<int>();
         /// <summary>Caixa da face clicada (para reachá-la depois que a SE recriar o corpo).</summary>
@@ -61,18 +65,50 @@ namespace AutoEDM.Mold.PocketClose
         /// <summary>Espessura da faixa do "Adicionar espessura" (Carlos: fixa, 1 mm).</summary>
         public const double BandMm = 1.0;
 
-        private const double ParallelTol = 0.01;   // |n·eixo| abaixo disso = face paralela ao eixo (parede)
+        /// <summary>
+        /// |n·eixo| abaixo disso = parede. Aceita saída ou conicidade até ~15° (o furo da bucha da 14862.100 tem 1,25°);
+        /// o chanfro de 45° (0,707) e o degrau cônico do alívio de extrator (0,86) ficam de fora.
+        /// </summary>
+        public const double WallTol = 0.26;
+        private const double AxisAlignTol = 0.9999;   // eixo do furo alinhado com X, Y ou Z
         private const double SameLevelMm = 0.05;   // paredes da mesma altura
 
         /// <summary>
-        /// Eixo do alojamento: Z, a placa deitada como nas peças de processo (o fio da WEDM atravessa a espessura).
-        /// X e Y ficam de fora de propósito: uma face de topo (normal em Z) é perpendicular a X e viraria "parede" de
-        /// um alojamento deitado. -1 = a face não é parede vertical.
+        /// Eixo do alojamento (o fio da WEDM atravessa por ele). Furo redondo (cilindro ou cone): o eixo da própria face,
+        /// se for X, Y ou Z. Parede plana: a ESPESSURA da placa (o menor lado do corpo) — a 14862.100 tem a espessura em X.
+        /// Só a espessura vale para parede plana porque um chanfro é perpendicular a um dos outros dois eixos e viraria
+        /// "parede" de um alojamento deitado. -1 = recusa, com o motivo em <paramref name="why"/>.
         /// </summary>
-        public static int ChooseAxis(double[] seedNormal) =>
-            seedNormal != null && Math.Abs(seedNormal[2]) < ParallelTol ? 2 : -1;
+        public static int ChooseAxis(PocketFace seed, double[] bodyMinMm, double[] bodyMaxMm, out string why)
+        {
+            why = null;
+            if (seed?.AxisDir != null)
+            {
+                for (int k = 0; k < 3; k++)
+                    if (Math.Abs(seed.AxisDir[k]) > AxisAlignTol) return k;
+                why = "o furo é inclinado (o eixo não é X, Y nem Z) — o Fechar alojamento ainda não fecha alojamento inclinado";
+                return -1;
+            }
+            int t = ThinAxis(bodyMinMm, bodyMaxMm);
+            double nt = Math.Abs(seed.Normal[t]);
+            if (nt < WallTol) return t;
+            why = nt > 0.99
+                ? "a face clicada é de topo ou de fundo — clique numa PAREDE do alojamento"
+                : $"a face clicada não é parede (o chanfro, por exemplo) — clique numa parede paralela à espessura da placa (eixo {"XYZ"[t]})";
+            return -1;
+        }
 
-        public static bool IsWall(PocketFace f, int axis) => f?.Normal != null && f.MinMm != null && Math.Abs(f.Normal[axis]) < ParallelTol;
+        /// <summary>O eixo em que o corpo é mais fino (a espessura da placa); empate ou corpo ilegível = Z.</summary>
+        public static int ThinAxis(double[] bodyMinMm, double[] bodyMaxMm)
+        {
+            if (bodyMinMm == null || bodyMaxMm == null) return 2;
+            int best = 2;
+            for (int k = 1; k >= 0; k--)
+                if (bodyMaxMm[k] - bodyMinMm[k] < bodyMaxMm[best] - bodyMinMm[best] - 0.01) best = k;
+            return best;
+        }
+
+        public static bool IsWall(PocketFace f, int axis) => f?.Normal != null && f.MinMm != null && Math.Abs(f.Normal[axis]) < WallTol;
 
         /// <summary>
         /// O alojamento da parede <paramref name="seedId"/>. <paramref name="bodyMinMm"/>/<paramref name="bodyMaxMm"/>
@@ -87,11 +123,8 @@ namespace AutoEDM.Mold.PocketClose
             plan.SeedMinMm = seed.MinMm;
             plan.SeedMaxMm = seed.MaxMm;
 
-            int ax = ChooseAxis(seed.Normal);
-            if (ax < 0)
-                return Fail(plan, Math.Abs(seed.Normal[2]) > 0.99
-                    ? "a face clicada é de topo ou de fundo — clique numa PAREDE do alojamento"
-                    : "a face clicada não é parede vertical (o chanfro, por exemplo) — clique numa parede paralela ao eixo Z");
+            int ax = ChooseAxis(seed, bodyMinMm, bodyMaxMm, out string axisWhy);
+            if (ax < 0) return Fail(plan, axisWhy);
             plan.Axis = ax;
             int a = (ax + 1) % 3, b = (ax + 2) % 3;
 

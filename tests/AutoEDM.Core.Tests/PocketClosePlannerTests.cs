@@ -64,7 +64,7 @@ namespace AutoEDM.Core.Tests
             faces.Add(new PocketFace { Id = 9, Normal = new[] { -0.7071, 0, 0.7071 }, MinMm = new double[] { 10, -16, 19 }, MaxMm = new double[] { 11, 16, 20 }, EdgeIds = new[] { 201 } });
             PocketPlan p = PocketClosePlanner.Plan(faces, 9, BodyMin, BodyMax);
             Assert.False(p.Ok);
-            Assert.Contains("não é parede vertical", p.Error);
+            Assert.Contains("não é parede", p.Error);
             // e o chanfro, ligado à parede, não entra no conjunto de paredes
             Assert.Equal(4, PocketClosePlanner.Plan(faces, 1, BodyMin, BodyMax).WallIds.Count);
         }
@@ -125,6 +125,61 @@ namespace AutoEDM.Core.Tests
             // O mesmo cilindro como pino (normal para fora do eixo) é ressalto.
             hole.Normal = new double[] { 1, 0, 0 };
             Assert.Contains("ressalto", PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, BodyMin, BodyMax).Error);
+        }
+
+        [Fact]
+        public void Furo_conico_na_placa_com_espessura_em_X()
+        {
+            // 14862.100 (2026-12-09): placa Ø52 × 14 com a espessura em X; furo da bucha cônico (1,25°) de X 6,841 a 14,
+            // Ø3,5 → Ø4,336. Medidas lidas na peça; o eixo vem do cone, não do Z.
+            double[] bodyMin = { 0, -26, -26 }, bodyMax = { 14, 26, 26 };
+            var cone = new PocketFace
+            {
+                Id = 68874, Normal = new[] { -0.022, 0, -1 }, PointMm = new[] { 10.4, 0, 1.95 }, AxisDir = new double[] { 1, 0, 0 },
+                MinMm = new[] { 6.841, -2.168, -2.168 }, MaxMm = new[] { 14, 2.168, 2.168 }, EdgeIds = new[] { 1933, 1937 },
+            };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { cone }, 68874, bodyMin, bodyMax);
+            Assert.True(p.Ok, p.Error);
+            Assert.Equal(0, p.Axis);
+            Assert.Equal(new[] { 14, 0, 0.0 }, p.CenterMm);
+            Assert.Equal(7.159, p.DepthMm, 3);
+            Assert.Equal(4.336, p.MinSpanMm, 3);
+        }
+
+        [Fact]
+        public void Furo_inclinado_e_recusado()
+        {
+            // 15428.102: furo Ø10 do pino inclinado ~18° no plano YZ.
+            var hole = new PocketFace
+            {
+                Id = 1, Normal = new[] { 0, -0.951, 0.309 }, PointMm = new double[] { 0, 21, 14 }, AxisDir = new[] { 0, 0.309, 0.951 },
+                MinMm = new double[] { -5, 8.3, 3.692 }, MaxMm = new[] { 5, 24.255, 23.525 }, EdgeIds = new[] { 1, 2 },
+            };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, new[] { -21.34, -7, 0 }, new[] { 21.34, 33, 24 });
+            Assert.False(p.Ok);
+            Assert.Contains("inclinado", p.Error);
+        }
+
+        [Fact]
+        public void Parede_plana_usa_a_espessura_da_placa()
+        {
+            Assert.Equal(0, PocketClosePlanner.ThinAxis(new double[] { 0, -26, -26 }, new double[] { 14, 26, 26 }));
+            Assert.Equal(2, PocketClosePlanner.ThinAxis(BodyMin, BodyMax));
+            Assert.Equal(2, PocketClosePlanner.ThinAxis(new double[] { 0, 0, 0 }, new double[] { 10, 10, 10 }));   // empate = Z
+            Assert.Equal(2, PocketClosePlanner.ThinAxis(null, null));
+
+            // O mesmo vão retangular com a placa em pé (espessura em Y): a parede X = +10 vira parede de um vão em Y.
+            var faces = new List<PocketFace>
+            {
+                Wall(1, new double[] { -1, 0, 0 }, new double[] { 10, 0, -15 }, new double[] { 10, 20, 15 }, 101, 102),
+                Wall(2, new double[] { 0, 0, -1 }, new double[] { -10, 0, 15 }, new double[] { 10, 20, 15 }, 102, 103),
+                Wall(3, new double[] { 1, 0, 0 }, new double[] { -10, 0, -15 }, new double[] { -10, 20, 15 }, 103, 104),
+                Wall(4, new double[] { 0, 0, 1 }, new double[] { -10, 0, -15 }, new double[] { 10, 20, -15 }, 104, 101),
+            };
+            PocketPlan p = PocketClosePlanner.Plan(faces, 1, new double[] { -30, 0, -30 }, new double[] { 30, 20, 30 });
+            Assert.True(p.Ok, p.Error);
+            Assert.Equal(1, p.Axis);
+            Assert.Equal(new double[] { 0, 20, 0 }, p.CenterMm);
         }
 
         [Fact]

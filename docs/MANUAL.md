@@ -370,7 +370,7 @@ SeToolRunner.Execute                  thread STA da Solid Edge, COM ao vivo
 
 | Ferramenta | Exige | Parâmetros | Devolve |
 |---|---|---|---|
-| `se_status` | nada | — | versão da SE, **modo da ponte**, documento ativo e tipo, caminho, ambiente de modelagem, tamanho da seleção |
+| `se_status` | nada | — | versão da SE, **modo da ponte**, documento ativo e tipo, caminho, ambiente de modelagem, tamanho da seleção. A última linha é para máquina (`Mcp/StatusLine.cs`), também com a ponte desligada: `estado: {"ponte":"escrita"\|"leitura"\|"desligada","documento":…,"tipo":"peca"\|"conjunto"\|"desenho"\|"chapa"\|…,"ambiente":"sincrono"\|"ordenado"\|null}`, lida pelo mod `ponte-autoedm` |
 | `se_inspecionar_selecao` | documento | `profundidade` int 0–3, **padrão 1** | introspecção ao vivo de cada item selecionado: tipo COM real, propriedades com valor, métodos, coleções |
 | `se_arvore` | documento | — | montagem: as ocorrências (até 500). Peça: corpos, features na ordem da árvore, superfícies e curvas de construção |
 | `se_medir_selecao` | documento | — | por objeto: tipo de geometria traduzido e `min`/`max`/`tamanho` **em mm**. Tenta `GetExactRange` primeiro |
@@ -997,17 +997,26 @@ do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botã
 
 | Passo | Regra / valor | Onde |
 |---|---|---|
-| Paredes | da face clicada, as faces de normal horizontal (eixo Z só) ligadas por aresta comum (mesmo `Edge.ID`), em busca em largura | `Plan` |
-| Recusas | topo/fundo clicado, chanfro clicado, contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm | `Plan` |
+| Face clicada | se ela não é do corpo (o clique pegou uma superfície de construção coincidente, como na 14862.100), vale a face do corpo com a mesma caixa e a mesma forma | `SameFaceInBody` |
+| Eixo | furo redondo (cilindro ou cone): o eixo da face, se for X, Y ou Z; parede plana: a espessura da placa (menor lado do corpo; a 14862.100 tem a espessura em X) | `ChooseAxis` |
+| Paredes | da face clicada, as faces com \|normal·eixo\| < 0,26 (aceita saída/conicidade até ~15°; chanfro de 45° fica de fora) ligadas por aresta comum (mesmo `Edge.ID`), em busca em largura | `Plan` |
+| Recusas | topo/fundo clicado, chanfro clicado, furo inclinado (eixo fora de X, Y e Z), contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm | `Plan` |
 | Mesmo alojamento | duas faces do mesmo alojamento contam uma vez | `SamePocket` |
 | Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro) | `CloseOne` |
 | Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Se não fechar, apaga os dois recursos | `CloseOne`, `IsClosed` |
+| Tampão | se a SE recusa a espessura nos dois lados e o alojamento é **um cilindro de boca reta** (2 arestas circulares perpendiculares ao eixo): círculo do Ø do furo no plano da ponta de baixo, `ExtrudedProtrusions.AddFinite` até a de cima; conferido pelo sumiço do cilindro. Caso da guia Ø4,05 de extrator da 15335.203 | `PlugFits`, `Plug` |
 | Furo | Ø digitado (< menor vão − 0,2 mm), no centro da caixa do vão, da tampa de cima até a profundidade das paredes; plano paralelo à tampa a 0 mm (sem chanfro a tampa some no topo: cai no plano de base) + `Holes.AddFinite`, lado conferido | `WireHole` |
-| Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" e "Passagem do fio N Ø…" | `CloseOne` |
+| Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" (ou "Fechar alojamento N (tampão)") e "Passagem do fio N Ø…" | `CloseOne` |
 
 As faces lidas morrem a cada recurso: antes de cada alojamento o plano é refeito pela caixa da parede clicada.
 Provado pela ponte MCP em rascunhos: 60 × 60 × 20 com alojamento 20 × 30 e chanfro de 1 mm (fechou, chanfro ficou,
 furo Ø3 de Z 0 a 19 no centro) e dois alojamentos 20 × 20 (Ø4 em cada). MCP: `se_fechar_alojamento`.
+Botão clicado pelo Carlos (2026-12-09): fechou na 15428.200. Pelo harness, em cópias: furo cônico da bucha da
+14862.100 (eixo X, clique na superfície de construção) e guia Ø4,05 da 15335.203 (tampão). Furo inclinado (Ø10 do pino
+da 15428.102): a espessura entra, mas a exclusão das faces falha porque a boca é uma elipse; hoje é recusado.
+Teste do Carlos depois do deploy (2026-12-09): furos e alojamentos paralelos aos eixos, ok; furo cônico, fecha, mas o
+furo do fio **não sai passante** (pista: o furo usa `DepthMm`, a altura das paredes agrupadas, e não a espessura da
+peça no eixo — conferir no log se as paredes do cone cobrem a placa toda); furo inclinado, recusado como previsto.
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 

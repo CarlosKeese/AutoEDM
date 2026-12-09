@@ -37,7 +37,8 @@ namespace AutoEDM.Mold.PocketClose
     /// o processo manual do processista (15428.200_CDU, lido em 2026-12-09), provado peça por peça num rascunho:
     /// <list type="number">
     /// <item><c>Model.Thickens.Add(lado, 1 mm, n, Face[] tipado)</c> nas paredes: a faixa cresce para DENTRO do vão
-    ///   (lado 2 no rascunho; conferido pela medida, lado errado apaga e tenta o outro).</item>
+    ///   (lado 2 no rascunho; conferido pela medida, lado errado apaga e tenta o outro). Furo redondo de boca reta em
+    ///   que a SE recusa a espessura (guia de extrator da 15335.203): tampão extrudado no lugar de (1) e (2).</item>
     /// <item><c>Body.CreateCollection(1 = seFaceCollection)</c> + <c>Faces.Add</c> das faces internas da faixa →
     ///   <c>Model.DeleteFaces.Add(coleção)</c>: a SE cura (Heal) e o vão fecha; o chanfro, que fica fora da faixa,
     ///   continua. (No síncrono o DeleteFaces deu E_FAIL — skill solid-edge-com; no ordenado, OK.)</item>
@@ -52,6 +53,7 @@ namespace AutoEDM.Mold.PocketClose
         private const int igRegularHole = 33;
         private const int seFaceCollection = 1;
         private const long igFeatureOK = 1216476310L, igFeatureFailed = 1216476311L;
+        private const long igCylinderGeom = -114972029L, igConeGeom = -114972031L, igCircleGeom = 167551105L;
 
         /// <summary>Só lê e planeja: um plano por alojamento (faces clicadas do mesmo alojamento contam uma vez).</summary>
         public static List<PocketPlan> PlanSelected(dynamic doc, IList<object> seedFaces, out List<string> problems)
@@ -65,15 +67,35 @@ namespace AutoEDM.Mold.PocketClose
 
             for (int i = 0; i < seedFaces.Count; i++)
             {
-                int id = IdOf(seedFaces[i]);
-                PocketPlan p = id < 0 ? new PocketPlan { Error = "a face selecionada não tem ID legível" } : PocketClosePlanner.Plan(faces, id, bmin, bmax);
                 string label = $"face {i + 1}";
+                int id = IdOf(seedFaces[i]);
+                if (id >= 0) id = SameFaceInBody(faces, seedFaces[i], id, label);
+                PocketPlan p = id < 0 ? new PocketPlan { Error = "a face clicada não é do corpo da peça (superfície de construção?) e nenhuma face do corpo coincide com ela" }
+                                      : PocketClosePlanner.Plan(faces, id, bmin, bmax);
                 if (!p.Ok) { problems.Add($"{label}: {p.Error}"); Log.Info($"Fechar alojamento: {label} recusada — {p.Error}"); continue; }
                 if (plans.Any(q => PocketClosePlanner.SamePocket(q, p))) { Log.Info($"Fechar alojamento: {label} é do mesmo alojamento de outra face — conta uma vez."); continue; }
                 Log.Info($"Fechar alojamento: {label} → {p.Describe()}.");
                 plans.Add(p);
             }
             return plans;
+        }
+
+        /// <summary>
+        /// A face clicada não é do corpo: o clique pegou uma superfície de construção que coincide com ele (14862.100,
+        /// 2026-12-09: o cone do furo da bucha veio de um ConstructionModel, ID 330; o do corpo é 68874). Vale a face do
+        /// corpo com a mesma caixa e a mesma forma (redonda ou não). O ID sozinho não basta: o de uma superfície de
+        /// construção pode coincidir com o de outra face do corpo. -1 = nenhuma.
+        /// </summary>
+        private static int SameFaceInBody(List<PocketFace> faces, object clicked, int clickedId, string label)
+        {
+            PocketFace c = ReadFace(clicked, readEdges: false);
+            PocketFace byId = faces.FirstOrDefault(f => f.Id == clickedId);
+            if (c?.MinMm == null) return byId != null ? clickedId : -1;   // ilegível: confia no ID
+            if (byId != null && SameBox(byId.MinMm, c.MinMm) && SameBox(byId.MaxMm, c.MaxMm)) return clickedId;
+            PocketFace twin = faces.FirstOrDefault(f => SameBox(f.MinMm, c.MinMm) && SameBox(f.MaxMm, c.MaxMm) && (f.AxisDir != null) == (c.AxisDir != null));
+            if (twin == null) return -1;
+            Log.Info($"Fechar alojamento: {label} é de uma superfície de construção (ID {c.Id}); vale a face do corpo no mesmo lugar (ID {twin.Id}).");
+            return twin.Id;
         }
 
         /// <summary>Fecha os alojamentos das faces clicadas e fura a passagem do fio Ø <paramref name="holeDiameterMm"/>.</summary>
@@ -155,11 +177,22 @@ namespace AutoEDM.Mold.PocketClose
             }
             if (thicken == null)
             {
-                // 15335.203 em contexto da 15335.asm (2026-12-09): falhou nos dois lados; a mesma geometria (guia Ø4,05 +
-                // cone + alívio + raio no topo) numa peça avulsa funcionou. Suspeita: edição em contexto.
-                res.Failed.Add($"{Label(p)}: a SE recusou o \"Adicionar espessura\" nos dois lados. Se a peça está aberta " +
-                               "em contexto da montagem, abra o .par sozinho e tente de novo (veja o log).");
-                return false;
+                // 15335.203 (2026-12-09): a SE recusou a espessura na guia Ø4,05 do extrator nos dois lados, também com a
+                // peça aberta sozinha e numa cópia (0,5 mm idem); o alívio Ø4,5 logo abaixo aceitou. Na cópia, um tampão
+                // extrudado (círculo Ø4,05 da ponta de baixo à de cima) fechou a guia e deixou o raio da boca.
+                if (!PlugFits(walls, p, out string notRound))
+                {
+                    res.Failed.Add($"{Label(p)}: a SE recusou o \"Adicionar espessura\" nos dois lados, e o tampão não serve ({notRound}) — veja o log.");
+                    return false;
+                }
+                object plug = Plug(app.ActiveDocument, scope, p, out string plugWhy);
+                if (plug == null)
+                {
+                    res.Failed.Add($"{Label(p)}: a SE recusou o \"Adicionar espessura\" nos dois lados e o tampão — {plugWhy}.");
+                    return false;
+                }
+                Rename(plug, string.Format(pt, "Fechar alojamento {0} (tampão)", n));
+                return DrillWire(app, scope, plug, p, n, diaMm, res, out done);
             }
 
             // (2) Excluir as faces internas da faixa: a SE cura e o vão fecha.
@@ -184,9 +217,14 @@ namespace AutoEDM.Mold.PocketClose
             }
             Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.#} mm)", n, PocketClosePlanner.BandMm));
             Rename(deleteFace, string.Format(pt, "Fechar alojamento {0}", n));
+            return DrillWire(app, scope, thicken, p, n, diaMm, res, out done);
+        }
 
-            // (3) Furo do fio: da tampa de cima da faixa até a de baixo, no centro do vão.
-            object hole = WireHole(app.ActiveDocument, scope, thicken, p, diaMm, out string holeWhy);
+        /// <summary>(3) Furo do fio: da tampa de cima do que fechou (faixa ou tampão) até a de baixo, no centro do vão.</summary>
+        private static bool DrillWire(dynamic app, SketchScope scope, object closer, PocketPlan p, int n, double diaMm, PocketCloseResult res, out string done)
+        {
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            object hole = WireHole(app.ActiveDocument, scope, closer, p, diaMm, out string holeWhy);
             if (hole == null)
             {
                 res.Warnings.Add(string.Format(pt, "{0}: fechado, mas o furo do fio não saiu — {1}. Faça o furo Ø{2:0.##} à mão no centro ({3:0.###}; {4:0.###}; {5:0.###}).",
@@ -262,6 +300,95 @@ namespace AutoEDM.Mold.PocketClose
                 f.MinMm[b] > p.CenterMm[b] - halfB && f.MaxMm[b] < p.CenterMm[b] + halfB);
             measure = $"{left} parede(s) dentro do vão";
             return left == 0;
+        }
+
+        // ------------------------------------------------------------------ tampão (furo redondo)
+
+        /// <summary>
+        /// O tampão é um círculo extrudado da ponta de baixo à de cima: só serve para UM cilindro cujas duas arestas são
+        /// círculos perpendiculares ao eixo (boca reta). Boca num plano inclinado ou numa superfície livre ficaria com
+        /// degrau ou sobra — aí recusa.
+        /// </summary>
+        private static bool PlugFits(List<object> walls, PocketPlan p, out string why)
+        {
+            why = null;
+            if (walls == null || walls.Count != 1) { why = "o alojamento não é um furo redondo de uma face só"; return false; }
+            PocketFace w = ReadFace(walls[0], readEdges: false);
+            if (w == null || !w.IsCylinder) { why = "a parede não é cilíndrica"; return false; }
+            try
+            {
+                dynamic edges = ((dynamic)walls[0]).Edges;
+                int ne = (int)edges.Count;
+                if (ne != 2) { why = $"o cilindro tem {ne} aresta(s), e não as 2 da boca e do fundo"; return false; }
+                for (int k = 1; k <= ne; k++)
+                {
+                    object e = (object)edges.Item(k);
+                    long gt = Convert.ToInt64(((dynamic)e).Geometry.Type);
+                    if (gt != igCircleGeom || !FaceGeometry.TryGetExactRangeMm(e, out double[] lo, out double[] hi) || hi[p.Axis] - lo[p.Axis] > 0.01)
+                    { why = "a boca do furo não é um círculo perpendicular ao eixo"; return false; }
+                }
+            }
+            catch (Exception ex) { why = "arestas do cilindro ilegíveis (" + ex.GetBaseException().Message + ")"; return false; }
+            return true;
+        }
+
+        /// <summary>
+        /// Tampão: círculo do Ø do furo num plano perpendicular ao eixo na ponta de baixo, extrudado até a de cima
+        /// (<c>ExtrudedProtrusions.AddFinite(perfil, igRight, lado, profundidade)</c>, provado na cópia da 15335.203).
+        /// Conferido pela parede: o cilindro do furo tem de sumir do corpo; senão apaga e tenta o outro lado.
+        /// </summary>
+        private static object Plug(dynamic doc, SketchScope scope, PocketPlan p, out string why)
+        {
+            why = "veja o log";
+            int ax = p.Axis;
+            double[] axisVec = ProfilePlaneFrame.AxisVector(ax);
+            double[] bottom = (double[])p.CenterMm.Clone();
+            bottom[ax] = p.AxisMinMm;
+            object plane = FacePlane(doc, scope, null, bottom, axisVec, out bool isBase);
+            if (plane == null) { why = "o plano na ponta de baixo do furo não saiu"; return null; }
+
+            bool? preferRight = null;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                dynamic ps = scope.AddProfileSet();
+                dynamic prof;
+                try { prof = ps.Profiles.Add(plane); }
+                catch (Exception e) { why = "esboço no plano recusado — " + e.GetBaseException().Message; scope.DropProfileSet((object)ps); return null; }
+                ProfilePlaneFrame frame = ProfilePlaneFrame.Discover((object)prof);
+                if (frame == null || !frame.TryTo2dMm((object)prof, bottom, out double x, out double y))
+                { why = "referencial do esboço ilegível"; scope.DropProfileSet((object)ps); return null; }
+                if (preferRight == null) preferRight = ProfilePlaneFrame.Dot(frame.Normal, axisVec) > 0;
+                int side = (attempt == 0) == preferRight.Value ? igRight : igLeft;
+                prof.Circles2d.AddByCenterRadius(Units.MmToM(x), Units.MmToM(y), Units.MmToM(p.MinSpanMm / 2));
+                try { prof.End(1); } catch (Exception e) { Log.Warn("  Profile.End: " + e.GetBaseException().Message); }
+
+                object feat;
+                try { feat = (object)doc.Models.Item(1).ExtrudedProtrusions.AddFinite(prof, igRight, side, Units.MmToM(p.DepthMm)); }
+                catch (Exception e) { Log.Warn($"  ExtrudedProtrusions.AddFinite lado {side}: " + e.GetBaseException().Message); scope.DropProfileSet((object)ps); continue; }
+                string st = StatusOf(feat);
+                bool gone = st != "igFeatureFailed" && WallGone(doc, p);
+                Log.Info($"  tampão lado {side}: {st}" + (gone ? "; furo fechado" : "; furo NÃO fechou"));
+                if (gone)
+                {
+                    scope.Release((object)ps);
+                    if (!isBase) scope.HideTempPlane(plane);
+                    try { prof.Visible = false; } catch { }
+                    ORingGrooveModeler.HideFeatureSketch(feat);
+                    return feat;
+                }
+                TryDelete(feat, "tampão do lado errado");
+                scope.DropProfileSet((object)ps);
+            }
+            why = "o tampão não fechou o furo em nenhum dos dois lados";
+            return null;
+        }
+
+        /// <summary>O cilindro clicado sumiu do corpo (nenhuma parede com a caixa dele)?</summary>
+        private static bool WallGone(dynamic doc, PocketPlan p)
+        {
+            List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out string _);
+            if (faces == null) return false;
+            return !faces.Any(f => PocketClosePlanner.IsWall(f, p.Axis) && SameBox(f.MinMm, p.SeedMinMm) && SameBox(f.MaxMm, p.SeedMaxMm));
         }
 
         // ------------------------------------------------------------------ furo do fio
@@ -471,7 +598,22 @@ namespace AutoEDM.Mold.PocketClose
                 if (nr != null) pf.Normal = ProfilePlaneFrame.Normalize(ToDoubles(nr[2]));
                 if (pt != null) pf.PointMm = ToDoubles(pt[2]).Select(Units.MToMm).ToArray();
             }
-            bool candidate = pf.Normal != null && (Math.Abs(pf.Normal[0]) < 0.01 || Math.Abs(pf.Normal[1]) < 0.01 || Math.Abs(pf.Normal[2]) < 0.01);
+            // Cilindro/cone: o eixo da própria face (Geometry.Type é a forma; Face.Type é só topologia — skill solid-edge-com).
+            try
+            {
+                dynamic geom = ((dynamic)f).Geometry;
+                long gt = Convert.ToInt64(geom.Type);
+                if (gt == igCylinderGeom || gt == igConeGeom)
+                {
+                    var axis = new double[3];
+                    geom.GetAxisVector(ref axis);
+                    pf.AxisDir = ProfilePlaneFrame.Normalize(axis);
+                    pf.IsCylinder = gt == igCylinderGeom;
+                }
+            }
+            catch { }
+            bool candidate = pf.Normal != null && (Math.Abs(pf.Normal[0]) < PocketClosePlanner.WallTol ||
+                Math.Abs(pf.Normal[1]) < PocketClosePlanner.WallTol || Math.Abs(pf.Normal[2]) < PocketClosePlanner.WallTol);
             if (readEdges && candidate)
             {
                 var ids = new List<int>();
