@@ -20,25 +20,27 @@ namespace AutoEDM.Com
     /// nesta máquina); só o Desenho 2D usava o PanFlight, e da cópia em Program Files, desatualizada.
     ///
     /// Ordem: <see cref="Folder"/> (a biblioteca; <c>TemplateFolder</c> no config.json) → a pasta
-    /// PanFlight ao lado dos templates da SE (cópia local, para quando o W: está fora) → o padrão da
+    /// PanFlight ao lado dos templates da SE (cópia local, para quando a rede está fora ou em outro computador) → o padrão da
     /// SE. Medido pela sonda tools/PartCopyProbe --templates: os templates vêm vazios e no mesmo
     /// ambiente do padrão (síncrono); a peça traz as variáveis da casa (X/Y/Z, Stock_*, RA, GAP…),
     /// nenhuma com nome que o AutoEDM cria.
     /// </summary>
     public static class HouseTemplates
     {
-        public const string LibraryFolder = @"W:\01 - Biblioteca\Padrões\Preferences\Templates\PanFlight";
+        /// <summary>A pasta dos templates no servidor da casa (raiz padrão + caminho relativo).</summary>
+        public static readonly string LibraryFolder =
+            Config.ToolroomPaths.Combine(Config.ToolroomPaths.DefaultRoot, Config.ToolroomPaths.TemplatesRelative);
         private const string LocalFolderName = "PanFlight";
 
         private static string _folder;
 
         /// <summary>
-        /// Pasta dos templates da casa — <c>TemplateFolder</c> do config.json, lido uma vez. Vazia =
-        /// só a cópia local e o padrão da SE.
+        /// Pasta dos templates da casa — <c>TemplateFolder</c> do config.json ou, sem ele, a dos templates dentro
+        /// de <c>ToolroomFolder</c>; lida uma vez. Vazia = só a cópia local e o padrão da SE.
         /// </summary>
         public static string Folder
         {
-            get => _folder ?? (_folder = Config.AutoEdmConfig.LoadOrCreateDefault().TemplateFolder ?? "");
+            get => _folder ?? (_folder = Config.AutoEdmConfig.LoadOrCreateDefault().ResolveTemplateFolder());
             set => _folder = value;
         }
 

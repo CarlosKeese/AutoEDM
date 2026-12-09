@@ -66,10 +66,31 @@ namespace AutoEDM.Config
         public bool McpAutoWrite { get; set; }
 
         /// <summary>
-        /// Pasta dos templates da casa (PanFlight Part/Assembly/Draft) de onde nascem as peças,
-        /// montagens e desenhos novos (Carlos, 2026-10-27). Vazia = cópia local e padrão da SE.
+        /// Raiz da ferramentaria: a pasta que contém "01 - Biblioteca" (templates PanFlight, peças dos padrões de
+        /// porta-molde) e "09 - Projetos" (o quadro 7160). Tudo o que o AutoEDM busca na rede sai daqui, por
+        /// caminho relativo (Carlos, 2026-12-09: outro computador, outra unidade). Padrão = o servidor da casa
+        /// (é o mesmo compartilhamento que o W:). Vazio = sem biblioteca da casa: templates pela cópia local
+        /// ou o padrão da SE, e o porta-molde sai sem as peças de biblioteca (avisando).
         /// </summary>
-        public string TemplateFolder { get; set; } = Com.HouseTemplates.LibraryFolder;
+        public string ToolroomFolder { get; set; } = ToolroomPaths.DefaultRoot;
+
+        /// <summary>
+        /// Pasta dos templates da casa (PanFlight Part/Assembly/Draft) de onde nascem as peças,
+        /// montagens e desenhos novos (Carlos, 2026-10-27). Ausente (null) = a pasta dos templates dentro de
+        /// <see cref="ToolroomFolder"/>; vazia = só a cópia local e o padrão da SE; preenchida = essa pasta.
+        /// </summary>
+        public string TemplateFolder { get; set; }
+
+        /// <summary>
+        /// Nome da pasta de processo do molde, procurada subindo a partir da pasta da peça pelo "Desenho de
+        /// processo" e pelo "Novo plano EDM". Caixa e espaços em volta do hífen não importam. Quando ela não
+        /// existe, o botão pergunta onde criá-la.
+        /// </summary>
+        public string ProcessFolderName { get; set; } = ToolroomPaths.DefaultProcessFolderName;
+
+        /// <summary>A pasta dos templates que vale: <see cref="TemplateFolder"/> ou a da raiz da ferramentaria.</summary>
+        public string ResolveTemplateFolder() =>
+            TemplateFolder ?? ToolroomPaths.Combine(ToolroomFolder, ToolroomPaths.TemplatesRelative) ?? "";
 
         /// <summary>
         /// Nome EXATO da propriedade do arquivo onde está a revisão de uma PEÇA NOVA (Carlos,

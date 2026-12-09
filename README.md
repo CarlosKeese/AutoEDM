@@ -322,6 +322,8 @@ Na primeira execução o add-in grava `%LOCALAPPDATA%\AutoEDM\config.json` com o
   "HolderHeightMm": 15.0,
   "HolderBaseClearanceMm": 1.0,
   "RevisionPropertyNames": ["Revisão", "Revision"],
+  "ToolroomFolder": "\\\\servidor02\\ferramentaria$",
+  "ProcessFolderName": "02 - PROCESSO",
   "RaOffsetBands": null,
   "RaColorEntries": null
 }
@@ -337,6 +339,9 @@ Na primeira execução o add-in grava `%LOCALAPPDATA%\AutoEDM\config.json` com o
 | `HolderHeightMm` / `HolderBaseClearanceMm` | Altura do bloco da base e a folga sob ele. |
 | `McpAutoStart` | `true` = a ponte MCP sobe sozinha ao abrir a SE, em somente-leitura. Padrão `false`. |
 | `McpAutoWrite` | Com `McpAutoStart`: `true` = a ponte já nasce com a **escrita liberada**, sem o clique. Padrão `false`. |
+| `ToolroomFolder` | Raiz da ferramentaria: a pasta que contém `01 - Biblioteca` (templates PanFlight, peças dos padrões de porta-molde) e `09 - Projetos` (o quadro 7160). Tudo o que o AutoEDM busca na rede sai dela por caminho relativo. Padrão `\\servidor02\ferramentaria$` (o mesmo compartilhamento do `W:`); em outro computador, aponte para onde a biblioteca está. Vazio = sem biblioteca: templates pela cópia local ou o padrão da SE, e o porta-molde sai sem as peças de biblioteca (avisando). |
+| `TemplateFolder` | Pasta dos templates PanFlight, quando não segue a raiz. Ausente = `<ToolroomFolder>\01 - Biblioteca\Padrões\Preferences\Templates\PanFlight`; vazio = só a cópia local e o padrão da SE. |
+| `ProcessFolderName` | Nome da pasta de processo do molde, procurada subindo a partir da pasta da peça pelo **Desenho de processo** e pelo **Novo plano EDM**. Padrão `02 - PROCESSO` (caixa e espaços em volta do hífen não importam). Se ela não existir, o botão pergunta onde criá-la (sugere ao lado da peça). |
 | `RevisionPropertyNames` | Nomes da propriedade de arquivo que marca uma peça **nova** na Lista de modificações. O nome é casado **inteiro** (acento e maiúscula não importam) — nunca por pedaço, senão a propriedade padrão "Número da Revisão", que é contador de salvamentos, entra no lugar e o relatório inteiro sai errado. |
 | `RaOffsetBands` | Tabela `Ra máximo → offset (mm)`. `null` ou lista vazia = tabela de fábrica. |
 | `RaColorEntries` | Paleta `RGB → Ra alvo`. `null` ou lista vazia = paleta de fábrica. |

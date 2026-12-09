@@ -679,9 +679,15 @@ namespace AutoEDM.Mold.MoldBase
         {
             foreach (IGrouping<string, LibraryPart> g in plan.LibraryParts.GroupBy(p => p.Path, StringComparer.OrdinalIgnoreCase))
             {
+                if (!Path.IsPathRooted(g.Key))
+                {
+                    res.Warnings.Add($"Biblioteca da casa não configurada (\"ToolroomFolder\" vazio no config.json): {g.Count()} peça(s) ({g.First().Label}) não posta(s).");
+                    continue;
+                }
                 if (!File.Exists(g.Key))
                 {
-                    res.Warnings.Add($"Biblioteca fora do alcance: '{g.Key}' — {g.Count()} peça(s) ({g.First().Label}) não posta(s).");
+                    res.Warnings.Add($"Biblioteca fora do alcance: '{g.Key}' — {g.Count()} peça(s) ({g.First().Label}) não posta(s). " +
+                                     "Confira \"ToolroomFolder\" no config.json.");
                     continue;
                 }
                 foreach (LibraryPart p in g)
