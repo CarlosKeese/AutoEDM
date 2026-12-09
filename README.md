@@ -569,7 +569,7 @@ Legenda: ✅ funcionando · 🚧 em andamento · 📋 planejado.
 
 - [`docs/MANUAL.md`](docs/MANUAL.md) — **o manual de funcionamento**: camada COM, as duas APIs (Core e ponte MCP), a skill, e as 25 funcionalidades com as regras de negócio e seus valores exatos. É por onde se entende **como** o add-in funciona por dentro.
 - [`docs/GUIA_SOLID_EDGE_COM.md`](docs/GUIA_SOLID_EDGE_COM.md) — a "pedra de roseta": como descobrir a API do SE por introspecção.
-- [`docs/MEMORIA_SOLID_EDGE_COM.md`](docs/MEMORIA_SOLID_EDGE_COM.md) — o que a API COM deixa e o que recusa fazer, com evidência por item.
+- [`docs/MEMORIA_SOLID_EDGE_COM.md`](docs/MEMORIA_SOLID_EDGE_COM.md) — o que é só do AutoEDM sobre a API COM; o que a API aceita ou recusa em geral está na skill [`solid-edge-com`](https://github.com/CarlosKeese/solid-edge-skills).
 - [`docs/INTER-PART.md`](docs/INTER-PART.md) — antes de tocar em cópia entre peças: o que já falhou e o que nunca foi tentado.
 - [`docs/PROJECT.md`](docs/PROJECT.md) — direção interna e verdades do domínio. **Histórico** (julho/2026): o roadmap está superado.
 - [`docs/COM_INTEGRATION.md`](docs/COM_INTEGRATION.md) — guia técnico de integração COM. **Atenção:** a seção de edição in-place afirma que `Occurrence.Activate = true` entra em contexto, o que foi **refutado** — vale a `MEMORIA_SOLID_EDGE_COM.md`.

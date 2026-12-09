@@ -1332,7 +1332,7 @@ Esta revisão conferiu os documentos existentes contra o código. O que segue é
 | `PROJECT_STATE.md` | estado por ferramenta, decisões travadas, histórico datado |
 | `docs/MANUAL.md` | **este arquivo** — o funcionamento técnico |
 | `docs/GUIA_SOLID_EDGE_COM.md` | a "pedra de Roseta": 12 receitas COM validadas, reaproveitáveis fora deste projeto |
-| `docs/MEMORIA_SOLID_EDGE_COM.md` | mapa de capacidades com evidência (log:linha) por item |
+| `docs/MEMORIA_SOLID_EDGE_COM.md` | só o que é do projeto (peças da casa, código que contraria a skill) e o mapa de onde está cada assunto na skill `solid-edge-com` |
 | `docs/INTER-PART.md` | post-mortem do inter-part: 13 tentativas, e o que **nunca** foi executado |
 | `docs/api/` | gerado da typelib e por reflexão — não editar à mão |
 | `CONTRIBUTING.md` | as regras de equipe |
@@ -1343,9 +1343,9 @@ Esta revisão conferiu os documentos existentes contra o código. O que segue é
 
 ## A.3 Divergências conhecidas, não corrigidas nesta passagem
 
-1. **`docs/COM_INTEGRATION.md:212`** afirma que `Occurrence.Activate = true` entra em edição in-place. **É falso** — refutado em `MEMORIA_SOLID_EDGE_COM.md:157-190` e no código (`EditInPlaceScope.cs:6-17`). O mesmo documento diz que "add-ins não fazem parte do MVP", quando o add-in é hoje o artefato principal.
+1. **`docs/COM_INTEGRATION.md:212`** afirma que `Occurrence.Activate = true` entra em edição in-place. **É falso** — refutado na skill `solid-edge-com` (`api-signatures.md`, edição em contexto) e no código (`EditInPlaceScope.cs:6-17`). O mesmo documento diz que "add-ins não fazem parte do MVP", quando o add-in é hoje o artefato principal.
 2. **Dez referências** a `src/AutoEDM/bin/.../SE_API_dump_223.00.13.05.txt` como "fonte da verdade" apontam para um arquivo que o `.gitignore` barra: **quem clona o repositório não o tem**. O caminho atual é `%LOCALAPPDATA%\AutoEDM\logs\SE_API_dump_<versão>.txt`, e ele se gera clicando em "Inspecionar seleção".
-3. **`MEMORIA_SOLID_EDGE_COM.md:127`** ainda marca o inter-part como bloqueado sem apontar para o `INTER-PART.md`, três meses mais novo, que mostra rotas inteiras nunca executadas.
+3. ~~`MEMORIA_SOLID_EDGE_COM.md` marcava o inter-part como bloqueado sem apontar para o `INTER-PART.md`~~ — resolvido em 2026-12-09: a MEMORIA foi enxugada e aponta para a rota do arquivo.
 4. **`docs/MAPEAMENTO_INTEGRACAO_COM.md:35-43`** ainda chama de "bloqueio técnico atual" o `DISP_E_TYPEMISMATCH` em `Face.GetRange` — resolvido há muitas sessões — e diz que o `InterPartCopier` lança `NotImplementedException`, o que não é verdade desde então.
 5. **`docs/REVISAO-AutoEDM.md`** cita tamanhos de arquivo e contagens de julho (`ElectrodeRibbon.cs` com 483 linhas, hoje 1.210; doze comandos, hoje 25). Vale como backlog técnico, não como retrato.
 

@@ -24,8 +24,8 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 
 ## Regras que valem sempre
 - **Regra de ouro:** nenhuma assinatura COM é inventada. Vem do dump `SE_API_dump_*.txt`, de `se_inspecionar_selecao`
-  ou de introspecção ao vivo. Use a skill `solid-edge-com` e confira `docs/MEMORIA_SOLID_EDGE_COM.md` antes de afirmar
-  o que a API faz.
+  ou de introspecção ao vivo. Use a skill `solid-edge-com` (fonte do que a API faz) e
+  `docs/MEMORIA_SOLID_EDGE_COM.md` (só o que é do projeto) antes de afirmar o que a API faz.
 - **Antes de escrever ou mudar código COM** (Core, sondas em `tools/`, chamadas `se_com_*`): carregar a skill
   `solid-edge-com` pelo Skill tool e ler a referência do assunto (`references/…`). O `apiq.py` sozinho não basta:
   dá a assinatura, não o que já falhou. Assunto de domínio tem skill própria, carregada depois do núcleo:
@@ -54,7 +54,7 @@ Atualizar o add-in exige o SE **fechado** (DLLs travados). Logs: `%LOCALAPPDATA%
 | O que cada botão faz e o ambiente que exige | README, "Os comandos da faixa de opções" e "Ambiente de modelagem" |
 | Análise de usinabilidade (canto vivo, alcance das fresas) | README, "Análise de usinabilidade" |
 | Chaves do `config.json` | README, "Configuração" |
-| O que a API COM aceita ou recusa, com evidência | `docs/MEMORIA_SOLID_EDGE_COM.md` |
+| O que a API COM aceita ou recusa, com evidência | skill `solid-edge-com` (`references/`); só do projeto: `docs/MEMORIA_SOLID_EDGE_COM.md` |
 | Cópia entre peças (Inter-Part): o que já falhou | `docs/INTER-PART.md` |
 | Referência da API (SDK local, SE 2026): objeto, membro, descrição oficial, notas medidas | `docs/sdk/` (gerar com `tools\build-sdk.ps1`) ou `apiq.py doc Tipo.Membro` |
 | Descobrir API por introspecção | `docs/GUIA_SOLID_EDGE_COM.md`, `docs/INDEX.md` |

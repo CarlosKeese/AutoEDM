@@ -335,7 +335,7 @@ São os caminhos onde a intuição erra. Cada uma é um erro que já aconteceu; 
 
 | Nº | A armadilha | O caminho certo | Confiança |
 |---|---|---|---|
-| 1 | "O corpo é filho do documento." Não existe `PartDocument.Body`. | `PartDocument.Models.Item(1).Body` | ✅ medido (`docs/MEMORIA_SOLID_EDGE_COM.md`, "Percorrer faces"); ausência de `Body` em `PartDocument` confirmada no índice |
+| 1 | "O corpo é filho do documento." Não existe `PartDocument.Body`. | `PartDocument.Models.Item(1).Body` | ✅ medido (skill `solid-edge-com`, `geometry-and-topology.md`); ausência de `Body` em `PartDocument` confirmada no índice |
 | 2 | "A montagem tem `Models`." Não tem. `AssemblyDocument` expõe `Occurrences`. | `Occurrence.OccurrenceDocument.Models.Item(1).Body`; releia as faces na hora de usar | ✅ medido (`references/assembly-relations.md`, Trap 5) |
 | 3 | "`DraftDocument.Sheets` são as folhas do desenho." Num documento novo são **6**: trabalho, fundos e "2D Model". | Separe por `Sections` (tipo 0 = trabalho) | ✅ medido (SE 2026, `references/draft-properties-events.md`) |
 | 4 | "`Body.Faces` é uma propriedade simples." Leva um parâmetro (tipo de consulta). | `body.Faces[1]` (1 = `igQueryAll`); `igQueryPlane` = 6, `igQueryCylinder` = 10 | ✅ medido |
@@ -386,7 +386,7 @@ Console.WriteLine((string)occ.Name + ": " + n + " faces");
 O que pode dar errado:
 
 - ⚠️ **armadilha**: ler as faces, mudar a montagem (adicionar relação, reabrir) e usar a `Face` guardada. Sintoma: `E_FAIL` em `CreateReference(occ, face)` ou em `face.Vertices`. Causa: o proxy ficou velho. Correção: **releia `Body.Faces` imediatamente antes de usar** ✅ (`references/assembly-relations.md`, Trap 5).
-- Se o usuário *selecionou* a face na tela, não precisa navegar: `SelectSet.Item(i)` devolve um `Reference`; `.Object` é a `Face` e `.ImmediateParent` é a `Occurrence` dona ✅ (`docs/MEMORIA_SOLID_EDGE_COM.md`, seção 2.4/seleção). Capítulo 7.
+- Se o usuário *selecionou* a face na tela, não precisa navegar: `SelectSet.Item(i)` devolve um `Reference`; `.Object` é a `Face` e `.ImmediateParent` é a `Occurrence` dona ✅ (skill `solid-edge-com`, `api-signatures.md`). Capítulo 7.
 - Uma peça de superfície/malha pode não ter `Model` com `Body` utilizável; confira `Models.Count` antes (Capítulo 7).
 
 #### Exemplo 2 — As cotas de uma vista de desenho
@@ -2130,7 +2130,7 @@ dynamic doc = app.Documents.Add("SolidEdge.PartDocument");          // template 
 
 - ✅ medido (SE 2023, `CHANGELOG.md` de 2026-11-10): `Documents.Add("SolidEdge.PartDocument")` devolve o documento já ativo. `Documents.Add` tem 2 parâmetros na typelib (📘): o ProgID e, opcional, o caminho de um template.
 - ✅ medido: o template padrão do SE 2023 abre a peça em modelagem **síncrona**. Os templates da empresa do AutoEDM (`PanFlight Part.par`) também (medido pela sonda `tools/PartCopyProbe --templates`, ver `../src/AutoEDM.Core/Com/HouseTemplates.cs`).
-- O caminho do template padrão vem de `app.GetDefaultTemplatePath(1)` (`1` = `igPartDocument`, ✅ `MEMORIA_SOLID_EDGE_COM.md` §2.5). O AutoEDM tenta primeiro o template da casa e, se o SE recusar o arquivo, cai no padrão — "o template nunca impede a criação" (`HouseTemplates.Add`).
+- O caminho do template padrão vem de `app.GetDefaultTemplatePath(1)` (`1` = `igPartDocument`, ✅ skill `solid-edge-com`, `modeling-recipes.md`). O AutoEDM tenta primeiro o template da casa e, se o SE recusar o arquivo, cai no padrão — "o template nunca impede a criação" (`HouseTemplates.Add`).
 
 Salvar e fechar:
 
@@ -2418,7 +2418,7 @@ O esboço mora no plano; seus números (U, V) são as coordenadas **dentro** do 
 O que sabemos, com o nível de confiança de cada coisa:
 
 - ✅ Plano 1 (normal +Z): U = X, V = Y. O `BlankModeler` desenha o retângulo `sizeX × sizeY` nele e o bloco sai com X e Y corretos; a faixa de medição com chanfro "X+ Y−" também.
-- ✅ Plano 2 (normal +X, "YZ"): **U = Y, V = Z** — medido em 2026-11-14 no SE 2026 pela ponte MCP: um cilindro com centro (U = 8, V = 15) mm saiu com o eixo em Y = 8, Z = 15 (registro em `MEMORIA_SOLID_EDGE_COM.md`, tabela de capacidades).
+- ✅ Plano 2 (normal +X, "YZ"): **U = Y, V = Z** — medido em 2026-11-14 no SE 2026 pela ponte MCP: um cilindro com centro (U = 8, V = 15) mm saiu com o eixo em Y = 8, Z = 15 (registro na skill `solid-edge-com`, `geometry-and-topology.md`).
 - Plano 3 (normal −Y, "XZ"): U = X, V = Z é o que a regra normal = U × V implica (X × Z = −Y); **deduzido**, não medido.
 - ⚠️ Um comentário no código do carrinho de brinquedo (`PrimitiveModel.ToyCar`) afirma "no plano XZ o eixo U é X e o V é Z" **e** usa o índice 2 como "plano XZ" — vale para o SE 2026 daquela rodada (índice 2 = XZ lá), mas **não** para o SE 2023 medido depois (índice 2 = YZ). A moral é a mesma: não amarre U/V a um índice.
 
@@ -7706,7 +7706,7 @@ Os caminhos são relativos à pasta `docs/`. Leia só o que a tarefa pedir; a or
 | 11 | `solid-edge-com/references/variables.md` | Variáveis e cotas dirigindo geometria |
 | 12 | `solid-edge-com/references/discovery.md` e `inventory-and-binding.md` | Dump do typelib, espião, interops, `apiq.py` |
 | 13 | `solid-edge-com/references/mesh-reverse.md`, `edm-electrode.md` | Malha para sólido; fluxo do eletrodo |
-| 14 | `MEMORIA_SOLID_EDGE_COM.md` e `GUIA_SOLID_EDGE_COM.md` | Memória histórica (**seções 5 e 6 / 9 em parte superadas**; ver nota abaixo) |
+| 14 | `MEMORIA_SOLID_EDGE_COM.md` e `GUIA_SOLID_EDGE_COM.md` | A MEMORIA guarda só o que é do projeto desde 2026-12-09; o GUIA tem a §9 em parte superada (ver nota abaixo) |
 | 15 | `MANUAL.md`, `INTER-PART.md`, `PLANO_MOLDE.md`, `PLANO_TESTE_SE.md` | Como cada funcionalidade funciona; o beco do Inter-Part; porta-molde; validações pendentes |
 | 16 | `api/` (`README.md`, `SolidEdgePart.md`, `constants.md`...) | Referência gerada do dump |
 | 17 | `../src/AutoEDM.Core/Com/` (`ComInterop.cs`, `OleMessageFilter.cs`, `SolidEdgeConnector.cs`, `ModelingEnvironment.cs`, `SketchScope.cs`, `ComDiagnostics.cs`) | Código que roda: a infraestrutura COM |
@@ -7718,7 +7718,7 @@ Os caminhos são relativos à pasta `docs/`. Leia só o que a tarefa pedir; a or
 
 - `PROJECT.md` (roadmap de julho de 2026) e a seção de edição no contexto de `COM_INTEGRATION.md` (`Occurrence.Activate = true` foi **refutado**).
 - `SolidEdge_API_COM_Referencia_Completa.md` e `SolidEdge_API_COM_Assinaturas_Enums_Fluxos.md`: catálogos amplos **não medidos**; use como mapa de nomes e confira cada assinatura no `apiq.py`.
-- `MEMORIA_SOLID_EDGE_COM.md` §5 e `GUIA_SOLID_EDGE_COM.md` §9 dizem que `[out]` volta vazio no late binding sem `ParameterModifier`. A medição posterior (`com-rules.md`) mostra que isso vale **só** para `Type.InvokeMember`; com `dynamic` e `ref`/`out` funciona sem modificador. Vale a fonte mais nova.
+- A MEMORIA antiga (§5, retirada em 2026-12-09) e o `GUIA_SOLID_EDGE_COM.md` §9 diziam que `[out]` volta vazio no late binding sem `ParameterModifier`. A medição posterior (`com-rules.md`) mostra que isso vale **só** para `Type.InvokeMember`; com `dynamic` e `ref`/`out` funciona sem modificador. Vale a fonte mais nova.
 
 **Um caminho de estudo curto:** SKILL.md, depois `errors.md`, depois um `*Probe` rodando contra uma peça descartável, depois `modeling-recipes.md`; só então o código de `src/`. Sempre que um comportamento for confirmado ou refutado ao vivo, registre na receita com a data e o modo de confirmação.
 

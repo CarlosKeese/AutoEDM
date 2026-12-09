@@ -35,7 +35,12 @@ SKILL_URL = "https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/
 DEFAULT_DB = inventory_dir() / "api.json"
 DEFAULT_OUT = ROOT / "docs" / "sdk"
 SIEMENS = "https://docs.sw.siemens.com/documentation/external/PL20211001099989437/en-US/api/"
-NOTE_SOURCES = ([SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))] if SKILL else []) + \
+PLUGINS_URL = "https://github.com/CarlosKeese/solid-edge-skills/blob/main/plugins/"
+# Num clone do solid-edge-skills a skill fica em plugins/<plugin>/skills/<plugin>: as irmãs (desenho, molde, malha,
+# add-in, movimento) estão do lado e também têm notas medidas. Na cópia instalada do plugin elas não existem.
+FAMILY = SKILL.parents[2] if SKILL and SKILL.parent.name == "skills" and SKILL.parents[2].name == "plugins" else None
+SIBLINGS = sorted(p for p in FAMILY.glob("*/skills/*/references/*.md") if SKILL not in p.parents) if FAMILY else []
+NOTE_SOURCES = ([SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md"))] if SKILL else []) + SIBLINGS + \
                [ROOT / "docs" / "MEMORIA_SOLID_EDGE_COM.md", ROOT / "docs" / "INTER-PART.md"]
 
 
@@ -45,8 +50,13 @@ def note_ref(src):
         rel = src.relative_to(ROOT).as_posix()
         return rel, "../../../" + rel
     except ValueError:
+        pass
+    if SKILL in src.parents:
         rel = src.relative_to(SKILL).as_posix()
         return "solid-edge-com/" + rel, SKILL_URL + rel
+    rel = src.relative_to(FAMILY).as_posix()          # <plugin>/skills/<plugin>/references/x.md
+    parts = rel.split("/")
+    return parts[0] + "/" + "/".join(parts[3:]), PLUGINS_URL + rel
 
 KIND_PT = {"interface": "interface", "dispinterface": "objeto (dispinterface)", "coclass": "coclass",
            "enum": "enum", "record": "estrutura", "module": "modulo", "alias": "typedef", "union": "union"}
