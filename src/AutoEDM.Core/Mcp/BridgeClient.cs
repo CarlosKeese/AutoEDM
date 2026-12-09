@@ -99,6 +99,7 @@ namespace AutoEDM.Mcp
                     }
 
                     BridgeResponse res = BridgeProtocol.Deserialize<BridgeResponse>(line);
+                    // Ilegível = a ponte está no ar, mas o modo não dá para saber: sem linha de estado, como no Busy().
                     if (res == null) return BridgeResponse.Bad(id, "A ponte respondeu algo ilegível.");
                     if (res.Progress == null) return res;            // a resposta de verdade
                     try { onProgress?.Invoke(res.Progress); } catch { }
@@ -122,7 +123,7 @@ namespace AutoEDM.Mcp
             catch (Exception ex)
             {
                 Close();
-                return BridgeResponse.Bad(id, "Falha ao falar com a Solid Edge: " + ex.GetBaseException().Message);
+                return BridgeResponse.Bad(id, WithOffState(tool, "Falha ao falar com a Solid Edge: " + ex.GetBaseException().Message));
             }
         }
 

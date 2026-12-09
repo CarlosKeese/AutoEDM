@@ -71,6 +71,9 @@ namespace AutoEDM.Mold.PocketClose
         /// <summary>Espessura da faixa do "Adicionar espessura" (Carlos: fixa, 1 mm).</summary>
         public const double BandMm = 1.0;
 
+        /// <summary>Faixa aceita para o Ø do furo do fio (a janela do botão e a ferramenta MCP usam a mesma).</summary>
+        public const double MinWireHoleMm = 0.1, MaxWireHoleMm = 100.0;
+
         /// <summary>
         /// |n·eixo| abaixo disso = parede. Aceita saída ou conicidade até ~15° (o furo da bucha da 14862.100 tem 1,25°);
         /// o chanfro de 45° (0,707) e o degrau cônico do alívio de extrator (0,86) ficam de fora.

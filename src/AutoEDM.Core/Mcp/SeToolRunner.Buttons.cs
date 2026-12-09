@@ -700,13 +700,6 @@ namespace AutoEDM.Mcp
             public bool Ready { get { return Problem == null && Spec != null && Target != null && Target.Ok; } }
         }
 
-        /// <summary>
-        /// "Alojamento de O'ring" sem a janela. A janela coleta a aresta com um clique no modelo;
-        /// um agente não clica, e a ferramenta Selecionar da SE normalmente NÃO deixa selecionar
-        /// aresta. Então a entrada é só a FACE selecionada: as arestas circulares dela são
-        /// listadas, numeradas, e 'arestas' escolhe quais viram alojamento. O cálculo é o mesmo
-        /// da janela (ORingGrooveCalculator), e o corte é o mesmo ORingGrooveModeler.Cut.
-        /// </summary>
         /// <summary>Botão "Fechar alojamento" sem a janela: mesmo Core (<see cref="PocketCloseModeler"/>).</summary>
         private static string ClosePockets(dynamic app, dynamic doc, string argsJson)
         {
@@ -715,7 +708,11 @@ namespace AutoEDM.Mcp
             if (faces.Count == 0)
                 return "Selecione na peça UMA parede de cada alojamento passante a fechar (a face lateral do encaixe, não o chanfro " +
                        "nem o fundo) e chame de novo.";
-            double dia = ReadDouble(argsJson, "diametroMm", double.NaN, 0.1, 100.0);
+            // Sem limite na leitura: um Ø fora da faixa é recusado, nunca trocado pelo limite (furaria outro Ø calado).
+            double dia = ReadDouble(argsJson, "diametroMm", double.NaN, double.NegativeInfinity, double.PositiveInfinity);
+            if (!double.IsNaN(dia) && (dia < PocketClosePlanner.MinWireHoleMm || dia > PocketClosePlanner.MaxWireHoleMm))
+                return string.Format(CultureInfo.InvariantCulture,
+                    "'diametroMm' = {0} fora da faixa aceita ({1} a {2} mm). Nada foi feito.", dia, PocketClosePlanner.MinWireHoleMm, PocketClosePlanner.MaxWireHoleMm);
             if (ReadBool(argsJson, "apenasPlanejar", true))
             {
                 List<PocketPlan> plans = PocketCloseModeler.PlanSelected(doc, faces, out List<string> problems);
@@ -734,6 +731,13 @@ namespace AutoEDM.Mcp
             return PocketCloseModeler.Close(app, faces, dia).Summary();
         }
 
+        /// <summary>
+        /// "Alojamento de O'ring" sem a janela. A janela coleta a aresta com um clique no modelo;
+        /// um agente não clica, e a ferramenta Selecionar da SE normalmente NÃO deixa selecionar
+        /// aresta. Então a entrada é só a FACE selecionada: as arestas circulares dela são
+        /// listadas, numeradas, e 'arestas' escolhe quais viram alojamento. O cálculo é o mesmo
+        /// da janela (ORingGrooveCalculator), e o corte é o mesmo ORingGrooveModeler.Cut.
+        /// </summary>
         private static string ORingGroove(dynamic app, dynamic doc, string argsJson)
         {
             List<object> selected = SelectedObjects(doc);

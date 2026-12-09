@@ -168,7 +168,12 @@ namespace AutoEDM.Mold.PocketClose
                 inner = InnerFaces(thicken, p, out string measure);
                 Log.Info($"  adicionar espessura lado {side}: {st}; {measure}.");
                 if (st != "igFeatureFailed" && inner != null && inner.Count > 0) break;
-                TryDelete(thicken, "espessura do lado errado");
+                if (!TryDelete(thicken, "espessura do lado errado"))
+                {
+                    // Feature falhada não sai sozinha: modelar mais por cima dela só esconde o problema.
+                    res.Failed.Add($"{Label(planned)}: a espessura do lado {side} não serviu e a SE não deixou apagá-la — apague-a à mão na árvore e clique de novo.");
+                    return false;
+                }
                 thicken = null;
                 inner = null;
                 // as paredes morreram com o recurso: relê
@@ -210,9 +215,10 @@ namespace AutoEDM.Mold.PocketClose
             Log.Info($"  excluir face ({inner.Count} face(s)): {dst}" + (deleteFace == null ? "" : closed ? "; vão fechado" : "; vão NÃO fechou"));
             if (!closed)
             {
-                TryDelete(deleteFace, "exclusão de faces que não fechou");
-                TryDelete(thicken, "espessura do alojamento que não fechou");
-                res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão (veja o log).");
+                bool gone = TryDelete(deleteFace, "exclusão de faces que não fechou");
+                gone &= TryDelete(thicken, "espessura do alojamento que não fechou");
+                res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão (veja o log)" +
+                               (gone ? "." : " — e a SE não deixou apagar o que foi criado: apague à mão as features novas na árvore."));
                 return false;
             }
             Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.#} mm)", n, PocketClosePlanner.BandMm));
@@ -233,10 +239,11 @@ namespace AutoEDM.Mold.PocketClose
                 return true;
             }
             Rename(hole, string.Format(pt, "Passagem do fio {0} Ø{1:0.##}", n, diaMm));
-            if (HasBottom(hole, p.Axis))
+            bool bottom = HasBottom(hole, p.Axis);
+            if (bottom)
                 res.Warnings.Add(string.Format(pt, "{0}: o furo do fio Ø{1:0.##} saiu com fundo — não atravessou a peça. Confira e aprofunde à mão.", Label(p), diaMm));
-            done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} passante ({2:0.##} mm) em ({3:0.###}; {4:0.###}; {5:0.###})",
-                Label(p), diaMm, p.WireDepthMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]);
+            done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} {2} ({3:0.##} mm) em ({4:0.###}; {5:0.###}; {6:0.###})",
+                Label(p), diaMm, bottom ? "COM FUNDO" : "passante", p.WireDepthMm, p.CenterMm[0], p.CenterMm[1], p.CenterMm[2]);
             return true;
         }
 
@@ -378,7 +385,12 @@ namespace AutoEDM.Mold.PocketClose
                     ORingGrooveModeler.HideFeatureSketch(feat);
                     return feat;
                 }
-                TryDelete(feat, "tampão do lado errado");
+                if (!TryDelete(feat, "tampão do lado errado"))
+                {
+                    scope.Release((object)ps);   // o esboço é do recurso que ficou: apagá-lo o mataria
+                    why = $"o tampão do lado {side} não fechou e a SE não deixou apagá-lo — apague-o à mão na árvore";
+                    return null;
+                }
                 scope.DropProfileSet((object)ps);
             }
             why = "o tampão não fechou o furo em nenhum dos dois lados";
@@ -439,7 +451,12 @@ namespace AutoEDM.Mold.PocketClose
                     ORingGrooveModeler.HideFeatureSketch(feat);
                     return feat;
                 }
-                TryDelete(feat, "furo do lado errado");
+                if (!TryDelete(feat, "furo do lado errado"))
+                {
+                    scope.Release((object)ps);   // o esboço é do recurso que ficou: apagá-lo o mataria
+                    why = $"o furo do lado {side} não serviu e a SE não deixou apagá-lo — apague-o à mão na árvore";
+                    return null;
+                }
                 scope.DropProfileSet((object)ps);
             }
             why = "a SE não furou em nenhum dos dois lados";
@@ -684,11 +701,12 @@ namespace AutoEDM.Mold.PocketClose
             catch { return "(sem Status)"; }
         }
 
-        private static void TryDelete(object feature, string what)
+        /// <summary>Apaga o recurso. False = ficou na árvore (a SE não roda de volta um recurso falhado sozinha).</summary>
+        private static bool TryDelete(object feature, string what)
         {
-            if (feature == null) return;
-            try { ((dynamic)feature).Delete(); Log.Info($"  {what}: apagado."); }
-            catch (Exception e) { Log.Warn($"  {what}: não apagou — " + e.GetBaseException().Message); }
+            if (feature == null) return true;
+            try { ((dynamic)feature).Delete(); Log.Info($"  {what}: apagado."); return true; }
+            catch (Exception e) { Log.Warn($"  {what}: não apagou — " + e.GetBaseException().Message); return false; }
         }
 
         private static void Rename(object feature, string name)

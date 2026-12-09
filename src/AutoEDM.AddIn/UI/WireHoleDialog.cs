@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using AutoEDM.Mold.PocketClose;
 
 namespace AutoEDM.AddIn.UI
 {
@@ -27,7 +28,7 @@ namespace AutoEDM.AddIn.UI
                 var label = new Label { Text = "Ø do furo do fio (mm):", Left = 14, Top = 20, AutoSize = true };
                 var dia = new NumericUpDown
                 {
-                    Left = 170, Top = 17, Width = 70, Minimum = 0.1m, Maximum = 100m,
+                    Left = 170, Top = 17, Width = 70, Minimum = (decimal)PocketClosePlanner.MinWireHoleMm, Maximum = (decimal)PocketClosePlanner.MaxWireHoleMm,
                     DecimalPlaces = 2, Increment = 0.5m, Value = _last,
                 };
                 var hint = new Label

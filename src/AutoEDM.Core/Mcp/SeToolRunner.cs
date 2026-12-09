@@ -301,8 +301,8 @@ namespace AutoEDM.Mcp
 
             sb.AppendLine();
             sb.Append("Lembre: 'se_analisar_z' e 'se_coordenadas' pedem MONTAGEM; as ferramentas de WEDM, 'se_criar_base' e " +
-                      "'se_unir_superficies' pedem PEÇA em SÍNCRONO; 'se_aplicar_gap' e 'se_alojamento_oring' pedem PEÇA em " +
-                      "ORDENADO. 'se_trocar_ambiente' alterna — troque ANTES de selecionar, porque a troca perde a seleção.");
+                      "'se_unir_superficies' pedem PEÇA em SÍNCRONO; 'se_aplicar_gap', 'se_alojamento_oring' e 'se_fechar_alojamento' " +
+                      "pedem PEÇA em ORDENADO. 'se_trocar_ambiente' alterna — troque ANTES de selecionar, porque a troca perde a seleção.");
             sb.AppendLine();
             sb.Append(StatusLine.Format(StatusLine.Bridge(mode), docName, StatusLine.Kind(type), StatusLine.Environment(env)));
             return sb.ToString();
