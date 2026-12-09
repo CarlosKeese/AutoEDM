@@ -2,10 +2,14 @@
   "extraKnownMarketplaces": {
     "solid-edge-skills": {
       "source": { "source": "github", "repo": "CarlosKeese/solid-edge-skills" }
+    },
+    "claude-mods": {
+      "source": { "source": "github", "repo": "CarlosKeese/claude_mods" }
     }
   },
   "enabledPlugins": {
     "solid-edge-com@solid-edge-skills": true,
-    "solid-edge-motion@solid-edge-skills": true
+    "solid-edge-motion@solid-edge-skills": true,
+    "csharp-dep-graph@claude-mods": true
   }
 }
