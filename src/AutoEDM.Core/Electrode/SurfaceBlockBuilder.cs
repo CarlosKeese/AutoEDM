@@ -124,19 +124,15 @@ namespace AutoEDM.Electrode
         }
     }
 
-    /// <summary>Resultado da modelagem — inclui os handles p/ o Preview limpar.</summary>
+    /// <summary>Resultado da modelagem.</summary>
     public sealed class BlockOverSurfacesResult
     {
         public BlockOverSurfacesPlan Plan;
         public bool BlockCreated, BandCreated, SurfacesOffset, SurfacesUnited, FixationApplied, SwitchedToOrdered;
         /// <summary>Vãos laterais (X,Y) fechados automaticamente com "Limite" nesta rodada.</summary>
         public int SideGapsPatched;
-        /// <summary>Features criadas, na ordem de criação (o Cleanup apaga em ordem reversa).</summary>
+        /// <summary>Features criadas, na ordem de criação (handles; morrem quando os furos desconectam a peça).</summary>
         public readonly List<object> CreatedFeatures = new List<object>();
-        /// <summary>Contagens ANTES do build (o Cleanup apaga o que passou disso, via doc RE-ADQUIRIDO —
-        /// os handles morrem quando os furos desconectam a peça, então deletar por handle não basta).</summary>
-        public int ModelsBaseline = -1;
-        public int CopySurfacesBaseline = -1;
         public readonly List<string> Warnings = new List<string>();
     }
 
@@ -309,9 +305,9 @@ namespace AutoEDM.Electrode
         // ================================================================ BUILD
 
         /// <summary>
-        /// Modela: bloco + faixa + offset/estende/une as superfícies + fixação. Devolve os
-        /// handles p/ Preview. <paramref name="preview"/>=true mantém a peça em SÍNCRONO (para
-        /// re-preview/Cancel deletarem fácil); a troca para ORDENADO (item 7) só ocorre no
+        /// Modela: bloco + faixa + offset/estende/une as superfícies + fixação.
+        /// <paramref name="preview"/>=true mantém a peça em SÍNCRONO (para o re-preview/Cancel
+        /// desfazerem); a troca para ORDENADO (item 7) só ocorre no
         /// build FINAL (OK) — ver <see cref="FinalizeToOrdered"/>.
         /// </summary>
         public BlockOverSurfacesResult Build(dynamic partDoc, BlockOverSurfacesOptions opt, bool preview = false)
@@ -343,10 +339,6 @@ namespace AutoEDM.Electrode
                      $"blank {(plan.ChosenBlank?.Describe() ?? "(cru=pegada)")}; " +
                      $"bloco {plan.BlockXmm:0.0}×{plan.BlockYmm:0.0}×{plan.BlockHmm:0.0} CENTRADO NA ORIGEM (0,0), base Z={plan.BlockBaseZmm:0.0} " +
                      $"(gap {opt.GapMm:0.0}, sobremetal {opt.BlockOversizeMm:0.0}/lado).");
-
-            // Baselines p/ o Cleanup (apaga o que passar disto, via doc re-adquirido).
-            result.ModelsBaseline = ModelsCount(partDoc);
-            result.CopySurfacesBaseline = CopySurfacesCount(partDoc);
 
             // (1) BLOCO — base do bloco = topo das superfícies + gap (lift a partir da origem).
             try
@@ -429,60 +421,10 @@ namespace AutoEDM.Electrode
             return result;
         }
 
-        // ============================================================== CLEANUP
-
-        /// <summary>
-        /// Apaga a geometria de um preview — usado no re-preview e no Cancel. Os handles das
-        /// features criadas antes dos furos ficam DESCONECTADOS (os furos re-adquirem o doc e
-        /// o AddSync desconecta o proxy anterior), então deletar por handle NÃO basta. Solução:
-        /// RE-ADQUIRE o documento fresco de Application.ActiveDocument e apaga tudo que passou
-        /// das baselines (Models = bloco+faixa+furos; CopySurfaces = superfície criada), em
-        /// ordem reversa, com o doc vivo.
-        /// </summary>
-        public void Cleanup(dynamic partDoc, BlockOverSurfacesResult result)
-        {
-            if (result == null) return;
-
-            dynamic doc = null;
-            try { doc = partDoc?.Application?.ActiveDocument; } catch { }
-            if (doc == null) doc = partDoc;
-            if (doc == null) { result.CreatedFeatures.Clear(); return; }
-
-            int ok = 0, fail = 0;
-            ok += DeleteBeyond(SafeCollection(() => doc.Models), result.ModelsBaseline, "Model (sólido)", ref fail);
-            ok += DeleteBeyond(SafeCollection(() => doc.Constructions.CopySurfaces), result.CopySurfacesBaseline, "CopySurface", ref fail);
-
-            result.CreatedFeatures.Clear();
-            result.BlockCreated = result.BandCreated = result.SurfacesOffset =
-                result.SurfacesUnited = result.FixationApplied = result.SwitchedToOrdered = false;
-            Log.Info($"Preview limpo (doc re-adquirido): {ok} feature(s) removida(s)" + (fail > 0 ? $", {fail} falha(s)" : "") + ".");
-        }
-
-        private static object SafeCollection(Func<object> get) { try { return get(); } catch { return null; } }
-
-        /// <summary>Apaga (ordem reversa) os itens da coleção COM com índice &gt; baseline.</summary>
-        private static int DeleteBeyond(object collection, int baseline, string label, ref int fail)
-        {
-            if (collection == null || baseline < 0) return 0;
-            int ok = 0;
-            try
-            {
-                dynamic c = collection;
-                int n = 0; try { n = (int)c.Count; } catch { }
-                for (int i = n; i > baseline; i--)
-                {
-                    try { c.Item(i).Delete(); ok++; }
-                    catch (Exception e) { fail++; Log.Warn($"Cleanup: {label}[{i}] não removido — {e.GetBaseException().Message}"); }
-                }
-            }
-            catch { }
-            return ok;
-        }
-
-        private static int CopySurfacesCount(dynamic partDoc)
-        {
-            try { return (int)partDoc.Constructions.CopySurfaces.Count; } catch { return 0; }
-        }
+        // O preview é desfeito por quem o chamou, com AutoEDM.Interaction.PreviewUndo (Undo(n), plano B
+        // apagar pelo nome). A limpeza antiga — apagar os Models além de uma contagem — nunca funcionou:
+        // Model não tem Delete, e faixa/furos entram no MESMO corpo, então a contagem nem os via
+        // (logs de 2026-07: "0 feature(s) removida(s)").
 
         // ============================================================ superfícies
 
@@ -658,8 +600,6 @@ namespace AutoEDM.Electrode
         {
             opt = opt ?? new BlockOverSurfacesOptions();
             var result = new BlockOverSurfacesResult { Plan = new BlockOverSurfacesPlan() };
-            result.ModelsBaseline = ModelsCount(partDoc);
-            result.CopySurfacesBaseline = CopySurfacesCount(partDoc);
 
             ProbeModelApi(partDoc); // diagnóstico das ops reais do Model (Thicken/Unions/…)
 

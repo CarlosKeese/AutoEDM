@@ -614,7 +614,14 @@ A partir de um eletrodo com GAP aplicado, gera a cópia de **desbaste** no próx
 - Casamento do Ra gravado com a tabela: tolerância **0,05 µm** (o número vai e volta de string).
 
 ### Criar Base — id 5 (peça, **síncrona**)
-Dimensiona e modela o bloco, a faixa de medição e a fixação, sobre as superfícies de queima já copiadas na peça. A superfície vem da seleção, da **superfície costurada** (desde 2026-10-19; antes o botão não achava nada depois que a queima era fechada e costurada) ou da `CopySurface`. Janela com resumo ao vivo e Preview destrutível.
+Dimensiona e modela o bloco, a faixa de medição e a fixação, sobre as superfícies de queima já copiadas na peça. A superfície vem da seleção, da **superfície costurada** (desde 2026-10-19; antes o botão não achava nada depois que a queima era fechada e costurada) ou da `CopySurface`. Janela com resumo ao vivo e Preview.
+
+**Preview** (`PreviewUndo`, desde 2026-12-09): modela de verdade e, no Cancelar, no X ou num novo Preview, desfaz com
+`Undo(n)` (n = passos que o preview deixou no histórico, 3 por feature síncrona). Se o histórico não registrou nada
+(peça em contexto) ou sobrou algo depois do Undo, apaga as features novas pelo nome. Se a peça mudou depois do
+preview, nada é desfeito e uma mensagem avisa. OK com parâmetros diferentes dos do preview (material, base, gap,
+altura, fixação, faixa) desfaz o preview e refaz a base; OK com os mesmos só passa para ordenado. A limpeza antiga (apagar `Models` além de uma contagem) nunca
+funcionou: `Model` não tem `Delete`, e a faixa e os furos entram no mesmo corpo.
 
 | Regra | Valor | Onde |
 |---|---|---|

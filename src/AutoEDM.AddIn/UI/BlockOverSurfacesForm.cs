@@ -10,8 +10,8 @@ namespace AutoEDM.AddIn.UI
     /// <summary>
     /// Janela do botão "Criar Base" (ambiente de PEÇA). Configura os parâmetros (material,
     /// base/blank, gap, altura, fixação), mostra um resumo ao vivo (pegada + bloco escolhido)
-    /// e permite PREVIEW: constrói de verdade e, ao re-visualizar ou cancelar, apaga a
-    /// geometria do preview anterior.
+    /// e permite PREVIEW: constrói de verdade e, ao re-visualizar ou cancelar, desfaz o
+    /// preview anterior (<see cref="PreviewUndo"/>: Undo(n), plano B apagar pelo nome).
     ///
     /// SEM GAP/offset por cor (Carlos, 2026-07-17): as superfícies copiadas na peça NÃO
     /// carregam a cor original de queima, então detectar Ra por cor aqui não funciona — essa
@@ -39,6 +39,8 @@ namespace AutoEDM.AddIn.UI
         private readonly ToolTip _tips = new ToolTip();
 
         private BlockOverSurfacesResult _preview; // geometria atual do preview (null = nada aplicado)
+        private PreviewUndo _undo;                // como tirar o preview (null = nada a desfazer)
+        private string _previewKey;               // parâmetros com que o preview foi feito (UiKey)
         private bool _loading;
 
         public BlockOverSurfacesForm(SurfaceBlockBuilder builder, object app, object partDoc)
@@ -198,11 +200,15 @@ namespace AutoEDM.AddIn.UI
             SetBusy(true);
             try
             {
-                CleanupPreview();                                   // apaga o preview anterior
-                _preview = _builder.Build(Doc(), OptionsFromUi(), preview: true);
+                if (!CleanupPreview()) return;                      // tira o preview anterior; se não deu, não empilha outro
+                _undo = PreviewUndo.Begin(Doc());
+                _previewKey = UiKey();
+                try { _preview = _builder.Build(Doc(), OptionsFromUi(), preview: true); }
+                finally { _undo?.Finish(Doc()); }                   // mesmo se o build parou no meio: o que entrou sai no Cancelar
                 _txtSummary.Text = _preview.Plan.Summary() +
                     $"\r\n[preview: bloco={YesNo(_preview.BlockCreated)}, superfícies unidas={YesNo(_preview.SurfacesUnited)}, " +
-                    $"fixação={YesNo(_preview.FixationApplied)} — confira no modelo]";
+                    $"fixação={YesNo(_preview.FixationApplied)} — confira no modelo" +
+                    (_undo == null ? "; ATENÇÃO: esta peça não deixa desfazer o preview pela API, Cancelar não o apaga]" : "]");
             }
             catch (Exception ex) { ShowError("gerar o preview", ex); }
             finally { SetBusy(false); }
@@ -214,23 +220,66 @@ namespace AutoEDM.AddIn.UI
             try
             {
                 var opt = OptionsFromUi();
+                if ((_preview != null || _undo != null) && (_preview == null || UiKey() != _previewKey))
+                {
+                    // Parâmetros mudaram depois do preview (ou ele parou no meio): não vale mais — sai, e a base é refeita.
+                    Log.Info($"Criar Base: preview não serve ({_previewKey} → {UiKey()}) — refazendo.");
+                    if (!CleanupPreview()) { SetBusy(false); return; }
+                }
                 if (_preview == null)                               // OK sem preview: constrói agora (build final)
                     _preview = _builder.Build(Doc(), opt, preview: false);
                 else                                                // preview já existe (síncrono): só finaliza p/ ordenado
                     _builder.FinalizeToOrdered(Doc(), _preview, opt);
                 _preview = null;                                    // "solta" — não apagar no closing
+                _undo = null;
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (Exception ex) { ShowError("criar o bloco", ex); SetBusy(false); }
         }
 
-        private void CleanupPreview()
+        /// <summary>
+        /// Tira o preview pelo histórico de desfazer (ou, se ele não registrou, apagando as features
+        /// novas pelo nome) — ver <see cref="PreviewUndo"/>. False se não deu: nada do usuário é apagado.
+        /// </summary>
+        private bool CleanupPreview()
         {
-            if (_preview == null) return;
-            try { _builder.Cleanup(Doc(), _preview); } catch (Exception ex) { Log.Warn("Cleanup do preview: " + ex.GetBaseException().Message); }
-            _preview = null;
+            if (_undo == null && (_preview == null || !_preview.BlockCreated))
+            {
+                _preview = null;                                    // nada foi modelado
+                return true;
+            }
+
+            string problem;
+            bool ok;
+            if (_undo == null) { ok = false; problem = "esta peça não deixa desfazer o preview pela API"; }
+            else
+            {
+                try { ok = _undo.Revert(Doc(), out problem); }
+                catch (Exception ex) { ok = false; problem = ex.GetBaseException().Message; }
+            }
+            if (ok)
+            {
+                _preview = null;
+                _undo = null;
+                Log.Info("Criar Base: preview desfeito.");
+                return true;
+            }
+
+            // Fica marcado como preview presente: um novo Preview ou um OK com outros parâmetros não
+            // empilham outra base em cima dele.
+            Log.Warn("Criar Base: preview NÃO desfeito — " + problem);
+            MessageBox.Show(this, "O preview NÃO foi desfeito: " + problem + ".\r\n\r\nPara não apagar o que você fez, " +
+                "nada foi apagado — use Ctrl+Z no Solid Edge ou apague à mão. Para ficar com ele, volte os parâmetros " +
+                "aos do preview e clique OK.",
+                "AutoEDM — Criar Base", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
+
+        /// <summary>Retrato dos parâmetros da janela: muda → o preview não vale mais.</summary>
+        private string UiKey() =>
+            string.Join("|", _cboMaterial.SelectedItem, _cboBase.SelectedItem, _numGap.Value, _numHeight.Value,
+                _chkFix.Checked, _chkBand.Checked);
 
         private void OnClosing(object sender, FormClosingEventArgs e)
         {
