@@ -1000,24 +1000,28 @@ do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botã
 | Face clicada | se ela não é do corpo (o clique pegou uma superfície de construção coincidente, como na 14862.100), vale a face do corpo com a mesma caixa e a mesma forma | `SameFaceInBody` |
 | Eixo | furo redondo (cilindro ou cone): o eixo da face, se for X, Y ou Z; parede plana: a espessura da placa (menor lado do corpo; a 14862.100 tem a espessura em X) | `ChooseAxis` |
 | Paredes | da face clicada, as faces com \|normal·eixo\| < 0,26 (aceita saída/conicidade até ~15°; chanfro de 45° fica de fora) ligadas por aresta comum (mesmo `Edge.ID`), em busca em largura | `Plan` |
-| Recusas | topo/fundo clicado, chanfro clicado, furo inclinado (eixo fora de X, Y e Z), contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm | `Plan` |
+| Recusas | topo/fundo clicado, chanfro clicado, contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm; furo inclinado sem as 2 bocas, sem nenhuma boca em círculo ⟂ ao eixo, ou pino (normal para fora do eixo) | `Plan`, `PlanInclined` |
+| Furo inclinado | cilindro ou cone com eixo fora de X, Y e Z (a faixa não serve: a SE não exclui as faces numa boca elíptica). Tampão de superfícies, o jeito do Carlos: `Constructions.SurfaceByBoundaries.Add(1, Edge[])` em cada boca, `CopySurfaces.Add(1, Face[])` da parede, `StitchSurfaces.Add(3, Body[], true)` (tem de dar `IsSolid`), `Model.Unions.Add(1, Body[]{corpo}, 1, Body[]{costura}, 0, 0)`, conferido pelo sumiço da parede; qualquer falha apaga o criado do último ao primeiro. A boca pode ser elipse (a de cima da 15428.102 é o topo da placa); o fio sai da boca em **círculo ⟂ ao eixo** (raio conferido pela caixa: r·√(1−n_k²) em cada eixo; duas assim, a de menor Z), num plano paralelo ao disco que a fechou, pelo eixo até 1 mm além do centro da outra boca. Unir só as duas superfícies de limite, sem a cópia da parede, falhou | `PlanInclined`, `CloseInclined` |
 | Mesmo alojamento | duas faces do mesmo alojamento contam uma vez | `SamePocket` |
 | Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro) | `CloseOne` |
-| Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Se não fechar, apaga os dois recursos | `CloseOne`, `IsClosed` |
+| Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Parede cônica: as tampas da faixa saem normais à parede (cônicas rasas, não perpendiculares ao eixo) e entram na mesma exclusão — sem isso sobravam duas faces cônicas (furo da bucha da 14862.100); se a SE recusar, repete só com as internas e avisa. Se não fechar, apaga os dois recursos | `CloseOne`, `TiltedCaps`, `IsClosed` |
 | Tampão | se a SE recusa a espessura nos dois lados e o alojamento é **um cilindro de boca reta** (2 arestas circulares perpendiculares ao eixo): círculo do Ø do furo no plano da ponta de baixo, `ExtrudedProtrusions.AddFinite` até a de cima; conferido pelo sumiço do cilindro. Caso da guia Ø4,05 de extrator da 15335.203 | `PlugFits`, `Plug` |
 | Furo | Ø digitado (< menor vão − 0,2 mm), no centro da caixa do vão, da tampa de cima até 1 mm além do lado de baixo do **corpo** (`WireDepthMm`; parar no fim das paredes deixava fundo); furo com face plana de fundo vira aviso (`HasBottom`); plano paralelo à tampa a 0 mm (sem chanfro a tampa some no topo: cai no plano de base) + `Holes.AddFinite`, lado conferido | `WireHole` |
-| Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" (ou "Fechar alojamento N (tampão)") e "Passagem do fio N Ø…" | `CloseOne` |
+| Nomes | "Fechar alojamento N (faixa 1 mm)", "Fechar alojamento N" (ou "Fechar alojamento N (tampão)") e "Passagem do fio N Ø…"; inclinado: "(boca 1)", "(boca 2)", "(parede)", "(tampão)" e "Fechar alojamento N" na união | `CloseOne`, `CloseInclined` |
 
 As faces lidas morrem a cada recurso: antes de cada alojamento o plano é refeito pela caixa da parede clicada.
 Provado pela ponte MCP em rascunhos: 60 × 60 × 20 com alojamento 20 × 30 e chanfro de 1 mm (fechou, chanfro ficou,
 furo Ø3 de Z 0 a 19 no centro) e dois alojamentos 20 × 20 (Ø4 em cada). MCP: `se_fechar_alojamento`.
 Botão clicado pelo Carlos (2026-12-09): fechou na 15428.200. Pelo harness, em cópias: furo cônico da bucha da
 14862.100 (eixo X, clique na superfície de construção) e guia Ø4,05 da 15335.203 (tampão). Furo inclinado (Ø10 do pino
-da 15428.102): a espessura entra, mas a exclusão das faces falha porque a boca é uma elipse; hoje é recusado.
+da 15428.102): a espessura entra, mas a exclusão das faces falha porque a boca é uma elipse; foi para o tampão de superfícies.
 Teste do Carlos depois do deploy (2026-12-09): furos e alojamentos paralelos aos eixos, ok; furo cônico, fecha, mas o
 furo do fio **não sai passante**; furo inclinado, recusado como previsto. Causa, pelo log: o furo parava no fim das
 paredes, coincidindo com a face de baixo, e a SE deixava fundo (furo com 2 faces; no Ø13,17 em Z também). Corrigido: o furo
 vai até 1 mm além do corpo; na cópia da 14862.100 saiu passante (1 face, 15 mm).
+Furo inclinado pelo tampão de superfícies (2026-12-10), harness na cópia da 15428.102: as 5 etapas igFeatureOK, costura
+sólida, parede sumiu, fio Ø1 passante (1 face, 20,22 mm) da boca de baixo (0; 13,055; 5,237) pelo eixo; as superfícies
+de construção ficam consumidas (nada visível sobra). Regressão no cone da 14862.100 depois da mudança, ok. Falta clicar o botão.
 
 ## 4.6 Alojamento de anel de vedação — id 14 (peça, **ordenada**)
 

@@ -20,8 +20,19 @@ namespace AutoEDM.Mold.PocketClose
         public double[] AxisDir;
         /// <summary>Cilindro (raio constante): o único que aceita o tampão extrudado quando a SE recusa a espessura.</summary>
         public bool IsCylinder;
+        /// <summary>Arestas com forma e caixa: só lidas nos furos redondos inclinados (as bocas do tampão).</summary>
+        public List<PocketEdge> Edges;
 
         public double[] MidMm => PointMm ?? new[] { (MinMm[0] + MaxMm[0]) / 2, (MinMm[1] + MaxMm[1]) / 2, (MinMm[2] + MaxMm[2]) / 2 };
+    }
+
+    /// <summary>Uma aresta de furo redondo: círculo ou não, e a caixa exata (o centro da caixa de um círculo é o centro dele).</summary>
+    public sealed class PocketEdge
+    {
+        public int Id;
+        public bool IsCircle;
+        public double[] MinMm, MaxMm;
+        public double[] MidMm => new[] { (MinMm[0] + MaxMm[0]) / 2, (MinMm[1] + MaxMm[1]) / 2, (MinMm[2] + MaxMm[2]) / 2 };
     }
 
     /// <summary>Um alojamento a fechar: as paredes, o eixo do fio e onde vai o furo.</summary>
@@ -47,13 +58,24 @@ namespace AutoEDM.Mold.PocketClose
         /// (botão na 14862.100 e num alojamento Ø13,17 em Z, 2026-12-09: furo com 2 faces, cilindro + fundo).
         /// </summary>
         public double WireDepthMm;
+        /// <summary>
+        /// Furo redondo inclinado (eixo fora de X, Y e Z): direção unitária da boca de baixo (<see cref="CenterMm"/>) para a
+        /// de cima (<see cref="EndMm"/>). Fecha por tampão de superfícies (limite nas bocas + cópia da parede, costuradas e
+        /// unidas ao corpo); <see cref="Axis"/> fica -1, o eixo vai de 0 a <see cref="DepthMm"/> e os vãos são os Ø das bocas.
+        /// </summary>
+        public double[] TiltDir;
+        public double[] EndMm;
+        public bool Inclined => TiltDir != null;
         public double MinSpanMm => Math.Min(SpanAMm, SpanBMm);
-        public string AxisName => Axis < 0 ? "?" : "XYZ"[Axis].ToString();
+        public string AxisName => Inclined ? "inclinado" : Axis < 0 ? "?" : "XYZ"[Axis].ToString();
 
         public string Describe()
         {
             if (!Ok) return Error;
             var pt = CultureInfo.GetCultureInfo("pt-BR");
+            if (Inclined)
+                return string.Format(pt, "furo inclinado Ø{0:0.##}/Ø{1:0.##}, eixo ({2:0.####}; {3:0.####}; {4:0.####}), {5:0.###} mm entre as bocas, de ({6:0.###}; {7:0.###}; {8:0.###}) a ({9:0.###}; {10:0.###}; {11:0.###})",
+                    SpanAMm, SpanBMm, TiltDir[0], TiltDir[1], TiltDir[2], DepthMm, CenterMm[0], CenterMm[1], CenterMm[2], EndMm[0], EndMm[1], EndMm[2]);
             return string.Format(pt, "{0} parede(s), vão {1:0.##} × {2:0.##} mm, eixo {3} de {4:0.###} a {5:0.###} ({6:0.###} mm), centro ({7:0.###}; {8:0.###}; {9:0.###})",
                 WallIds.Count, SpanAMm, SpanBMm, AxisName, AxisMinMm, AxisMaxMm, DepthMm, CenterMm[0], CenterMm[1], CenterMm[2]);
         }
@@ -95,7 +117,7 @@ namespace AutoEDM.Mold.PocketClose
             {
                 for (int k = 0; k < 3; k++)
                     if (Math.Abs(seed.AxisDir[k]) > AxisAlignTol) return k;
-                why = "o furo é inclinado (o eixo não é X, Y nem Z) — o Fechar alojamento ainda não fecha alojamento inclinado";
+                why = "o furo é inclinado (o eixo não é X, Y nem Z) — vai pelo tampão de superfícies, não pela faixa";
                 return -1;
             }
             int t = ThinAxis(bodyMinMm, bodyMaxMm);
@@ -131,6 +153,7 @@ namespace AutoEDM.Mold.PocketClose
             if (seed.Normal == null || seed.MinMm == null) return Fail(plan, "a geometria da face clicada não pôde ser lida");
             plan.SeedMinMm = seed.MinMm;
             plan.SeedMaxMm = seed.MaxMm;
+            if (seed.AxisDir != null && !IsPrincipal(seed.AxisDir)) return PlanInclined(plan, seed);
 
             int ax = ChooseAxis(seed, bodyMinMm, bodyMaxMm, out string axisWhy);
             if (ax < 0) return Fail(plan, axisWhy);
@@ -204,6 +227,99 @@ namespace AutoEDM.Mold.PocketClose
                     "alojamento estreito demais ({0:0.##} mm) para a faixa de {1:0.#} mm", plan.MinSpanMm, BandMm));
             return plan;
         }
+
+        /// <summary>O eixo é X, Y ou Z (dentro de <see cref="AxisAlignTol"/>)?</summary>
+        public static bool IsPrincipal(double[] dir) => dir != null && dir.Any(v => Math.Abs(v) > AxisAlignTol);
+
+        /// <summary>
+        /// Furo redondo inclinado (15428.102, pino ~18°; Carlos, 2026-12-10: "crio superfícies de limite e faço união para
+        /// fechar o furo, depois crio o furo de passagem entre os dois círculos"). A superfície de limite fecha qualquer boca
+        /// (na 15428.102 a de cima é a elipse do topo da placa, Z variando 0,027 mm), mas o furo do fio sai de uma boca em
+        /// círculo perpendicular ao eixo (o plano dele é paralelo ao disco que a fecha): sem nenhuma assim, recusa. Duas
+        /// assim: sai da de baixo (menor Z). Vai pelo eixo até 1 mm além do centro da outra boca.
+        /// </summary>
+        private static PocketPlan PlanInclined(PocketPlan plan, PocketFace seed)
+        {
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            double[] n = Unit(seed.AxisDir);
+            List<PocketEdge> mouths = seed.Edges ?? new List<PocketEdge>();
+            if (mouths.Count != 2)
+                return Fail(plan, $"o furo inclinado tem {mouths.Count} aresta(s), e não as 2 bocas — o tampão só fecha furo inclinado com duas bocas");
+            if (mouths.Any(m => m.MinMm == null)) return Fail(plan, "as bocas do furo inclinado não puderam ser medidas");
+            var c = new double[2][];
+            var r = new double[2];
+            var round = new bool[2];
+            for (int i = 0; i < 2; i++)
+            {
+                c[i] = mouths[i].MidMm;
+                round[i] = mouths[i].IsCircle && CircleRadius(mouths[i], n, out r[i]);
+                if (!round[i]) r[i] = SpanRadius(mouths[i], n);
+            }
+            if (!round[0] && !round[1])
+                return Fail(plan, "nenhuma boca do furo inclinado é um círculo perpendicular ao eixo — o furo do fio não tem de onde sair");
+            int lo = round[0] && round[1] ? (c[0][2] <= c[1][2] ? 0 : 1) : round[0] ? 0 : 1, hi = 1 - lo;
+            double[] d = Sub(c[hi], c[lo]);
+            double len = Math.Abs(Dot(d, n));
+            if (len < 0.1) return Fail(plan, "as duas bocas do furo inclinado estão no mesmo lugar");
+            double[] dir = Dot(d, n) > 0 ? n : new[] { -n[0], -n[1], -n[2] };
+            double off = Math.Sqrt(Math.Max(0, Dot(d, d) - len * len));
+            if (off > r[lo] / 2)
+                return Fail(plan, string.Format(pt, "o centro da outra boca está {0:0.##} mm fora do eixo do furo", off));
+
+            // Furo, não pino: a normal (sai do material) aponta para o eixo, ao contrário do raio.
+            if (seed.PointMm != null)
+            {
+                double[] rel = Sub(seed.PointMm, c[lo]);
+                double along = Dot(rel, dir);
+                double[] radial = { rel[0] - along * dir[0], rel[1] - along * dir[1], rel[2] - along * dir[2] };
+                if (Dot(radial, seed.Normal) >= 0)
+                    return Fail(plan, "a face clicada é de um pino (o material está do lado de dentro), não de um furo");
+            }
+
+            plan.TiltDir = dir;
+            plan.CenterMm = c[lo];
+            plan.EndMm = new[] { c[lo][0] + len * dir[0], c[lo][1] + len * dir[1], c[lo][2] + len * dir[2] };
+            plan.AxisMinMm = 0;
+            plan.AxisMaxMm = len;
+            plan.SpanAMm = 2 * r[lo];
+            plan.SpanBMm = 2 * r[hi];
+            plan.WireDepthMm = len + 1.0;
+            plan.WallIds = new List<int> { seed.Id };
+            if (plan.MinSpanMm < 0.3)
+                return Fail(plan, string.Format(pt, "furo inclinado estreito demais (Ø{0:0.##})", plan.MinSpanMm));
+            return plan;
+        }
+
+        /// <summary>
+        /// Raio do círculo pela caixa: um círculo de raio r perpendicular a n ocupa r·√(1−n_k²) para cada lado no eixo k.
+        /// Falso se alguma direção não bater (elipse, círculo fora do plano perpendicular).
+        /// </summary>
+        private static bool CircleRadius(PocketEdge e, double[] n, out double r)
+        {
+            r = 0;
+            int best = 0;
+            for (int k = 1; k < 3; k++) if (n[k] * n[k] < n[best] * n[best]) best = k;
+            double sb = Math.Sqrt(1 - n[best] * n[best]);
+            if (sb < 1e-6) return false;
+            r = (e.MaxMm[best] - e.MinMm[best]) / 2 / sb;
+            if (r < 0.05) return false;
+            for (int k = 0; k < 3; k++)
+                if (Math.Abs((e.MaxMm[k] - e.MinMm[k]) / 2 - r * Math.Sqrt(Math.Max(0, 1 - n[k] * n[k]))) > CircleTolMm) return false;
+            return true;
+        }
+
+        /// <summary>Raio aproximado de uma boca qualquer: a meia caixa na direção mais perpendicular ao eixo.</summary>
+        private static double SpanRadius(PocketEdge e, double[] n)
+        {
+            int best = 0;
+            for (int k = 1; k < 3; k++) if (n[k] * n[k] < n[best] * n[best]) best = k;
+            return (e.MaxMm[best] - e.MinMm[best]) / 2 / Math.Sqrt(1 - n[best] * n[best]);
+        }
+
+        private const double CircleTolMm = 0.02;
+        private static double[] Sub(double[] a, double[] b) => new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
+        private static double Dot(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        private static double[] Unit(double[] v) { double m = Math.Sqrt(Dot(v, v)); return new[] { v[0] / m, v[1] / m, v[2] / m }; }
 
         /// <summary>Ø do furo do fio cabe no alojamento? null = sim; senão o motivo.</summary>
         public static string CheckHole(PocketPlan plan, double diameterMm)
