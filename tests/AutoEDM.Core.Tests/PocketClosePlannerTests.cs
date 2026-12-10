@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AutoEDM.Mold.PocketClose;
@@ -149,18 +150,170 @@ namespace AutoEDM.Core.Tests
             Assert.Equal(15, p.WireDepthMm, 6);
         }
 
-        [Fact]
-        public void Furo_inclinado_e_recusado()
+        // 15428.102: furo Ø10 do pino inclinado 18° no plano YZ, boca de baixo em (0; 13,0554; 5,2371) (lida na cópia,
+        // 2026-12-10), 18 mm entre as bocas.
+        private static readonly double[] TiltAxis = { 0, Math.Sin(18 * Math.PI / 180), Math.Cos(18 * Math.PI / 180) };
+        private static readonly double[] LowMouth = { 0, 13.0554, 5.2371 };
+        private static double[] HighMouth => new[] { LowMouth[0] + 18 * TiltAxis[0], LowMouth[1] + 18 * TiltAxis[1], LowMouth[2] + 18 * TiltAxis[2] };
+
+        /// <summary>Círculo de raio r perpendicular a n: a caixa ocupa r·√(1−n_k²) para cada lado.</summary>
+        private static PocketEdge Circle(int id, double[] c, double[] n, double r, double squashY = 1)
         {
-            // 15428.102: furo Ø10 do pino inclinado ~18° no plano YZ.
+            double[] h = { r * Math.Sqrt(1 - n[0] * n[0]), r * Math.Sqrt(1 - n[1] * n[1]) * squashY, r * Math.Sqrt(1 - n[2] * n[2]) };
+            return new PocketEdge { Id = id, IsCircle = true, MinMm = new[] { c[0] - h[0], c[1] - h[1], c[2] - h[2] }, MaxMm = new[] { c[0] + h[0], c[1] + h[1], c[2] + h[2] } };
+        }
+
+        private static PocketFace TiltedHole(double[] normal, params PocketEdge[] mouths) => new PocketFace
+        {
+            Id = 1, Normal = normal, PointMm = new double[] { 0, 21, 14 }, AxisDir = TiltAxis, IsCylinder = true,
+            MinMm = new double[] { -5, 8.3, 3.692 }, MaxMm = new[] { 5, 24.255, 23.525 }, EdgeIds = new[] { 1, 2 },
+            Edges = mouths.ToList(),
+        };
+
+        private static readonly double[] BodyMin102 = { -21.34, -7, 0 }, BodyMax102 = { 21.34, 33, 24 };
+
+        [Fact]
+        public void Furo_inclinado_vai_pelo_tampao_e_o_fio_passa_vertical()
+        {
+            // Medidas da 15428.102 (2026-12-10): eixo lido como (0; -0,309; -0,951); a boca de cima é a elipse do topo.
+            // O fio da WEDM é vertical (Z, espessura da placa) no meio da sobreposição das bocas vistas de cima.
+            var top = new PocketEdge { Id = 2, IsCircle = false, MinMm = new[] { -5, 13.73996, 23.49764 }, MaxMm = new[] { 5, 24.25458, 23.52461 } };
+            var bottom = new PocketEdge { Id = 1, IsCircle = true, MinMm = new[] { -5, 8.30007, 3.69206 }, MaxMm = new[] { 5, 17.81064, 6.78223 } };
+            PocketFace hole = TiltedHole(new[] { 0, -0.951, 0.309 }, top, bottom);
+            hole.AxisDir = new[] { 0, -0.309016994374944, -0.951056516295155 };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, BodyMin102, BodyMax102);
+            Assert.True(p.Ok, p.Error);
+            Assert.True(p.Inclined);
+            Assert.Equal(-1, p.Axis);
+            Assert.Equal(2, p.WireAxis);
+            for (int k = 0; k < 3; k++) Assert.Equal(TiltAxis[k], p.TiltDir[k], 6);
+            Assert.Equal(new[] { 0, 15.7753, 3.6921 }, p.CenterMm.Select(v => Math.Round(v, 4)));
+            Assert.Equal(23.5246, p.EndMm[2], 4);
+            Assert.Equal(20.333, p.WireDepthMm, 2);
+            Assert.InRange(p.MaxWireMm, 3.3, 3.5);
+            Assert.Equal(10, p.MinSpanMm, 2);
+            Assert.Equal(new List<int> { 1 }, p.WallIds);
+            Assert.Null(PocketClosePlanner.CheckHole(p, 1));
+            Assert.Contains("não passa vertical", PocketClosePlanner.CheckHole(p, 3.5));
+            Assert.Contains("inclinado", p.Describe());
+        }
+
+        [Fact]
+        public void Furo_inclinado_com_duas_bocas_elipticas_do_bloco_do_Carlos()
+        {
+            // Peça1 do Carlos (2026-12-10), furo a 20° entre o fundo de um rebaixo inclinado e a face de baixo; as caixas são
+            // as dos fundos planos que ele deixou à mão. Ele furou Ø4 em Z em (-24,389; 0,731), de Z 1,329 para cima.
+            var low = new PocketEdge { Id = 1, MinMm = new[] { -30.126, -1.993, 1.329 }, MaxMm = new[] { -18.652, 10.094, 1.329 } };
+            var high = new PocketEdge { Id = 2, MinMm = new[] { -32.747, -12.254, 22.126 }, MaxMm = new[] { -16.03, 3.455, 27.844 } };
             var hole = new PocketFace
             {
-                Id = 1, Normal = new[] { 0, -0.951, 0.309 }, PointMm = new double[] { 0, 21, 14 }, AxisDir = new[] { 0, 0.309, 0.951 },
-                MinMm = new double[] { -5, 8.3, 3.692 }, MaxMm = new[] { 5, 24.255, 23.525 }, EdgeIds = new[] { 1, 2 },
+                Id = 1, Normal = new double[] { -1, 0, 0 }, PointMm = new[] { -18.652, 0.63, 10.73 }, AxisDir = new[] { 0, -0.342, 0.94 }, IsCylinder = true,
+                MinMm = new[] { -30.126, -12.254, 1.329 }, MaxMm = new[] { -18.652, 10.094, 27.844 }, Edges = new List<PocketEdge> { high, low },
             };
-            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, new[] { -21.34, -7, 0 }, new[] { 21.34, 33, 24 });
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, new[] { -55.075, -30.98, 0 }, new[] { 55.075, 30.98, 32.083 });
+            Assert.True(p.Ok, p.Error);
+            Assert.Equal(2, p.WireAxis);
+            Assert.Equal(new[] { -24.389, 0.731, 1.329 }, p.CenterMm.Select(v => Math.Round(v, 3)));
+            Assert.Null(PocketClosePlanner.CheckHole(p, 4));
+        }
+
+        [Fact]
+        public void Fio_do_furo_inclinado_segue_o_eixo_do_furo_e_nao_o_lado_mais_fino_do_corpo()
+        {
+            // Peça1 do Carlos (2026-12-10): bloco mais fino em Y (30) do que em Z (32); o furo atravessa em Z.
+            // Pelo eixo mais fino o fio ia em Y e o botão recusava ("não se sobrepõem vistas pelo eixo Y").
+            var low = new PocketEdge { Id = 1, MinMm = new[] { -30.126, -1.993, 1.329 }, MaxMm = new[] { -18.652, 10.094, 1.329 } };
+            var high = new PocketEdge { Id = 2, MinMm = new[] { -32.747, -12.254, 22.126 }, MaxMm = new[] { -16.03, 3.455, 27.844 } };
+            var hole = new PocketFace
+            {
+                Id = 1, Normal = new double[] { -1, 0, 0 }, PointMm = new[] { -18.652, 0.63, 10.73 }, AxisDir = new[] { 0, -0.342, 0.94 }, IsCylinder = true,
+                MinMm = new[] { -30.126, -12.254, 1.329 }, MaxMm = new[] { -18.652, 10.094, 27.844 }, Edges = new List<PocketEdge> { high, low },
+            };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, new[] { -55.075, -15.0, 0 }, new[] { 55.075, 15.0, 32.083 });
+            Assert.True(p.Ok, p.Error);
+            Assert.Equal(2, p.WireAxis);
+            Assert.Equal(new[] { -24.389, 0.731, 1.329 }, p.CenterMm.Select(v => Math.Round(v, 3)));
+        }
+
+        [Fact]
+        public void Furo_inclinado_sem_passagem_vertical_fura_o_fio_entre_as_bocas()
+        {
+            // Furo longo e deitado: vistas de cima, as bocas não se sobrepõem. O Carlos quer o fio vertical mesmo assim,
+            // entre as duas bocas (furar vertical é mais fácil que inclinado), e o Ø máximo é o do furo fechado.
+            double[] far = { LowMouth[0] + 60 * TiltAxis[0], LowMouth[1] + 60 * TiltAxis[1], LowMouth[2] + 60 * TiltAxis[2] };
+            PocketFace hole = TiltedHole(new[] { 0, -0.951, 0.309 }, Circle(1, LowMouth, TiltAxis, 5), Circle(2, far, TiltAxis, 5));
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, BodyMin102, BodyMax102);
+            Assert.True(p.Ok, p.Error);
+            Assert.True(p.WireBetween);
+            Assert.Equal(2, p.WireAxis);
+            Assert.Equal(0, p.CenterMm[0], 3);
+            Assert.Equal((LowMouth[1] + far[1]) / 2, p.CenterMm[1], 3);
+            Assert.Equal(10, p.MaxWireMm, 2);
+            Assert.Equal(BodyMin102[2], p.CenterMm[2], 3);   // de fora a fora do corpo na espessura
+            Assert.Equal(p.EndMm[2] - p.CenterMm[2] + 0.5, p.WireDepthMm, 3);
+            Assert.Null(PocketClosePlanner.CheckHole(p, 4));
+            Assert.Contains("maior que o furo inclinado", PocketClosePlanner.CheckHole(p, 10));
+            Assert.Contains("entre as bocas", p.Describe());
+        }
+
+        [Fact]
+        public void Fio_maior_que_a_sobreposicao_das_bocas_vai_entre_as_bocas()
+        {
+            // 15428.102: a sobreposição dá Ø máx. ~3,4. Um fio Ø4 não passa por ela: em vez de recusar, vai entre as bocas
+            // (Carlos, 2026-12-10, sobreposição Ø2,2 recusou um fio Ø2).
+            var top = new PocketEdge { Id = 2, IsCircle = false, MinMm = new[] { -5, 13.73996, 23.49764 }, MaxMm = new[] { 5, 24.25458, 23.52461 } };
+            var bottom = new PocketEdge { Id = 1, IsCircle = true, MinMm = new[] { -5, 8.30007, 3.69206 }, MaxMm = new[] { 5, 17.81064, 6.78223 } };
+            PocketFace hole = TiltedHole(new[] { 0, -0.951, 0.309 }, top, bottom);
+            hole.AxisDir = new[] { 0, -0.309016994374944, -0.951056516295155 };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, BodyMin102, BodyMax102);
+            Assert.True(p.Ok, p.Error);
+            Assert.False(p.WireBetween);
+            Assert.False(PocketClosePlanner.FitWire(p, 1));        // cabe na sobreposição: nada muda
+            Assert.False(p.WireBetween);
+            Assert.True(PocketClosePlanner.FitWire(p, 4));         // não cabe: entre as bocas
+            Assert.True(p.WireBetween);
+            Assert.Null(PocketClosePlanner.CheckHole(p, 4));
+            Assert.Equal(BodyMin102[2], p.CenterMm[2], 3);
+            Assert.Equal(BodyMax102[2] - BodyMin102[2] + 0.5, p.WireDepthMm, 3);
+        }
+
+        [Fact]
+        public void Furo_deitado_alem_de_45_graus_numa_placa_fura_o_fio_na_espessura()
+        {
+            // Furo Ø6 a 60° da vertical numa placa de 10 mm: as bocas são elipses nas faces de cima e de baixo (achatadas
+            // em Z). O eixo mais perto do furo seria X; o fio tem de ir em Z, entre as bocas, de fora a fora.
+            double[] axis = { Math.Sin(60 * Math.PI / 180), 0, Math.Cos(60 * Math.PI / 180) };
+            var low = new PocketEdge { Id = 1, MinMm = new double[] { -6, -3, 0 }, MaxMm = new double[] { 6, 3, 0 } };
+            var high = new PocketEdge { Id = 2, MinMm = new[] { 11.32, -3, 10.0 }, MaxMm = new[] { 23.32, 3, 10.0 } };
+            var hole = new PocketFace
+            {
+                Id = 1, Normal = new double[] { 0, -1, 0 }, PointMm = new double[] { 8.66, 3, 5 }, AxisDir = axis, IsCylinder = true,
+                MinMm = new double[] { -6, -3, 0 }, MaxMm = new[] { 23.32, 3, 10.0 }, Edges = new List<PocketEdge> { low, high },
+            };
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { hole }, 1, new double[] { -30, -20, 0 }, new double[] { 40, 20, 10 });
+            Assert.True(p.Ok, p.Error);
+            Assert.Equal(2, p.WireAxis);
+            Assert.True(p.WireBetween);
+            Assert.Equal(new[] { 8.66, 0, 0 }, p.CenterMm.Select(v => Math.Round(v, 2)));
+            Assert.Equal(10.5, p.WireDepthMm, 3);
+        }
+
+        [Fact]
+        public void Pino_inclinado_e_recusado()
+        {
+            // Mesma geometria com a normal para fora do eixo: material do lado de dentro.
+            PocketFace pin = TiltedHole(new[] { 0, 0.951, -0.309 }, Circle(1, LowMouth, TiltAxis, 5), Circle(2, HighMouth, TiltAxis, 5));
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { pin }, 1, BodyMin102, BodyMax102);
             Assert.False(p.Ok);
-            Assert.Contains("inclinado", p.Error);
+            Assert.Contains("pino", p.Error);
+        }
+
+        [Fact]
+        public void Furo_inclinado_sem_as_duas_bocas_e_recusado()
+        {
+            PocketPlan p = PocketClosePlanner.Plan(new List<PocketFace> { TiltedHole(new[] { 0, -0.951, 0.309 }, Circle(1, LowMouth, TiltAxis, 5)) }, 1, BodyMin102, BodyMax102);
+            Assert.False(p.Ok);
+            Assert.Contains("2 bocas", p.Error);
         }
 
         [Fact]

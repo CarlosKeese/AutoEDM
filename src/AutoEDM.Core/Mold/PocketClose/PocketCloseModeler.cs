@@ -54,6 +54,7 @@ namespace AutoEDM.Mold.PocketClose
         private const int seFaceCollection = 1;
         private const long igFeatureOK = 1216476310L, igFeatureFailed = 1216476311L;
         private const long igCylinderGeom = -114972029L, igConeGeom = -114972031L, igCircleGeom = 167551105L;
+        private const long igPlaneGeom = -1909484335L;   // Geometry.Type de face plana (medido nas faces da Peça1, 2026-12-10)
 
         /// <summary>Só lê e planeja: um plano por alojamento (faces clicadas do mesmo alojamento contam uma vez).</summary>
         public static List<PocketPlan> PlanSelected(dynamic doc, IList<object> seedFaces, out List<string> problems)
@@ -63,7 +64,7 @@ namespace AutoEDM.Mold.PocketClose
             object body = BodyOf(doc, seedFaces.FirstOrDefault());
             List<PocketFace> faces = ReadFaces(body, seedFaces.FirstOrDefault(), out string why);
             if (faces == null) { problems.Add("faces da peça ilegíveis — " + why); return plans; }
-            FaceGeometry.TryGetBodyRangeMm(body, out double[] bmin, out double[] bmax);
+            FaceGeometry.TryGetExactRangeMm((object)body, out double[] bmin, out double[] bmax);   // exata: a GetRange é folgada (placa de 0 a 20 lida de -4,8 a 24,8)
 
             for (int i = 0; i < seedFaces.Count; i++)
             {
@@ -110,12 +111,13 @@ namespace AutoEDM.Mold.PocketClose
             res.Failed.AddRange(problems);
             foreach (PocketPlan p in plans)
             {
+                if (PocketClosePlanner.FitWire(p, holeDiameterMm)) Log.Info($"{Label(p)}: o Ø{holeDiameterMm:0.##} não passa pela sobreposição das bocas — fio entre as bocas.");
                 string bad = PocketClosePlanner.CheckHole(p, holeDiameterMm);
                 if (bad != null) { res.Failed.Add($"{Label(p)}: {bad}"); continue; }
                 res.Plans.Add(p);
             }
 
-            int n = 0;
+            int n = LastNumber(doc);
             using (var scope = new SketchScope(doc, "Fechar alojamento"))
             {
                 foreach (PocketPlan p in res.Plans)
@@ -136,9 +138,34 @@ namespace AutoEDM.Mold.PocketClose
             return res;
         }
 
+        /// <summary>
+        /// Maior N de "Fechar alojamento N" / "Passagem do fio N" já na árvore. A numeração recomeçava em 1 a cada clique e
+        /// o 2º clique repetia o nome: a SE recusa nome repetido (0x807B003F, Peça1 do Carlos, 2026-12-10).
+        /// </summary>
+        private static int LastNumber(dynamic doc)
+        {
+            int last = 0;
+            var rx = new System.Text.RegularExpressions.Regex(@"^(?:Fechar alojamento|Passagem do fio) (\d+)");
+            try
+            {
+                dynamic feats = doc.Models.Item(1).Features;
+                int count = (int)feats.Count;
+                for (int i = 1; i <= count; i++)
+                {
+                    string name = null;
+                    try { name = (string)feats.Item(i).Name; } catch { }
+                    var m = name == null ? null : rx.Match(name);
+                    if (m != null && m.Success && int.TryParse(m.Groups[1].Value, out int k) && k > last) last = k;
+                }
+            }
+            catch (Exception e) { Log.Warn("Fechar alojamento: nomes da árvore ilegíveis — " + e.GetBaseException().Message); }
+            return last;
+        }
+
         private static string Label(PocketPlan p)
         {
             var pt = CultureInfo.GetCultureInfo("pt-BR");
+            if (p.Inclined) return string.Format(pt, "furo inclinado Ø{0:0.##}", p.MinSpanMm);
             return string.Format(pt, "alojamento {0:0.##} × {1:0.##} mm", p.SpanAMm, p.SpanBMm);
         }
 
@@ -147,6 +174,7 @@ namespace AutoEDM.Mold.PocketClose
         private static bool CloseOne(dynamic app, SketchScope scope, PocketPlan planned, int n, double diaMm, PocketCloseResult res, out string done)
         {
             done = null;
+            if (planned.Inclined) return CloseInclined(app, scope, planned, n, diaMm, res, out done);
             var pt = CultureInfo.GetCultureInfo("pt-BR");
             dynamic doc = app.ActiveDocument;
 
@@ -197,7 +225,7 @@ namespace AutoEDM.Mold.PocketClose
                     return false;
                 }
                 Rename(plug, string.Format(pt, "Fechar alojamento {0} (tampão)", n));
-                return DrillWire(app, scope, plug, p, n, diaMm, res, out done);
+                return DrillWire(app, scope, TopCap(plug, p), p, n, diaMm, res, out done);
             }
 
             // (2) Excluir as faces internas da faixa: a SE cura e o vão fecha.
@@ -211,7 +239,7 @@ namespace AutoEDM.Mold.PocketClose
             }
             catch (Exception e) { Log.Warn("  DeleteFaces.Add: " + e.GetBaseException().Message); }
             string dst = StatusOf(deleteFace);
-            bool closed = deleteFace != null && dst != "igFeatureFailed" && IsClosed(app.ActiveDocument, p, out string closedMeasure);
+            bool closed = deleteFace != null && dst != "igFeatureFailed" && IsClosed(app.ActiveDocument, p, out string _);
             Log.Info($"  excluir face ({inner.Count} face(s)): {dst}" + (deleteFace == null ? "" : closed ? "; vão fechado" : "; vão NÃO fechou"));
             if (!closed)
             {
@@ -223,14 +251,76 @@ namespace AutoEDM.Mold.PocketClose
             }
             Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.#} mm)", n, PocketClosePlanner.BandMm));
             Rename(deleteFace, string.Format(pt, "Fechar alojamento {0}", n));
-            return DrillWire(app, scope, thicken, p, n, diaMm, res, out done);
+
+            // (2b) Parede cônica: as tampas da faixa saem normais à parede (cônicas rasas). Excluí-las estendia o escareado
+            // até o furo do fio (botão do Carlos, 2026-12-10); o certo é o que ele fez à mão: substituir cada uma por um
+            // plano perpendicular ao eixo na boca (Substituir face), e o escareado acaba num fundo plano.
+            int caps = FlattenCaps(app.ActiveDocument, scope, thicken, p, n, out int left);
+            if (left > 0)
+                res.Warnings.Add($"{Label(p)}: fechado, mas {left} de {caps + left} tampa(s) cônica(s) da faixa não virou plano — substitua à mão por um plano na boca.");
+            return DrillWire(app, scope, TopCap(thicken, p), p, n, diaMm, res, out done);
         }
 
-        /// <summary>(3) Furo do fio: da tampa de cima do que fechou (faixa ou tampão) até a de baixo, no centro do vão.</summary>
-        private static bool DrillWire(dynamic app, SketchScope scope, object closer, PocketPlan p, int n, double diaMm, PocketCloseResult res, out string done)
+        /// <summary>
+        /// Troca as tampas inclinadas da faixa por planos perpendiculares ao eixo na cota da boca (de cima ou de baixo):
+        /// <c>Model.ReplaceFaces.Add(face, plano)</c>. Uma por vez, relendo: cada recurso recria o corpo. Devolve quantas
+        /// viraram plano; <paramref name="left"/> = quantas ficaram.
+        /// </summary>
+        private static int FlattenCaps(dynamic doc, SketchScope scope, object thicken, PocketPlan p, int n, out int left)
         {
             var pt = CultureInfo.GetCultureInfo("pt-BR");
-            object hole = WireHole(app.ActiveDocument, scope, closer, p, diaMm, out string holeWhy);
+            int ax = p.Axis, done = 0;
+            double[] axisVec = ProfilePlaneFrame.AxisVector(ax);
+            List<object> caps = TiltedCaps(thicken, p);
+            left = caps.Count;
+            for (int k = 0; k < 2 && caps.Count > 0; k++)
+            {
+                PocketFace cap = ReadFace(caps[0], readEdges: false);
+                if (cap?.MinMm == null) break;
+                bool top = (cap.MinMm[ax] + cap.MaxMm[ax]) / 2 > (p.AxisMinMm + p.AxisMaxMm) / 2;
+                double[] at = (double[])p.CenterMm.Clone();
+                at[ax] = top ? p.AxisMaxMm : p.AxisMinMm;
+                object plane = FacePlane(doc, scope, null, at, axisVec, out bool isBase);
+                if (plane == null) { Log.Warn("  tampa cônica: o plano na boca não saiu."); break; }
+
+                object rf = null;
+                try { rf = Invoke((object)doc.Models.Item(1).ReplaceFaces, "Add", caps[0], plane); }
+                catch (Exception e) { Log.Warn("  ReplaceFaces.Add: " + e.GetBaseException().Message); }
+                string st = StatusOf(rf);
+                List<object> after = rf == null || st == "igFeatureFailed" ? caps : TiltedCaps(thicken, p);
+                bool ok = after.Count < caps.Count;
+                Log.Info($"  tampa cônica {(top ? "de cima" : "de baixo")} → plano em {at[ax]:0.###} mm: {st}" + (ok ? "" : "; a tampa continua"));
+                if (!ok)
+                {
+                    TryDelete(rf, "substituição da tampa que não serviu");
+                    break;
+                }
+                if (!isBase) scope.HideTempPlane(plane);
+                Rename(rf, string.Format(pt, "Fechar alojamento {0} (fundo plano {1})", n, top ? "de cima" : "de baixo"));
+                done++;
+                caps = after;
+            }
+            left = caps.Count;
+            return done;
+        }
+
+        /// <summary>Para onde o furo do fio entra no material: do alto do eixo para baixo; no inclinado, da boca de baixo para cima.</summary>
+        private static double[] WireDir(PocketPlan p)
+        {
+            if (p.Inclined) return ProfilePlaneFrame.AxisVector(p.WireAxis);   // vertical, de baixo para cima
+            var into = new double[3];
+            into[p.Axis] = -1;
+            return into;
+        }
+
+        /// <summary>
+        /// (3) Furo do fio a partir de <see cref="PocketPlan.CenterMm"/> na direção <see cref="WireDir"/>, num plano paralelo
+        /// a <paramref name="capFace"/> (a tampa de cima da faixa ou do tampão; no inclinado, a boca de baixo já fechada).
+        /// </summary>
+        private static bool DrillWire(dynamic app, SketchScope scope, object capFace, PocketPlan p, int n, double diaMm, PocketCloseResult res, out string done)
+        {
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            object hole = WireHole(app.ActiveDocument, scope, capFace, p, diaMm, out string holeWhy);
             if (hole == null)
             {
                 res.Warnings.Add(string.Format(pt, "{0}: fechado, mas o furo do fio não saiu — {1}. Faça o furo Ø{2:0.##} à mão no centro ({3:0.###}; {4:0.###}; {5:0.###}).",
@@ -239,7 +329,7 @@ namespace AutoEDM.Mold.PocketClose
                 return true;
             }
             Rename(hole, string.Format(pt, "Passagem do fio {0} Ø{1:0.##}", n, diaMm));
-            bool bottom = HasBottom(hole, p.Axis);
+            bool bottom = HasBottom(hole, WireDir(p));
             if (bottom)
                 res.Warnings.Add(string.Format(pt, "{0}: o furo do fio Ø{1:0.##} saiu com fundo — não atravessou a peça. Confira e aprofunde à mão.", Label(p), diaMm));
             done = string.Format(pt, "{0}: fechado, furo Ø{1:0.##} {2} ({3:0.##} mm) em ({4:0.###}; {5:0.###}; {6:0.###})",
@@ -259,7 +349,7 @@ namespace AutoEDM.Mold.PocketClose
             PocketFace seed = faces.Where(f => PocketClosePlanner.IsWall(f, planned.Axis))
                                    .FirstOrDefault(f => SameBox(f.MinMm, planned.SeedMinMm) && SameBox(f.MaxMm, planned.SeedMaxMm));
             if (seed == null) { why = "a parede clicada não foi reachada no corpo depois do recurso anterior"; return null; }
-            FaceGeometry.TryGetBodyRangeMm(body, out double[] bmin, out double[] bmax);
+            FaceGeometry.TryGetExactRangeMm((object)body, out double[] bmin, out double[] bmax);   // exata: a GetRange é folgada (placa de 0 a 20 lida de -4,8 a 24,8)
             PocketPlan p = PocketClosePlanner.Plan(faces, seed.Id, bmin, bmax);
             if (!p.Ok) { why = p.Error; return null; }
             walls = p.WallIds.Select(id => comById[id]).ToList();
@@ -295,6 +385,32 @@ namespace AutoEDM.Mold.PocketClose
             return outside == 0 && inner.Count > 0 ? inner : null;
         }
 
+        /// <summary>
+        /// Tampas da faixa que NÃO são perpendiculares ao eixo. A espessura cria as tampas normais à parede: numa parede
+        /// reta elas ficam no plano da boca e somem; numa parede cônica (furo da bucha da 14862.100, 1,25°) viram duas faces
+        /// cônicas rasas que sobravam depois de fechar (Carlos, 2026-12-09). Entram na mesma exclusão de faces, e a SE
+        /// estende as faces vizinhas da placa por cima.
+        /// </summary>
+        private static List<object> TiltedCaps(object thicken, PocketPlan p)
+        {
+            var caps = new List<object>();
+            try
+            {
+                dynamic faces = ((dynamic)thicken).Faces[igQueryAll];
+                int n = (int)faces.Count;
+                for (int i = 1; i <= n; i++)
+                {
+                    object f = (object)faces.Item(i);
+                    PocketFace pf = ReadFace(f, readEdges: false);
+                    if (pf?.Normal == null || PocketClosePlanner.IsWall(pf, p.Axis)) continue;
+                    double na = Math.Abs(pf.Normal[p.Axis]);
+                    if (na > 0.9 && (pf.AxisDir != null || na < 0.99999)) caps.Add(f);
+                }
+            }
+            catch (Exception e) { Log.Warn("  tampas da faixa ilegíveis: " + e.GetBaseException().Message); }
+            return caps;
+        }
+
         /// <summary>Fechou = nenhuma parede (face paralela ao eixo) do corpo dentro do vão encolhido da faixa.</summary>
         private static bool IsClosed(dynamic doc, PocketPlan p, out string measure)
         {
@@ -309,6 +425,185 @@ namespace AutoEDM.Mold.PocketClose
                 f.MinMm[b] > p.CenterMm[b] - halfB && f.MaxMm[b] < p.CenterMm[b] + halfB);
             measure = $"{left} parede(s) dentro do vão";
             return left == 0;
+        }
+
+        // ------------------------------------------------------------------ furo inclinado (tampão de superfícies)
+
+        /// <summary>
+        /// Furo redondo inclinado, o jeito do Carlos (2026-12-10), provado na cópia da 15428.102: a espessura não serve (a
+        /// SE não exclui as faces de uma faixa inclinada), então o furo vira um sólido de superfícies e é unido ao corpo.
+        /// <list type="number">
+        /// <item><c>Constructions.SurfaceByBoundaries.Add(1, Edge[] {boca})</c> em cada boca;</item>
+        /// <item><c>Constructions.CopySurfaces.Add(1, Face[] {parede})</c>;</item>
+        /// <item><c>Constructions.StitchSurfaces.Add(3, Body[] {cópia, boca 1, boca 2}, true)</c> → corpo sólido;</item>
+        /// <item><c>Model.Unions.Add(1, Body[] {corpo}, 1, Body[] {costura}, 0, 0)</c>: a parede do furo some;</item>
+        /// <item>furo do fio VERTICAL (espessura da placa) no meio da sobreposição das bocas, de logo abaixo da de baixo até
+        ///   passar a de cima — o Carlos, à mão na Peça1: o fio da WEDM não segue o eixo do furo.</item>
+        /// </list>
+        /// Unir direto as duas superfícies de limite (sem a cópia da parede) falhou; costurar só cópia sem bocas não fecha.
+        /// </summary>
+        private static bool CloseInclined(dynamic app, SketchScope scope, PocketPlan planned, int n, double diaMm, PocketCloseResult res, out string done)
+        {
+            done = null;
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            dynamic doc = app.ActiveDocument;
+            Log.Info($"Fechar alojamento {n}: {planned.Describe()}.");
+
+            object wall = LiveInclinedWall(doc, planned, out List<object> mouths, out string why);
+            if (wall == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
+
+            var made = new List<object>();   // apagados do último ao primeiro se der errado
+            Func<string, bool> fail = msg =>
+            {
+                bool cleaned = true;
+                for (int i = made.Count - 1; i >= 0; i--) cleaned &= TryDelete(made[i], "tampão inclinado que não fechou");
+                res.Failed.Add($"{Label(planned)}: {msg}" + (cleaned ? "." :" — e a SE não deixou apagar o que foi criado: apague à mão as features novas na árvore."));
+                return false;
+            };
+
+            // (1) superfície de limite em cada boca
+            var patches = new List<object>();
+            foreach (object edge in mouths)
+            {
+                object sb = null;
+                try { sb = Invoke((object)doc.Constructions.SurfaceByBoundaries, "Add", 1, new[] { (SolidEdgeGeometry.Edge)edge }, Type.Missing, Type.Missing, Type.Missing); }
+                catch (Exception e) { Log.Warn("  SurfaceByBoundaries.Add: " + e.GetBaseException().Message); }
+                if (sb != null) made.Add(sb);
+                string st = StatusOf(sb);
+                Log.Info($"  superfície de limite na boca {patches.Count + 1}: {st}");
+                if (sb == null || st == "igFeatureFailed") return fail("a SE recusou a superfície de limite numa boca do furo (veja o log)");
+                patches.Add(sb);
+            }
+
+            // (2) cópia da parede do furo
+            object copy = null;
+            try { copy = Invoke((object)doc.Constructions.CopySurfaces, "Add", 1, new[] { (SolidEdgeGeometry.Face)wall }, Type.Missing, Type.Missing); }
+            catch (Exception e) { Log.Warn("  CopySurfaces.Add: " + e.GetBaseException().Message); }
+            if (copy != null) made.Add(copy);
+            Log.Info($"  cópia da parede do furo: {StatusOf(copy)}");
+            if (copy == null || StatusOf(copy) == "igFeatureFailed") return fail("a SE recusou copiar a parede do furo (veja o log)");
+
+            // (3) costura das três num sólido
+            var pieces = new List<object> { copy };
+            pieces.AddRange(patches);
+            var bodies = new List<SolidEdgeGeometry.Body>();
+            foreach (object piece in pieces)
+            {
+                try { bodies.Add((SolidEdgeGeometry.Body)((dynamic)piece).Faces[igQueryAll].Item(1).Body); }
+                catch (Exception e) { Log.Warn("  corpo da superfície: " + e.GetBaseException().Message); return fail("uma das superfícies do tampão não deu o corpo"); }
+            }
+            object stitch = null;
+            try { stitch = Invoke((object)doc.Constructions.StitchSurfaces, "Add", bodies.Count, bodies.ToArray(), true, Type.Missing); }
+            catch (Exception e) { Log.Warn("  StitchSurfaces.Add: " + e.GetBaseException().Message); }
+            if (stitch != null) made.Add(stitch);
+            object plugBody = null;
+            bool solid = false;
+            try { plugBody = (object)((dynamic)stitch).Faces[igQueryAll].Item(1).Body; solid = (bool)((dynamic)plugBody).IsSolid; } catch { }
+            Log.Info($"  costura (parede + 2 bocas): {StatusOf(stitch)}" + (solid ? "; sólido" : "; NÃO é sólido"));
+            if (stitch == null || !solid) return fail("a costura da parede com as bocas não deu um sólido");
+
+            // (4) união ao corpo
+            object union = null;
+            try
+            {
+                var target = new[] { (SolidEdgeGeometry.Body)doc.Models.Item(1).Body };
+                var tool = new[] { (SolidEdgeGeometry.Body)plugBody };
+                union = Invoke((object)doc.Models.Item(1).Unions, "Add", 1, target, 1, tool, 0, 0);
+            }
+            catch (Exception e) { Log.Warn("  Unions.Add: " + e.GetBaseException().Message); }
+            if (union != null) made.Add(union);
+            bool gone = union != null && StatusOf(union) != "igFeatureFailed" && InclinedWallGone(app.ActiveDocument, planned);
+            Log.Info($"  união do tampão: {StatusOf(union)}" + (gone ? "; furo fechado" : "; furo NÃO fechou"));
+            if (!gone) return fail("a união do tampão não fechou o furo");
+
+            for (int i = 0; i < patches.Count; i++) Rename(patches[i], string.Format(pt, "Fechar alojamento {0} (boca {1})", n, i + 1));
+            Rename(copy, string.Format(pt, "Fechar alojamento {0} (parede)", n));
+            Rename(stitch, string.Format(pt, "Fechar alojamento {0} (tampão)", n));
+            Rename(union, string.Format(pt, "Fechar alojamento {0}", n));
+
+            // (4b) boca que não saiu plana (aresta entre a parede e o chanfro varia — 0,1 mm no bloco do Carlos) vira plano
+            int warped = FlattenMouths(app.ActiveDocument, scope, planned, n, out int flat);
+            if (warped > flat)
+                res.Warnings.Add($"{Label(planned)}: fechado, mas {warped - flat} boca(s) do tampão ficou(aram) curva(s) — substitua à mão por um plano.");
+
+            // (5) furo do fio vertical (espessura da placa), de logo abaixo da boca de baixo até passar a de cima, num plano
+            // paralelo ao plano-base no meio da sobreposição das bocas
+            return DrillWire(app, scope, null, planned, n, diaMm, res, out done);
+        }
+
+        /// <summary>
+        /// Os discos do tampão saem da superfície de limite na aresta da boca: se a aresta não é plana (no bloco do Carlos, a
+        /// de baixo varia 0,1 mm em Z entre a parede cônica e o chanfro), o disco vem bspline. Como ele fez à mão
+        /// (Substituir face por um plano horizontal), o disco curvo com normal em X, Y ou Z vira um plano na cota de DENTRO
+        /// do material (o chanfro vizinho se estende até ele). Devolve quantos discos curvos havia; <paramref name="flat"/> =
+        /// quantos viraram plano.
+        /// </summary>
+        private static int FlattenMouths(dynamic doc, SketchScope scope, PocketPlan p, int n, out int flat)
+        {
+            var pt = CultureInfo.GetCultureInfo("pt-BR");
+            int warped = 0;
+            flat = 0;
+            for (int i = 0; i < (p.Mouths?.Count ?? 0); i++)
+            {
+                PocketEdge m = p.Mouths[i];
+                var comById = new Dictionary<int, object>();
+                List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out string _, comById);
+                PocketFace disk = faces?.FirstOrDefault(f => f.AxisDir == null && f.Normal != null && Near(f.MinMm, m.MinMm) && Near(f.MaxMm, m.MaxMm));
+                if (disk == null) continue;
+                object face = comById[disk.Id];
+                long gt = 0;
+                try { gt = Convert.ToInt64(((dynamic)face).Geometry.Type); } catch { }
+                if (gt == igPlaneGeom) continue;
+                warped++;
+                int k = Enumerable.Range(0, 3).FirstOrDefault(j => Math.Abs(disk.Normal[j]) > 0.99);
+                if (Math.Abs(disk.Normal[k]) <= 0.99) { Log.Info($"  boca {i + 1} do tampão é curva e não está de frente para X, Y ou Z — fica."); continue; }
+                double[] at = { (disk.MinMm[0] + disk.MaxMm[0]) / 2, (disk.MinMm[1] + disk.MaxMm[1]) / 2, (disk.MinMm[2] + disk.MaxMm[2]) / 2 };
+                at[k] = disk.Normal[k] < 0 ? disk.MaxMm[k] : disk.MinMm[k];   // a normal sai do material: dentro é o outro lado
+                object plane = FacePlane(doc, scope, null, at, ProfilePlaneFrame.AxisVector(k), out bool isBase);
+                if (plane == null) { Log.Warn($"  boca {i + 1}: o plano em {"XYZ"[k]} {at[k]:0.###} mm não saiu."); continue; }
+                object rf = null;
+                try { rf = Invoke((object)doc.Models.Item(1).ReplaceFaces, "Add", face, plane); }
+                catch (Exception e) { Log.Warn("  ReplaceFaces.Add (boca): " + e.GetBaseException().Message); }
+                string st = StatusOf(rf);
+                Log.Info($"  boca {i + 1} do tampão curva → plano em {"XYZ"[k]} {at[k]:0.###} mm: {st}");
+                if (rf == null || st == "igFeatureFailed") { TryDelete(rf, "substituição da boca que não serviu"); continue; }
+                if (!isBase) scope.HideTempPlane(plane);
+                Rename(rf, string.Format(pt, "Fechar alojamento {0} (boca {1} plana)", n, i + 1));
+                flat++;
+            }
+            return warped;
+        }
+
+        private static bool Near(double[] x, double[] y) =>
+            x != null && y != null && Math.Abs(x[0] - y[0]) < 0.05 && Math.Abs(x[1] - y[1]) < 0.05 && Math.Abs(x[2] - y[2]) < 0.05;
+
+        /// <summary>A parede do furo inclinado no corpo de agora (reachada pela caixa) e as duas bocas dela.</summary>
+        private static object LiveInclinedWall(dynamic doc, PocketPlan p, out List<object> mouths, out string why)
+        {
+            mouths = new List<object>();
+            var comById = new Dictionary<int, object>();
+            List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out why, comById);
+            if (faces == null) { why = "faces da peça ilegíveis — " + why; return null; }
+            PocketFace seed = faces.FirstOrDefault(f => f.AxisDir != null && SameBox(f.MinMm, p.SeedMinMm) && SameBox(f.MaxMm, p.SeedMaxMm));
+            if (seed == null) { why = "o furo inclinado não foi reachado no corpo"; return null; }
+            object wall = comById[seed.Id];
+            try
+            {
+                dynamic edges = ((dynamic)wall).Edges;
+                int ne = (int)edges.Count;
+                for (int k = 1; k <= ne; k++) mouths.Add((object)edges.Item(k));
+            }
+            catch (Exception e) { why = "arestas do furo ilegíveis — " + e.GetBaseException().Message; return null; }
+            if (mouths.Count != 2) { why = $"o furo inclinado tem {mouths.Count} aresta(s), e não as 2 bocas"; return null; }
+            return wall;
+        }
+
+        /// <summary>A parede do furo inclinado sumiu do corpo?</summary>
+        private static bool InclinedWallGone(dynamic doc, PocketPlan p)
+        {
+            List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out string _);
+            if (faces == null) return false;
+            return !faces.Any(f => f.AxisDir != null && SameBox(f.MinMm, p.SeedMinMm) && SameBox(f.MaxMm, p.SeedMaxMm));
         }
 
         // ------------------------------------------------------------------ tampão (furo redondo)
@@ -407,16 +702,13 @@ namespace AutoEDM.Mold.PocketClose
 
         // ------------------------------------------------------------------ furo do fio
 
-        private static object WireHole(dynamic doc, SketchScope scope, object thicken, PocketPlan p, double diaMm, out string why)
+        private static object WireHole(dynamic doc, SketchScope scope, object cap, PocketPlan p, double diaMm, out string why)
         {
             why = "veja o log";
-            int ax = p.Axis;
-            double[] axisVec = ProfilePlaneFrame.AxisVector(ax);
-            double[] into = new double[3]; into[ax] = -1;   // da tampa de cima (AxisMax) para dentro do material
+            double[] into = WireDir(p);   // da boca de onde o furo sai para dentro do material
 
-            object cap = TopCap(thicken, p);
-            object plane = FacePlane(doc, scope, cap, p.CenterMm, axisVec, out bool isBase);
-            if (plane == null) { why = "o plano na tampa da faixa não saiu"; return null; }
+            object plane = FacePlane(doc, scope, cap, p.CenterMm, into, out bool isBase);
+            if (plane == null) { why = p.Inclined ? "o plano na boca de baixo do furo não saiu" : "o plano na tampa da faixa não saiu"; return null; }
 
             object hd = HoleData(doc, diaMm);
             if (hd == null) { why = "o Solid Edge recusou os dados do furo (HoleData)"; return null; }
@@ -424,6 +716,13 @@ namespace AutoEDM.Mold.PocketClose
             bool? preferRight = null;
             for (int attempt = 0; attempt < 2; attempt++)
             {
+                // Apagar o furo do lado errado leva junto o plano do esboço (RPC_E_DISCONNECTED na 2ª tentativa,
+                // 2026-12-10): refaz o plano se ele morreu.
+                if (attempt > 0 && !isBase && !Alive(plane))
+                {
+                    plane = FacePlane(doc, scope, cap, p.CenterMm, into, out isBase);
+                    if (plane == null) { why = "o plano do furo do fio não pôde ser refeito para o outro lado"; return null; }
+                }
                 dynamic ps = scope.AddProfileSet();
                 dynamic prof;
                 try { prof = ps.Profiles.Add(plane); }
@@ -431,7 +730,8 @@ namespace AutoEDM.Mold.PocketClose
                 ProfilePlaneFrame frame = ProfilePlaneFrame.Discover((object)prof);
                 if (frame == null || !frame.TryTo2dMm((object)prof, p.CenterMm, out double x, out double y))
                 { why = "referencial do esboço ilegível"; scope.DropProfileSet((object)ps); return null; }
-                if (preferRight == null) preferRight = ProfilePlaneFrame.Dot(frame.Normal, into) > 0;
+                // Pela normal do plano DESTA tentativa: o plano refeito pode ter a normal invertida.
+                preferRight = ProfilePlaneFrame.Dot(frame.Normal, into) > 0;
                 int side = (attempt == 0) == preferRight.Value ? igRight : igLeft;
                 prof.Holes2d.Add(Units.MmToM(x), Units.MmToM(y));
                 try { prof.End(1); } catch (Exception e) { Log.Warn("  Profile.End: " + e.GetBaseException().Message); }
@@ -440,7 +740,11 @@ namespace AutoEDM.Mold.PocketClose
                 try { feat = (object)doc.Models.Item(1).Holes.AddFinite(prof, side, Units.MmToM(p.WireDepthMm), hd); }
                 catch (Exception e) { Log.Warn($"  Holes.AddFinite lado {side}: " + e.GetBaseException().Message); scope.DropProfileSet((object)ps); continue; }
                 string st = StatusOf(feat);
-                double[] inside = ProfilePlaneFrame.Add(p.CenterMm, into, Math.Min(p.DepthMm / 2, 1.0));
+                // Fio entre as bocas: o ponto de prova é o meio do furo fechado (no eixo dele, dentro do tampão); a face
+                // de baixo do corpo pode não ser plana naquele ponto.
+                double[] inside = p.WireBetween
+                    ? ProfilePlaneFrame.Add(p.CenterMm, into, Math.Abs((p.AxisMinMm + p.AxisMaxMm) / 2 - p.CenterMm[p.WireAxis]))
+                    : ProfilePlaneFrame.Add(p.CenterMm, into, Math.Min(p.DepthMm / 2, 1.0));
                 bool reaches = Covers(feat, inside, out string measure);
                 Log.Info($"  furo do fio lado {side}: {st}; {measure}.");
                 if (st != "igFeatureFailed" && reaches)
@@ -467,7 +771,7 @@ namespace AutoEDM.Mold.PocketClose
         /// O furo tem fundo (face plana com a normal no eixo)? Furo que atravessa só tem o cilindro: 15335.203 deu
         /// "1 face(s)"; o que parou na face de baixo da 14862.100 deu "2 face(s)" e não passou.
         /// </summary>
-        private static bool HasBottom(object hole, int axis)
+        private static bool HasBottom(object hole, double[] dir)
         {
             try
             {
@@ -476,7 +780,7 @@ namespace AutoEDM.Mold.PocketClose
                 for (int i = 1; i <= n; i++)
                 {
                     PocketFace pf = ReadFace((object)faces.Item(i), readEdges: false);
-                    if (pf?.Normal != null && pf.AxisDir == null && Math.Abs(pf.Normal[axis]) > 0.99)
+                    if (pf?.Normal != null && pf.AxisDir == null && Math.Abs(ProfilePlaneFrame.Dot(pf.Normal, dir)) > 0.99)
                     {
                         Log.Info("  furo do fio com FUNDO: não atravessou a peça.");
                         return true;
@@ -511,6 +815,14 @@ namespace AutoEDM.Mold.PocketClose
         /// Plano na cota da boca de cima: paralelo à tampa a 0 mm (receita do Alívio de extratores); reserva:
         /// paralelo ao plano-base perpendicular ao eixo. Conferido por GetRootPoint/GetNormal, sem esboço de sondagem.
         /// </summary>
+        /// <summary>O objeto COM ainda responde (não foi apagado junto com outro recurso)?</summary>
+        private static bool Alive(object com)
+        {
+            if (com == null) return false;
+            try { object _ = ((dynamic)com).Name; return true; }
+            catch { return false; }
+        }
+
         private static object FacePlane(dynamic doc, SketchScope scope, object face, double[] onPlaneMm, double[] axisVec, out bool isBase)
         {
             isBase = false;
@@ -655,6 +967,7 @@ namespace AutoEDM.Mold.PocketClose
                 }
             }
             catch { }
+            if (readEdges && pf.AxisDir != null && !PocketClosePlanner.IsPrincipal(pf.AxisDir)) pf.Edges = ReadMouths(f);
             bool candidate = pf.Normal != null && (Math.Abs(pf.Normal[0]) < PocketClosePlanner.WallTol ||
                 Math.Abs(pf.Normal[1]) < PocketClosePlanner.WallTol || Math.Abs(pf.Normal[2]) < PocketClosePlanner.WallTol);
             if (readEdges && candidate)
@@ -670,6 +983,27 @@ namespace AutoEDM.Mold.PocketClose
                 pf.EdgeIds = ids.ToArray();
             }
             return pf;
+        }
+
+        /// <summary>As arestas do furo redondo inclinado com forma (círculo?) e caixa exata: as bocas do tampão.</summary>
+        private static List<PocketEdge> ReadMouths(object face)
+        {
+            var list = new List<PocketEdge>();
+            try
+            {
+                dynamic edges = ((dynamic)face).Edges;
+                int ne = (int)edges.Count;
+                for (int k = 1; k <= ne; k++)
+                {
+                    object e = (object)edges.Item(k);
+                    var pe = new PocketEdge { Id = IdOf(e) };
+                    try { pe.IsCircle = Convert.ToInt64(((dynamic)e).Geometry.Type) == igCircleGeom; } catch { }
+                    if (FaceGeometry.TryGetExactRangeMm(e, out double[] lo, out double[] hi)) { pe.MinMm = lo; pe.MaxMm = hi; }
+                    list.Add(pe);
+                }
+            }
+            catch (Exception ex) { Log.Warn("Fechar alojamento: arestas do furo inclinado ilegíveis — " + ex.GetBaseException().Message); }
+            return list;
         }
 
         private static int IdOf(object f) { try { return (int)((dynamic)f).ID; } catch { return -1; } }
