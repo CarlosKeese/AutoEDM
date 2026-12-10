@@ -16,6 +16,8 @@ AutoEDM é uma biblioteca C# (.NET, x64, STA) que expõe, de forma reaproveitáv
 
 Baixe o ZIP na página de **[releases](https://github.com/CarlosKeese/AutoEDM/releases/latest)** — ou pela [página de downloads da Kenatec](https://kenatec.com/downloads).
 
+**Versão atual: [2026.12.10](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.10)**, com o ZIP direto em [`AutoEDM-2026.12.10.zip`](https://github.com/CarlosKeese/AutoEDM/releases/download/v2026.12.10/AutoEDM-2026.12.10.zip). O que mudou está nas notas da release. O destaque é o **Fechar alojamento**, com cone, furo inclinado e fio vertical.
+
 1. **Feche o Solid Edge.** Com ele aberto os DLLs ficam travados e a instalação não completa.
 2. **Extraia o ZIP numa pasta do usuário** — por exemplo `C:\Users\<você>\AutoEDM`. **Não** extraia em `C:\Arquivos de Programas`: o registro é por usuário e a pasta de programas exige admin.
 3. **Execute `instalar.cmd`** (dois cliques).
@@ -491,7 +493,7 @@ escrita sem ninguém notar.
 O add-in é COM in-process com registro **por usuário** (`HKCU`), então não há MSI nem `regasm`: o pacote é um **ZIP portátil** que instala sem senha de administrador.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\pack.ps1                    # versão = data de hoje, ex. dist\AutoEDM-2026.9.9.zip
+powershell -ExecutionPolicy Bypass -File tools\pack.ps1                    # versão = data de hoje, ex. dist\AutoEDM-2026.12.10.zip
 powershell -ExecutionPolicy Bypass -File tools\pack.ps1 -Version 2026.9.20
 ```
 
@@ -512,6 +514,8 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 ---
 
 ## Status e Roadmap
+
+Versão publicada mais recente: [2026.12.10](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.10). Todas as versões estão em [releases](https://github.com/CarlosKeese/AutoEDM/releases).
 
 | Ferramenta | Estado |
 |---|---|
