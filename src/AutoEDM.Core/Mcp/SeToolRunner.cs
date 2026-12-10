@@ -80,6 +80,7 @@ namespace AutoEDM.Mcp
                 { "se_unir_superficies",      new Requirement(DocKind.Part,     ModelingEnv.Synchronous) },
                 { "se_aplicar_gap",           new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
                 { "se_alojamento_oring",      new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
+                { "se_fechar_alojamento",     new Requirement(DocKind.Part,     ModelingEnv.Ordered) },
                 { "se_sonda_malha",           new Requirement(DocKind.Part,     ModelingEnv.Any) },
                 { "se_sonda_interpart",       new Requirement(DocKind.Assembly, ModelingEnv.Any) },
                 { "se_gravador_iniciar",      new Requirement(DocKind.Any,      ModelingEnv.Any) },
@@ -267,7 +268,8 @@ namespace AutoEDM.Mcp
             var sb = new StringBuilder();
             sb.AppendLine("Solid Edge — estado agora");
             sb.AppendLine(Str(() => "  Versão: " + (string)app.Version, "  Versão: (não lida)"));
-            sb.AppendLine($"  Modo da ponte MCP: {(_mode() == BridgeMode.Write ? "ESCRITA LIBERADA" : "SOMENTE-LEITURA")}");
+            BridgeMode mode = _mode();
+            sb.AppendLine($"  Modo da ponte MCP: {(mode == BridgeMode.Write ? "ESCRITA LIBERADA" : "SOMENTE-LEITURA")}");
 
             int docs = -1; try { docs = (int)app.Documents.Count; } catch { }
             sb.AppendLine($"  Documentos abertos: {(docs < 0 ? "(não lido)" : docs.ToString(CultureInfo.InvariantCulture))}");
@@ -277,13 +279,15 @@ namespace AutoEDM.Mcp
             {
                 sb.AppendLine("  Documento ATIVO: nenhum.");
                 sb.AppendLine();
-                sb.Append("Sem documento ativo só 'se_status' e 'se_log' funcionam. Abra a peça ou a montagem no SE.");
+                sb.AppendLine("Sem documento ativo só 'se_status' e 'se_log' funcionam. Abra a peça ou a montagem no SE.");
+                sb.Append(StatusLine.Format(StatusLine.Bridge(mode), null, null, null));
                 return sb.ToString();
             }
 
             int type = -1; try { type = (int)doc.Type; } catch { }
             string kind = type == 1 ? "PEÇA (.par)" : type == 3 ? "MONTAGEM (.asm)" : type == 2 ? "DESENHO (.dft)" : $"tipo {type}";
-            sb.AppendLine($"  Documento ATIVO: {Str(() => (string)doc.Name, "(sem nome)")}  —  {kind}");
+            string docName = Str(() => (string)doc.Name, null);
+            sb.AppendLine($"  Documento ATIVO: {docName ?? "(sem nome)"}  —  {kind}");
             // Documento nunca salvo: FullName devolve só o nome ("Peça2"), sem pasta.
             string fullName = Str(() => (string)doc.FullName, "");
             bool saved = fullName.IndexOf('\\') >= 0 || fullName.IndexOf('/') >= 0;
@@ -297,8 +301,10 @@ namespace AutoEDM.Mcp
 
             sb.AppendLine();
             sb.Append("Lembre: 'se_analisar_z' e 'se_coordenadas' pedem MONTAGEM; as ferramentas de WEDM, 'se_criar_base' e " +
-                      "'se_unir_superficies' pedem PEÇA em SÍNCRONO; 'se_aplicar_gap' e 'se_alojamento_oring' pedem PEÇA em " +
-                      "ORDENADO. 'se_trocar_ambiente' alterna — troque ANTES de selecionar, porque a troca perde a seleção.");
+                      "'se_unir_superficies' pedem PEÇA em SÍNCRONO; 'se_aplicar_gap', 'se_alojamento_oring' e 'se_fechar_alojamento' " +
+                      "pedem PEÇA em ORDENADO. 'se_trocar_ambiente' alterna — troque ANTES de selecionar, porque a troca perde a seleção.");
+            sb.AppendLine();
+            sb.Append(StatusLine.Format(StatusLine.Bridge(mode), docName, StatusLine.Kind(type), StatusLine.Environment(env)));
             return sb.ToString();
         }
 

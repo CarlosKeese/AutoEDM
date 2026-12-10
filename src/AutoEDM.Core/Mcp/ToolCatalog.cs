@@ -248,21 +248,14 @@ namespace AutoEDM.Mcp
                     "\"additionalProperties\":false}",
                 Description =
                     "PEÇA ativa com corpo de MALHA: converte a malha em SÓLIDO pela rota prismática (2,5D). Reconhece as " +
-                    "superfícies, ESCOLHE A DIREÇÃO de extrusão (Z por padrão; X ou Y quando a PREVISÃO do sólido contra a " +
-                    "malha, feita antes de construir, acusa erro de forma em Z — 'direcao' impõe), tira os níveis dos planos " +
-                    "perpendiculares a ela, secciona cada faixa e troca cada trecho do " +
-                    "contorno pela geometria EXATA (parede plana = reta, cilindro vertical = arco/círculo, no centésimo), " +
-                    "com os vértices pela interseção exata das superfícies vizinhas. Devolve níveis, contornos, três " +
-                    "volumes (malha, plano, EXATO) e avisos — faixa NÃO prismática (raio em aresta horizontal, chanfro, " +
-                    "ângulo de saída) e trecho aproximado são denunciados, nunca escondidos. Abre pela IDENTIFICAÇÃO (furos, " +
-                    "raios, chanfros, faces inclinadas) e planeja as CORREÇÕES DE FRONTEIRA: cone de volta inteira vira " +
-                    "revolução, raio de eixo X/Y e face inclinada viram extrusão ao longo do eixo, cada uma protrusão ou " +
-                    "recorte conforme a malha diz que há material. Sem 'construir' é só leitura. Com 'construir': true " +
-                    "(escrita liberada) cria uma PEÇA NOVA ordenada (faixas + correções), mede o DESVIO geométrico nos dois " +
-                    "sentidos (malha → sólido e sólido → malha) além do volume, e não salva. LOTE: 'corpos' (lista) ou 'todos' " +
-                    "converte vários corpos de uma vez; com 'montagem' (e 'construir') salva cada peça na 'pasta' e reúne todas " +
-                    "numa montagem nova, na posição original de cada malha — a resposta traz um resumo por corpo e o detalhe " +
-                    "vai para o log. A peça da malha não é tocada."
+                    "superfícies, escolhe a direção de extrusão (Z, ou X/Y se a previsão em Z acusar erro de forma; " +
+                    "'direcao' impõe), secciona cada faixa e troca o contorno pela geometria EXATA (reta, arco/círculo, no " +
+                    "centésimo). Devolve níveis, contornos, volumes (malha, plano, exato) e avisos: faixa não prismática " +
+                    "(raio horizontal, chanfro, saída) e trecho aproximado são denunciados. Planeja as correções de " +
+                    "fronteira (cone = revolução, raio X/Y e face inclinada = extrusão no eixo, protrusão ou recorte). Sem " +
+                    "'construir' só lê. Com 'construir' cria uma PEÇA NOVA ordenada, mede o desvio nos dois sentidos e não " +
+                    "salva. LOTE: 'corpos' ou 'todos'; com 'montagem' salva cada peça na 'pasta' e reúne todas numa " +
+                    "montagem nova na posição original (resumo por corpo, detalhe no log). A peça da malha não é tocada."
             },
 
             // ---------------------------------------------------- escrita (modo ESCRITA)
@@ -680,6 +673,19 @@ namespace AutoEDM.Mcp
                     "recebe o nome do anel com número de instância e é pintado de laranja (vedação). Por padrão " +
                     "só PLANEJA: mostre ao usuário e corte com 'apenasPlanejar':false. Alojamento fora da norma só é cortado " +
                     "com 'aceitarForaDaNorma':true. Não salva."
+            },
+            new ToolSpec
+            {
+                Name = "se_fechar_alojamento",
+                Writes = true,
+                InputSchemaJson =
+                    "{\"type\":\"object\",\"properties\":{" +
+                    "\"apenasPlanejar\":{\"type\":\"boolean\",\"description\":\"Padrão true: só lista.\"}," +
+                    "\"diametroMm\":{\"type\":\"number\",\"description\":\"Ø do furo do fio; exigido para fechar.\"}}," +
+                    "\"additionalProperties\":false}",
+                Description =
+                    "Botão 'Fechar alojamento'. PEÇA em ORDENADO com UMA parede de cada alojamento passante selecionada: " +
+                    "espessura de 1 mm nas paredes, exclui as faces internas (fecha, chanfro fica) e fura o fio no centro. Não salva."
             },
 
             // ------------------------------------------------ botões: diagnóstico

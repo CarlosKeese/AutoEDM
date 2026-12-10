@@ -78,7 +78,7 @@ Esta é a parte que importa.
 
 | Eixo | Situação |
 |---|---|
-| **`Face.GetReferenceKey` → `Occurrence.CreateTopologyReference`** | `MEMORIA_SOLID_EDGE_COM.md:236-238` chama de **"a alternativa mais promissora ao Inter-Part Copy"**. `grep` no `src/`: **zero ocorrências**. Escrito, priorizado, abandonado sem uma execução |
+| **`Face.GetReferenceKey` → `Occurrence.CreateTopologyReference`** | A MEMORIA de então (antes de 2026-12-09) chamava de **"a alternativa mais promissora ao Inter-Part Copy"**. `grep` no `src/`: **zero ocorrências**. Escrito, priorizado, abandonado sem uma execução |
 | **`CreateReference2(Object: IDispatch, Entity)`** | Irmão do único método que funcionou. A diferença (`Occurrence*` tipado vs `IDispatch` genérico) é exatamente o que costuma resolver `E_NOINTERFACE`. Nunca chamado |
 | **Reaproveitar as 124 `Reference` que `CreateReference` criou** | Foram alimentadas só em `IPC.Add`/`Add2`/`CopySurfaces`. Nunca em `CopyConstructions`, `AddCopiedPart` ou `CreateTopologyReference` |
 | **Faces de `Occurrence.Body`** | As 124 faces sempre saíram de `PartDocument.Models.Item(1).Body` — espaço da **peça** (`FaceSelector.cs:38,334,380`). `Occurrence.Body` (espaço da **montagem**) existe no dump e nunca foi usado. Para uma API "inter-part dentro da montagem", é a variante mais barata que sobrou |
@@ -88,7 +88,7 @@ Esta é a parte que importa.
 | **`PartDocument.InPlaceActivated`** | O projeto só leu a flag da **montagem**. A peça tem a sua própria, nos dumps desde `AutoEDM 005.log:35` |
 | **Família `*IPADoc*` / `InterpartLinks`** | `GetContainerDocumentAndOccurrenceOfIPADoc`, `GetContainerDocumentAndMatrixOfIPADoc`, `HasInterpartLinks`, `BreakAllInterpartLinks`, `FreezeAllInterpartLinks` — nos dumps desde o log 005, nunca citados em documento nenhum. `BreakAllInterpartLinks` é literalmente o "quebrar" que o Carlos faz à mão |
 | **Comando nativo via `StartCommand`** | Citado na própria mensagem de exceção do `InterPartCopier.cs:79` como "alternativa pendente". `StartCommand` aparece **uma vez** em todo o `src/` — como texto dessa mensagem |
-| **`EditAssembly` / `EditAssemblyWithOptions`** | Eliminados **pelo nome**, sem um run (`MEMORIA:183-186`) |
+| **`EditAssembly` / `EditAssemblyWithOptions`** | Eliminados **pelo nome**, sem um run (MEMORIA de então) |
 
 ---
 
@@ -248,7 +248,7 @@ Validação pela sonda `tools/ElectrodeCopyProbe --real`: duas ocorrências com 
 ## 9. Rodada 4 (2026-11-30): dentro da edição em contexto de verdade
 
 O fato 1 da tabela "Não existe verbo COM para entrar em edição in-place" caiu: selecionar a ocorrência +
-`Application.StartCommand(57872)` entra; `StartCommand(40013)` sai (`docs/MEMORIA_SOLID_EDGE_COM.md` §3).
+`Application.StartCommand(57872)` entra; `StartCommand(40013)` sai (skill `solid-edge-com`, `references/api-signatures.md`).
 Com isso deu para repetir a cópia no estado que faltava. Montagem descartável: fonte 40×30×20 mm em
 (50, 20, 0) mm girada 30° em Z, alvo 10×10×10 mm na origem. Ativo = `B7_alvo.par`, `Type=1`,
 `InPlaceActivated=True`. Sonda externa (PowerShell 5.1, `Face[]` do interop).

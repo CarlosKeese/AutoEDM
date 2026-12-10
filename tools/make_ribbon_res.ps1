@@ -1,4 +1,4 @@
-﻿# Gera um .res Win32 com os recursos RT_BITMAP (IDs 1..5 e 7..33) para os botões do ribbon — um ícone
+﻿# Gera um .res Win32 com os recursos RT_BITMAP (IDs 1..5 e 7..34) para os botões do ribbon — um ícone
 # por aplicação (2026-11-09). Sem rc.exe: monta o binário .res à mão (formato documentado) + bitmaps via
 # System.Drawing. Cores por família: cobre = eletrodo, cinza = placa/peça, azul = água/dado,
 # verde = criar/ligar, vermelho = revisão/desligar, laranja = escrita.
@@ -197,6 +197,12 @@ function New-IconDib([int]$id) {
         33 { # Simular programa: triângulo de reproduzir verde + fio vermelho inclinado
             $g.FillPolygon((BrushOf $green), (Pts @(2, 2, 11, 8, 2, 14)))
             $g.DrawLine((PenOf $red 1), 14, 0, 11, 15) }
+        34 { # Fechar alojamento: placa cinza com o alojamento fechado (tracejado) e o furo do fio vermelho no meio
+            $g.FillRectangle((BrushOf $light), 1, 1, 14, 14)
+            $g.DrawRectangle((PenOf $gray 1), 1, 1, 14, 14)
+            $d = PenOf $gray 1; $d.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
+            $g.DrawRectangle($d, 4, 4, 8, 8)
+            $g.FillEllipse((BrushOf $red), 6, 6, 4, 4) }
     }
     $g.Dispose()
     $ms = New-Object System.IO.MemoryStream
@@ -227,7 +233,7 @@ function Write-ResHeader([UInt32]$dataSize, [UInt16]$typeOrd, [UInt16]$nameOrd, 
 # Cabeçalho nulo obrigatório no início do .res
 Write-ResHeader 0 0 0 0
 
-foreach ($id in @(1, 2, 3, 4, 5) + @(7..33)) {   # o 6 não existe (era da sonda de malha, aposentada)
+foreach ($id in @(1, 2, 3, 4, 5) + @(7..34)) {   # o 6 não existe (era da sonda de malha, aposentada)
     [byte[]]$dib = New-IconDib $id
     Write-Output ("  id {0}: DIB {1} bytes" -f $id, $dib.Length)
     Write-ResHeader ([UInt32]$dib.Length) 2 ([UInt16]$id) 0x1030  # type 2 = RT_BITMAP
