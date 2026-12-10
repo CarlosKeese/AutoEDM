@@ -13,6 +13,7 @@ using AutoEDM.Electrode;
 using AutoEDM.Model;
 using AutoEDM.Mold;
 using AutoEDM.Mold.Cooling;
+using AutoEDM.Mold.PocketClose;
 using AutoEDM.Reporting;
 using AutoEDM.Reverse;
 using AutoEDM.Revisions;
@@ -65,6 +66,7 @@ namespace AutoEDM.Mcp
                 case "se_unir_superficies": return UniteSurfaces(doc);
                 case "se_aplicar_gap": return ApplyGap(doc, argsJson);
                 case "se_alojamento_oring": return ORingGroove(app, doc, argsJson);
+                case "se_fechar_alojamento": return ClosePockets(app, doc, argsJson);
                 case "se_sonda_malha": return MeshProbeTool(doc, argsJson);
                 case "se_sonda_interpart": return InterPartProbeTool(app, doc, captured);
                 case "se_gravador_iniciar": return RecorderStart(doc);
@@ -696,6 +698,37 @@ namespace AutoEDM.Mcp
             public IReadOnlyList<ORingCandidate> Candidates = new List<ORingCandidate>();
             public string Problem;
             public bool Ready { get { return Problem == null && Spec != null && Target != null && Target.Ok; } }
+        }
+
+        /// <summary>Botão "Fechar alojamento" sem a janela: mesmo Core (<see cref="PocketCloseModeler"/>).</summary>
+        private static string ClosePockets(dynamic app, dynamic doc, string argsJson)
+        {
+            List<object> selected = SelectedObjects(doc);
+            List<object> faces = selected.Where(o => KindOf(o) == "face").ToList();
+            if (faces.Count == 0)
+                return "Selecione na peça UMA parede de cada alojamento passante a fechar (a face lateral do encaixe, não o chanfro " +
+                       "nem o fundo) e chame de novo.";
+            // Sem limite na leitura: um Ø fora da faixa é recusado, nunca trocado pelo limite (furaria outro Ø calado).
+            double dia = ReadDouble(argsJson, "diametroMm", double.NaN, double.NegativeInfinity, double.PositiveInfinity);
+            if (!double.IsNaN(dia) && (dia < PocketClosePlanner.MinWireHoleMm || dia > PocketClosePlanner.MaxWireHoleMm))
+                return string.Format(CultureInfo.InvariantCulture,
+                    "'diametroMm' = {0} fora da faixa aceita ({1} a {2} mm). Nada foi feito.", dia, PocketClosePlanner.MinWireHoleMm, PocketClosePlanner.MaxWireHoleMm);
+            if (ReadBool(argsJson, "apenasPlanejar", true))
+            {
+                List<PocketPlan> plans = PocketCloseModeler.PlanSelected(doc, faces, out List<string> problems);
+                var sb = new StringBuilder();
+                sb.AppendLine($"{plans.Count} alojamento(s) a fechar (de {faces.Count} face(s) selecionada(s)):");
+                for (int i = 0; i < plans.Count; i++)
+                {
+                    string bad = double.IsNaN(dia) ? null : PocketClosePlanner.CheckHole(plans[i], dia);
+                    sb.AppendLine($"  {i + 1}. {plans[i].Describe()}" + (bad == null ? "" : " — " + bad));
+                }
+                foreach (string p in problems) sb.AppendLine("  recusada: " + p);
+                sb.Append(plans.Count == 0 ? "Nada a fechar." : "Para fechar: 'apenasPlanejar':false com 'diametroMm'.");
+                return sb.ToString();
+            }
+            if (double.IsNaN(dia)) return "Informe 'diametroMm' (Ø do furo de passagem do fio) para fechar.";
+            return PocketCloseModeler.Close(app, faces, dia).Summary();
         }
 
         /// <summary>

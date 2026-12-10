@@ -93,12 +93,13 @@ namespace AutoEDM.Mcp
                     if (line == null)
                     {
                         Close();
-                        return BridgeResponse.Bad(id,
+                        return BridgeResponse.Bad(id, WithOffState(tool,
                             "A ponte fechou a conexão no meio do pedido. A Solid Edge foi fechada, ou a ponte foi " +
-                            "desligada no grupo MCP da ribbon. Chame de novo depois de reabrir.");
+                            "desligada no grupo MCP da ribbon. Chame de novo depois de reabrir."));
                     }
 
                     BridgeResponse res = BridgeProtocol.Deserialize<BridgeResponse>(line);
+                    // Ilegível = a ponte está no ar, mas o modo não dá para saber: sem linha de estado, como no Busy().
                     if (res == null) return BridgeResponse.Bad(id, "A ponte respondeu algo ilegível.");
                     if (res.Progress == null) return res;            // a resposta de verdade
                     try { onProgress?.Invoke(res.Progress); } catch { }
@@ -109,22 +110,33 @@ namespace AutoEDM.Mcp
                 Close();
                 // Connect dá o MESMO timeout para "ninguém hospeda" e para "a única instância do
                 // pipe está com outro cliente" — e a instrução para cada caso é oposta.
-                return BridgeResponse.Bad(id, PipeIsBusy(_pipeName) ? Busy() : NotListening());
+                // Ocupada = a ponte está no ar com outro cliente: o modo não dá para saber daqui, então sem linha
+                // de estado (o leitor cai no texto).
+                return BridgeResponse.Bad(id, PipeIsBusy(_pipeName) ? Busy() : WithOffState(tool, NotListening()));
             }
             catch (IOException ex)
             {
                 Close();
-                return BridgeResponse.Bad(id, "A conexão com a Solid Edge caiu: " + ex.GetBaseException().Message +
-                                              "\n\n" + NotListening());
+                return BridgeResponse.Bad(id, WithOffState(tool, "A conexão com a Solid Edge caiu: " + ex.GetBaseException().Message +
+                                                                 "\n\n" + NotListening()));
             }
             catch (Exception ex)
             {
                 Close();
-                return BridgeResponse.Bad(id, "Falha ao falar com a Solid Edge: " + ex.GetBaseException().Message);
+                return BridgeResponse.Bad(id, WithOffState(tool, "Falha ao falar com a Solid Edge: " + ex.GetBaseException().Message));
             }
         }
 
         private string NotListening() => NotListeningMessage(_hostProbe());
+
+        /// <summary>
+        /// No <c>se_status</c>, a resposta de ponte fora do ar também termina na linha de máquina
+        /// (<see cref="StatusLine"/>), como a da ponte ligada. As outras ferramentas ficam só com o texto.
+        /// </summary>
+        private static string WithOffState(string tool, string text) =>
+            string.Equals(tool, "se_status", StringComparison.OrdinalIgnoreCase)
+                ? text + "\n\n" + StatusLine.Disconnected()
+                : text;
 
         private const string WhoDecides =
             "Por padrão a ponte NÃO sobe sozinha — quem decide se um agente alcança o CAD é o usuário. " +
