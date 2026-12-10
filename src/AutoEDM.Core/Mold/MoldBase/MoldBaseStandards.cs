@@ -146,15 +146,18 @@ namespace AutoEDM.Mold.MoldBase
 
         // ------------------------------------------------------------------ peças de biblioteca dos padrões
 
-        private const string Library = @"\\servidor02\ferramentaria$\01 - Biblioteca\";
-        public const string MudFramePath = @"\\servidor02\ferramentaria$\09 - Projetos\Projetos Atuais\01 - PORTA MOLDES\" +
-                                           MudFrameName + @"\" + MudFrameName + ".asm";
+        // Relativos à raiz da ferramentaria (ToolroomFolder no config.json; padrão = \\servidor02\ferramentaria$).
+        private const string Library = Config.ToolroomPaths.LibraryRelative + @"\";
+        public const string MudFrameRelative = Config.ToolroomPaths.MoldBasesRelative + @"\" + MudFrameName + @"\" + MudFrameName + ".asm";
         private const string Rail = Library + @"Componentes\Guias Moldes de Gaveta\8760.001v3.par";
         private const string HandleStandoff = Library + @"Componentes\Puxadores de Gaveta\8748.007.par";
         private const string HandleBar = Library + @"Componentes\Puxadores de Gaveta\8748.008.par";
         private const string CouplingPlate = Library + @"Componentes\Batentes\8760.018.par";
         private const string ScrewM8x60 = Library + @"Componentes\Parafusos\DIN 912 - ALLEN CAB. CILINDRICA\10395.par";
         private const string EjectorCoupling = Library + @"Padrões\Pinos\Engate Extração\8760.019.par";
+
+        /// <summary>O quadro 7160 na raiz configurada; null se a raiz estiver vazia.</summary>
+        public static string MudFramePath => Config.ToolroomPaths.InRoot(MudFrameRelative);
 
         private static readonly double[] I3 = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
 
@@ -165,7 +168,7 @@ namespace AutoEDM.Mold.MoldBase
         /// </summary>
         private static IEnumerable<LibraryPart> MudTemplate()
         {
-            yield return Part(MudFramePath, "Quadro 7160", I3, 0, 0, 0);
+            yield return Part(MudFrameRelative, "Quadro 7160", I3, 0, 0, 0);
             yield return Part(Rail, "Guia da gaveta", new double[] { 0, -1, 0, -1, 0, 0, 0, 0, -1 }, 0.45, 78, 23.5);
             yield return Part(Rail, "Guia da gaveta", new double[] { 0, -1, 0, 1, 0, 0, 0, 0, 1 }, 0.45, -78, 23.5);
             yield return Part(Rail, "Guia da gaveta", new double[] { 0, -1, 0, -1, 0, 0, 0, 0, -1 }, 0.45, 78, -43.5);
@@ -199,6 +202,9 @@ namespace AutoEDM.Mold.MoldBase
                 double c = Math.Sqrt(0.5);
                 list.Add(Transform(Part(EjectorCoupling, "Engate de extração", new double[] { 0, 0, 1, c, c, 0, -c, c, 0 }, ejectorTopW, 0, 0), m));
             }
+            // Relativo → absoluto pela raiz da ferramentaria. Raiz vazia: fica relativo, e o builder avisa que a
+            // biblioteca não está configurada.
+            foreach (LibraryPart p in list) p.Path = Config.ToolroomPaths.InRoot(p.Path) ?? p.Path;
             return list;
         }
 

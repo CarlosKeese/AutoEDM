@@ -83,10 +83,10 @@ namespace AutoEDM.Mold.MoldBase
                 ? "Furos de parafuso no Ø nominal da rosca (referência de posição); colunas, buchas e pinos pelo catálogo de componentes Polimold. " +
                   "Placas extratoras com o comprimento C (não tabelado). Dados: catálogo Polimold CATPM2P (jun/2013) e o 15354 (3035) da biblioteca."
                 : plan.Family == MoldBaseFamily.Mud
-                    ? @"Padrão TIPO GAVETA (W:\01 - Biblioteca\Padrões\Moldes): 246 × 170, fixa 46, móvel 200 + 201 = 87, extratoras 184 × 108 × 12 dentro da 201."
+                    ? @"Padrão TIPO GAVETA (biblioteca da casa, Padrões\Moldes): 246 × 170, fixa 46, móvel 200 + 201 = 87, extratoras 184 × 108 × 12 dentro da 201."
                     : plan.Family == MoldBaseFamily.Zamak
-                        ? @"Padrão ZAMAK\MINI (W:\01 - Biblioteca\Padrões\Moldes): 160 × 160, fixo 39, móvel 40, paralelos 45, extratoras 130 × 80 × 16, cavaletes 200 × 220 × 20."
-                        : @"Padrão BABY PLAST (W:\01 - Biblioteca\Padrões\Moldes): metades 76 × 76 (75 × 75 nos 21 de trás) de 40 e 44, apoio 74 × 74 × 6, extratoras 70 × 70 × 12.");
+                        ? @"Padrão ZAMAK\MINI (biblioteca da casa, Padrões\Moldes): 160 × 160, fixo 39, móvel 40, paralelos 45, extratoras 130 × 80 × 16, cavaletes 200 × 220 × 20."
+                        : @"Padrão BABY PLAST (biblioteca da casa, Padrões\Moldes): metades 76 × 76 (75 × 75 nos 21 de trás) de 40 e 44, apoio 74 × 74 × 6, extratoras 70 × 70 × 12.");
             return sb.ToString();
         }
 

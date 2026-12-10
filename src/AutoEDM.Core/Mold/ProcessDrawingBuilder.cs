@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using AutoEDM.Com;
 using AutoEDM.Assembly;
 using AutoEDM.Diagnostics;
@@ -83,10 +82,6 @@ namespace AutoEDM.Mold
     /// </summary>
     public static class ProcessDrawingBuilder
     {
-        /// <summary>"02 - PROCESSO", tolerando caixa e espaço em volta do hífen.</summary>
-        private static readonly Regex ProcessFolderName = new Regex(@"^\s*02\s*-\s*PROCESSO\s*$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
         public const string AssemblySuffix = "_WP";
         private const long IgFeatureOK = 1216476310L;
 
@@ -94,8 +89,12 @@ namespace AutoEDM.Mold
         public static string SuffixOf(ProcessMachine machine) =>
             machine == ProcessMachine.Cdu ? "_CDU" : machine == ProcessMachine.Cdt ? "_CDT" : null;
 
-        /// <summary>Monta o plano para a peça — só olha o disco, não cria nada.</summary>
-        public static ProcessDrawingPlan Plan(string sourcePartPath, ProcessMachine machines)
+        /// <summary>
+        /// Monta o plano para a peça — só olha o disco, não cria nada. <paramref name="processRoot"/> = a pasta de
+        /// processo escolhida pelo usuário (pode ainda não existir: nasce no Build); null = procura subindo a partir
+        /// da pasta da peça.
+        /// </summary>
+        public static ProcessDrawingPlan Plan(string sourcePartPath, ProcessMachine machines, string processRoot = null)
         {
             var plan = new ProcessDrawingPlan { SourcePath = sourcePartPath };
             if (string.IsNullOrWhiteSpace(sourcePartPath))
@@ -108,11 +107,10 @@ namespace AutoEDM.Mold
             { plan.Error = "escolha pelo menos uma máquina: CDU (centro de usinagem) ou CDT (centro de torneamento)."; return plan; }
 
             plan.PartName = Path.GetFileNameWithoutExtension(sourcePartPath);
-            plan.ProcessRoot = FindProcessRoot(Path.GetDirectoryName(sourcePartPath));
+            plan.ProcessRoot = processRoot ?? FindProcessRoot(Path.GetDirectoryName(sourcePartPath));
             if (plan.ProcessRoot == null)
             {
-                plan.Error = "não achei a pasta \"02 - PROCESSO\" subindo a partir da pasta da peça " +
-                             $"({Path.GetDirectoryName(sourcePartPath)}). A peça está dentro da pasta do molde?";
+                plan.Error = MissingProcessRoot(sourcePartPath);
                 return plan;
             }
 
@@ -128,19 +126,16 @@ namespace AutoEDM.Mold
             return plan;
         }
 
-        /// <summary>A primeira "02 - PROCESSO" que aparece subindo a partir de <paramref name="startFolder"/>.</summary>
-        public static string FindProcessRoot(string startFolder)
-        {
-            for (var dir = string.IsNullOrEmpty(startFolder) ? null : new DirectoryInfo(startFolder); dir != null; dir = dir.Parent)
-            {
-                DirectoryInfo[] subs;
-                try { subs = dir.GetDirectories(); }
-                catch { continue; }   // sem permissão de listar: tenta o de cima
-                var hit = subs.FirstOrDefault(d => ProcessFolderName.IsMatch(d.Name));
-                if (hit != null) return hit.FullName;
-            }
-            return null;
-        }
+        /// <summary>
+        /// A primeira pasta de processo ("02 - PROCESSO" ou o <c>ProcessFolderName</c> do config.json) que aparece
+        /// subindo a partir de <paramref name="startFolder"/>.
+        /// </summary>
+        public static string FindProcessRoot(string startFolder) => Config.ToolroomPaths.FindProcessRoot(startFolder);
+
+        /// <summary>O texto de quando a pasta de processo não existe acima da peça.</summary>
+        public static string MissingProcessRoot(string sourcePartPath) =>
+            $"não achei a pasta \"{Config.ToolroomPaths.ProcessFolderName}\" subindo a partir da pasta da peça " +
+            $"({Path.GetDirectoryName(sourcePartPath)}).";
 
         /// <summary>
         /// A peça de onde o desenho parte: a PEÇA ativa, ou a ocorrência selecionada na

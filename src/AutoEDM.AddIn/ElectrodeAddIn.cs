@@ -32,7 +32,7 @@ namespace AutoEDM.AddIn
             AssemblyRedirect.Install();
 
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 33; // incrementar ao mudar a ribbon (v33 = Fechar alojamento no grupo Desenho)
+            AddInEx.GuiVersion = 34; // incrementar ao mudar a ribbon (v34 = dicas da pasta de processo; v33 = Fechar alojamento no grupo Desenho)
 
             // Publica a sessão para a ribbon, a ponte MCP e os formulários: eles leem
             // AddInSession em vez de voltar ao ponto de entrada.

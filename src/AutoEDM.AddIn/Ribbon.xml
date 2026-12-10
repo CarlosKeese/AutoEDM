@@ -47,7 +47,7 @@
     <group name="Eletrodos">
       <button id="39" size="large" label="Novo plano EDM"
               screentip="Põe a peça numa montagem EDM nova, organizada na pasta de processo do item"
-              supertip="Com a PEÇA aberta, ou com a peça selecionada na MONTAGEM do molde, clique e escolha o lado que fica para cima (+Z marcado; com uma face plana selecionada na peça, a normal dela vem marcada). Na pasta &quot;02 - PROCESSO&quot; do molde (achada subindo a partir da pasta da peça) nasce &lt;código&gt;\&lt;código&gt;_EDM\&lt;código&gt;_EDM.asm, com a subpasta &quot;Eletrodos&quot;: a peça entra aterrada, com o topo no plano XY (Z = 0) e a origem no centro do bloco. O código é o nome da peça sem _CDU/_CDT. Se a montagem já existir, ela é só aberta. A montagem fica aberta e salva."
+              supertip="Com a PEÇA aberta, ou com a peça selecionada na MONTAGEM do molde, clique e escolha o lado que fica para cima (+Z marcado; com uma face plana selecionada na peça, a normal dela vem marcada). Na pasta &quot;02 - PROCESSO&quot; do molde (achada subindo a partir da pasta da peça; se não existir, o botão pergunta onde criá-la) nasce &lt;código&gt;\&lt;código&gt;_EDM\&lt;código&gt;_EDM.asm, com a subpasta &quot;Eletrodos&quot;: a peça entra aterrada, com o topo no plano XY (Z = 0) e a origem no centro do bloco. O código é o nome da peça sem _CDU/_CDT. Se a montagem já existir, ela é só aberta. A montagem fica aberta e salva."
               imageId="23" showLabel="true" />
       <button id="3" size="large" label="Analisar (Z)"
               screentip="Analisar eletrodos por níveis de Z"
@@ -89,7 +89,7 @@
               imageId="9" showLabel="true" />
       <button id="32" size="large" label="Desenho de processo"
               screentip="Peças de processo CDU/CDT vinculadas à original, numa montagem em 02 - PROCESSO"
-              supertip="Com a PEÇA aberta, ou com a peça selecionada na MONTAGEM do molde, clique e escolha a máquina: CDU (centro de usinagem) e/ou CDT (centro de torneamento). Na pasta &quot;02 - PROCESSO&quot; do molde (achada subindo a partir da pasta da peça), numa subpasta com o nome da peça, nasce uma peça nova para cada máquina (&lt;peça&gt;_CDU.par / &lt;peça&gt;_CDT.par) com Cópia de peça VINCULADA à original, em ordenado: alterou e salvou a original, elas recebem a mudança. A MONTAGEM &lt;peça&gt;_WP.asm junta a original e essas peças na mesma posição; se ela já existir, é aberta e recebe só o que falta. Nada é sobrescrito. A montagem fica aberta."
+              supertip="Com a PEÇA aberta, ou com a peça selecionada na MONTAGEM do molde, clique e escolha a máquina: CDU (centro de usinagem) e/ou CDT (centro de torneamento). Na pasta &quot;02 - PROCESSO&quot; do molde (achada subindo a partir da pasta da peça; se não existir, o botão pergunta onde criá-la), numa subpasta com o nome da peça, nasce uma peça nova para cada máquina (&lt;peça&gt;_CDU.par / &lt;peça&gt;_CDT.par) com Cópia de peça VINCULADA à original, em ordenado: alterou e salvou a original, elas recebem a mudança. A MONTAGEM &lt;peça&gt;_WP.asm junta a original e essas peças na mesma posição; se ela já existir, é aberta e recebe só o que falta. Nada é sobrescrito. A montagem fica aberta."
               imageId="23" showLabel="true" />
       <button id="40" size="large" label="Fechar alojamento"
               screentip="Fecha alojamentos passantes mantendo o chanfro e fura a passagem do fio (WEDM)"

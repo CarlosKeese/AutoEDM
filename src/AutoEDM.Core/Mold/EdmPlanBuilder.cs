@@ -66,7 +66,11 @@ namespace AutoEDM.Mold
             return n;
         }
 
-        public static EdmPlan Plan(string sourcePartPath)
+        /// <summary>
+        /// O plano da peça. <paramref name="processRoot"/> = a pasta de processo escolhida pelo usuário (pode ainda
+        /// não existir: nasce no Build); null = procura subindo a partir da pasta da peça.
+        /// </summary>
+        public static EdmPlan Plan(string sourcePartPath, string processRoot = null)
         {
             var plan = new EdmPlan { SourcePath = sourcePartPath };
             if (string.IsNullOrWhiteSpace(sourcePartPath)) { plan.Error = "a peça ainda não foi salva — salve-a antes."; return plan; }
@@ -76,11 +80,10 @@ namespace AutoEDM.Mold
             { plan.Error = "o plano EDM parte de uma PEÇA (.par)."; return plan; }
 
             plan.Code = CodeOf(sourcePartPath);
-            plan.ProcessRoot = ProcessDrawingBuilder.FindProcessRoot(Path.GetDirectoryName(sourcePartPath));
+            plan.ProcessRoot = processRoot ?? ProcessDrawingBuilder.FindProcessRoot(Path.GetDirectoryName(sourcePartPath));
             if (plan.ProcessRoot == null)
             {
-                plan.Error = "não achei a pasta \"02 - PROCESSO\" subindo a partir da pasta da peça " +
-                             $"({Path.GetDirectoryName(sourcePartPath)}). A peça está dentro da pasta do molde?";
+                plan.Error = ProcessDrawingBuilder.MissingProcessRoot(sourcePartPath);
                 return plan;
             }
             plan.Folder = Path.Combine(plan.ProcessRoot, plan.Code, plan.Code + Suffix);

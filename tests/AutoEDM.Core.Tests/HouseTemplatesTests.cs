@@ -56,7 +56,10 @@ namespace AutoEDM.Core.Tests
         [Fact]
         public void Config_defaults_to_the_library()
         {
-            Assert.Equal(HouseTemplates.LibraryFolder, new AutoEDM.Config.AutoEdmConfig().TemplateFolder);
+            // Sem TemplateFolder no config.json, os templates saem da raiz da ferramentaria (padrão = o servidor da casa).
+            var cfg = new AutoEDM.Config.AutoEdmConfig();
+            Assert.Null(cfg.TemplateFolder);
+            Assert.Equal(HouseTemplates.LibraryFolder, cfg.ResolveTemplateFolder());
         }
     }
 }

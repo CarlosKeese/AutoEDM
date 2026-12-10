@@ -817,9 +817,10 @@ namespace AutoEDM.AddIn
                 string error;
                 string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
                 if (source == null) { MessageBox.Show(error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (!ResolveProcessRoot(title, source, out string processRoot)) return;
 
                 AutoEDM.Mold.ProcessDrawingPlan plan;
-                using (var form = new ProcessMachineForm(source, unsaved, m => AutoEDM.Mold.ProcessDrawingBuilder.Plan(source, m)))
+                using (var form = new ProcessMachineForm(source, unsaved, m => AutoEDM.Mold.ProcessDrawingBuilder.Plan(source, m, processRoot)))
                 {
                     if (form.ShowDialog() != DialogResult.OK) return;
                     plan = form.Plan;
@@ -830,6 +831,19 @@ namespace AutoEDM.AddIn
                     MessageBox.Show("O desenho de processo não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
                                     "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             });
+        }
+
+        /// <summary>
+        /// A pasta de processo do molde: a que existe acima da peça; sem ela, a que o usuário escolher na janela
+        /// (sugerida ao lado da peça). False = cancelou. A pasta escolhida só nasce quando o comando gravar.
+        /// </summary>
+        private static bool ResolveProcessRoot(string title, string partPath, out string processRoot)
+        {
+            processRoot = AutoEDM.Mold.ProcessDrawingBuilder.FindProcessRoot(System.IO.Path.GetDirectoryName(partPath));
+            if (processRoot != null) return true;
+            processRoot = ProcessFolderDialog.Ask(title, partPath);
+            if (processRoot != null) Log.Info($"{title}: pasta de processo escolhida — {processRoot}.");
+            return processRoot != null;
         }
 
         /// <summary>
@@ -887,7 +901,8 @@ namespace AutoEDM.AddIn
                 string error;
                 string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
                 if (source == null) { MessageBox.Show(error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-                AutoEDM.Mold.EdmPlan plan = AutoEDM.Mold.EdmPlanBuilder.Plan(source);
+                if (!ResolveProcessRoot(title, source, out string processRoot)) return;
+                AutoEDM.Mold.EdmPlan plan = AutoEDM.Mold.EdmPlanBuilder.Plan(source, processRoot);
                 if (!plan.Ready) { MessageBox.Show(plan.Error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
 
                 AutoEDM.Mold.EdmUp? fromSel = AutoEDM.Mold.EdmPlanBuilder.SuggestFromSelection((object)doc);
