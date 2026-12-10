@@ -150,7 +150,12 @@ namespace AutoEDM.Com
         private void DeleteTempPlane(object plane)
         {
             try { ((dynamic)plane).Delete(); return; }
-            catch (Exception e) { Log.Info($"{_what}: o plano temporário não pôde ser apagado ({e.GetBaseException().Message}) — escondendo."); }
+            catch (Exception e)
+            {
+                // RPC_E_DISCONNECTED: o plano já foi embora (apagado junto com o recurso que o usava).
+                if ((uint)e.GetBaseException().HResult == 0x80010108u) return;
+                Log.Info($"{_what}: o plano temporário não pôde ser apagado ({e.GetBaseException().Message}) — escondendo.");
+            }
             try { ((dynamic)plane).Visible = false; }
             catch (Exception e) { Log.Warn($"{_what}: o plano temporário ficou VISÍVEL na peça — {e.GetBaseException().Message}"); }
         }

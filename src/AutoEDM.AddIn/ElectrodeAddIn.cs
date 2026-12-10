@@ -32,7 +32,7 @@ namespace AutoEDM.AddIn
             AssemblyRedirect.Install();
 
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 34; // incrementar ao mudar a ribbon (v34 = dicas da pasta de processo; v33 = Fechar alojamento no grupo Desenho)
+            AddInEx.GuiVersion = 35; // incrementar ao mudar a ribbon (v35 = reconstruir a aba do ordenado, ambiente 'Part', que ficou em cache num grupo só; v34 = dicas da pasta de processo)
 
             // Publica a sessão para a ribbon, a ponte MCP e os formulários: eles leem
             // AddInSession em vez de voltar ao ponto de entrada.
@@ -93,11 +93,28 @@ namespace AutoEDM.AddIn
 
         public override void OnConnectToEnvironment(SolidEdgeFramework.Environment environment, bool firstTime)
         {
+            // Diagnóstico da ribbon (2026-12-10): no ordenado a aba AutoEDM apareceu num grupo só,
+            // com botões pequenos. O log diz em que ambientes o SE conecta e pede a ribbon.
+            string name = "?", sub = "?", catid = "?";
+            try { name = environment.Name; } catch { }
+            try { sub = environment.SubTypeName; } catch { }
+            try { catid = environment.CATID; } catch { }
+            Log.Info($"Ribbon: ambiente conectado '{name}' (subtipo '{sub}', CATID {catid}), primeira vez={firstTime}.");
         }
 
         public override void OnCreateRibbon(RibbonController controller, Guid environmentCategory, bool firstTime)
         {
-            controller.Add<ElectrodeRibbon>(environmentCategory, firstTime);
+            Log.Info($"Ribbon: OnCreateRibbon para {environmentCategory:B}, primeira vez={firstTime}, GuiVersion={AddInEx.GuiVersion}.");
+            try
+            {
+                controller.Add<ElectrodeRibbon>(environmentCategory, firstTime);
+                Log.Info($"Ribbon: aba AutoEDM criada para {environmentCategory:B}.");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Ribbon: falha ao criar a aba para {environmentCategory:B}: {ex}");
+                throw;
+            }
         }
 
         public override void OnDisconnection(SolidEdgeFramework.SeDisconnectMode DisconnectMode)

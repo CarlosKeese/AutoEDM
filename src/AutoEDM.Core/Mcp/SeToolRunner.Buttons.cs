@@ -720,6 +720,7 @@ namespace AutoEDM.Mcp
                 sb.AppendLine($"{plans.Count} alojamento(s) a fechar (de {faces.Count} face(s) selecionada(s)):");
                 for (int i = 0; i < plans.Count; i++)
                 {
+                    if (!double.IsNaN(dia)) PocketClosePlanner.FitWire(plans[i], dia);
                     string bad = double.IsNaN(dia) ? null : PocketClosePlanner.CheckHole(plans[i], dia);
                     sb.AppendLine($"  {i + 1}. {plans[i].Describe()}" + (bad == null ? "" : " — " + bad));
                 }
