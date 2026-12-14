@@ -710,9 +710,10 @@ namespace AutoEDM.Mcp
                        "nem o fundo) e chame de novo.";
             // Sem limite na leitura: um Ø fora da faixa é recusado, nunca trocado pelo limite (furaria outro Ø calado).
             double dia = ReadDouble(argsJson, "diametroMm", double.NaN, double.NegativeInfinity, double.PositiveInfinity);
-            if (!double.IsNaN(dia) && (dia < PocketClosePlanner.MinWireHoleMm || dia > PocketClosePlanner.MaxWireHoleMm))
+            // 0 = só fecha, sem furo do fio (Carlos, 2026-12-14).
+            if (!double.IsNaN(dia) && dia != 0 && (dia < PocketClosePlanner.MinWireHoleMm || dia > PocketClosePlanner.MaxWireHoleMm))
                 return string.Format(CultureInfo.InvariantCulture,
-                    "'diametroMm' = {0} fora da faixa aceita ({1} a {2} mm). Nada foi feito.", dia, PocketClosePlanner.MinWireHoleMm, PocketClosePlanner.MaxWireHoleMm);
+                    "'diametroMm' = {0} fora da faixa aceita (0 = sem furo, ou {1} a {2} mm). Nada foi feito.", dia, PocketClosePlanner.MinWireHoleMm, PocketClosePlanner.MaxWireHoleMm);
             if (ReadBool(argsJson, "apenasPlanejar", true))
             {
                 List<PocketPlan> plans = PocketCloseModeler.PlanSelected(doc, faces, out List<string> problems);
@@ -720,15 +721,16 @@ namespace AutoEDM.Mcp
                 sb.AppendLine($"{plans.Count} alojamento(s) a fechar (de {faces.Count} face(s) selecionada(s)):");
                 for (int i = 0; i < plans.Count; i++)
                 {
-                    if (!double.IsNaN(dia)) PocketClosePlanner.FitWire(plans[i], dia);
-                    string bad = double.IsNaN(dia) ? null : PocketClosePlanner.CheckHole(plans[i], dia);
+                    bool drill = !double.IsNaN(dia) && dia > 0;
+                    if (drill) PocketClosePlanner.FitWire(plans[i], dia);
+                    string bad = drill ? PocketClosePlanner.CheckHole(plans[i], dia) : null;
                     sb.AppendLine($"  {i + 1}. {plans[i].Describe()}" + (bad == null ? "" : " — " + bad));
                 }
                 foreach (string p in problems) sb.AppendLine("  recusada: " + p);
-                sb.Append(plans.Count == 0 ? "Nada a fechar." : "Para fechar: 'apenasPlanejar':false com 'diametroMm'.");
+                sb.Append(plans.Count == 0 ? "Nada a fechar." : "Para fechar: 'apenasPlanejar':false com 'diametroMm' (0 = sem furo do fio).");
                 return sb.ToString();
             }
-            if (double.IsNaN(dia)) return "Informe 'diametroMm' (Ø do furo de passagem do fio) para fechar.";
+            if (double.IsNaN(dia)) return "Informe 'diametroMm' (Ø do furo de passagem do fio; 0 = só fecha, sem furo) para fechar.";
             return PocketCloseModeler.Close(app, faces, dia).Summary();
         }
 

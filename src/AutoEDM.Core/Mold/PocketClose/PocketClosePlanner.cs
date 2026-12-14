@@ -53,6 +53,17 @@ namespace AutoEDM.Mold.PocketClose
 
         public double DepthMm => AxisMaxMm - AxisMinMm;
         /// <summary>
+        /// Alojamento passante com rebaixo cego na boca (14862.201, Carlos, 2026-12-14): cota do piso do rebaixo mais perto do
+        /// fim do vão. Só as paredes que atravessam fecham; o rebaixo fica e o piso dele se estende sobre o vão. NaN = sem degrau.
+        /// </summary>
+        public double StepMm = double.NaN;
+        public bool Stepped => !double.IsNaN(StepMm);
+        /// <summary>Faixa do eixo que tem de ficar sem parede depois de fechar: o vão todo, ou do piso do rebaixo ao fim.</summary>
+        public double CheckMinMm => Stepped ? Math.Max(AxisMinMm, Math.Min(StepMm, StepFarMm)) : AxisMinMm;
+        public double CheckMaxMm => Stepped ? Math.Min(AxisMaxMm, Math.Max(StepMm, StepFarMm)) : AxisMaxMm;
+        /// <summary>Fim do vão do lado oposto à boca (só com degrau).</summary>
+        public double StepFarMm = double.NaN;
+        /// <summary>
         /// Profundidade do furo do fio: da boca de cima até 1 mm além do lado de baixo do CORPO. Parar no fim das paredes
         /// (<see cref="DepthMm"/>) deixava o fundo do furo coincidindo com a face de baixo e a SE mantinha uma película
         /// (botão na 14862.100 e num alojamento Ø13,17 em Z, 2026-12-09: furo com 2 faces, cilindro + fundo).
@@ -89,8 +100,9 @@ namespace AutoEDM.Mold.PocketClose
                 return string.Format(pt, "furo inclinado Ø{0:0.##}/Ø{1:0.##}, eixo ({2:0.####}; {3:0.####}; {4:0.####}); fio em {5} de ({6:0.###}; {7:0.###}; {8:0.###}) a ({9:0.###}; {10:0.###}; {11:0.###}){13}, Ø máx. {12:0.##}",
                     SpanAMm, SpanBMm, TiltDir[0], TiltDir[1], TiltDir[2], "XYZ"[WireAxis], CenterMm[0], CenterMm[1], CenterMm[2], EndMm[0], EndMm[1], EndMm[2], MaxWireMm,
                     WireBetween ? " entre as bocas" : "");
-            return string.Format(pt, "{0} parede(s), vão {1:0.##} × {2:0.##} mm, eixo {3} de {4:0.###} a {5:0.###} ({6:0.###} mm), centro ({7:0.###}; {8:0.###}; {9:0.###})",
-                WallIds.Count, SpanAMm, SpanBMm, AxisName, AxisMinMm, AxisMaxMm, DepthMm, CenterMm[0], CenterMm[1], CenterMm[2]);
+            return string.Format(pt, "{0} parede(s), vão {1:0.##} × {2:0.##} mm, eixo {3} de {4:0.###} a {5:0.###} ({6:0.###} mm), centro ({7:0.###}; {8:0.###}; {9:0.###}){10}",
+                WallIds.Count, SpanAMm, SpanBMm, AxisName, AxisMinMm, AxisMaxMm, DepthMm, CenterMm[0], CenterMm[1], CenterMm[2],
+                Stepped ? string.Format(pt, "; rebaixo cego da boca fica (piso em {0:0.###})", StepMm) : "");
         }
     }
 
@@ -105,6 +117,49 @@ namespace AutoEDM.Mold.PocketClose
     {
         /// <summary>Espessura da faixa do "Adicionar espessura" (Carlos: fixa, 1 mm).</summary>
         public const double BandMm = 1.0;
+
+        /// <summary>
+        /// Faixa de reserva quando a de 1 mm não fecha: contorno recortado com trechos estreitos (14862.201, Carlos à mão em
+        /// 2026-12-14 com 0,1 mm). Com 1 mm as faixas de paredes vizinhas se encontravam: 36 paredes davam 28 faces.
+        /// </summary>
+        public const double ThinBandMm = 0.1;
+
+        /// <summary>
+        /// Uma face da espessura, paralela ao eixo: +1 = face interna da faixa, do lado do vão (paralela a uma parede plana, à
+        /// distância da faixa, normal igual); -1 = face da faixa do lado errado (dentro do material: normal oposta, do outro
+        /// lado da parede); 0 = não decide (face curva, ou sem parede plana que bata). A caixa do vão não serve para isso em
+        /// contorno recortado: a faixa de um lóbulo passa da caixa encolhida (14862.201: 22 dentro e 6 "fora", 2026-12-14).
+        /// </summary>
+        /// <summary>
+        /// Tampa da ponta da faixa: face plana paralela ao eixo cuja largura fora do eixo não passa da faixa. Nasce onde a
+        /// parede passante encontra o rebaixo cego (14862.201: 6 tampas de 1 mm e 4 de 0,1 mm, 2026-12-14); não é parede do
+        /// vão e não decide o lado.
+        /// </summary>
+        public static bool IsBandCap(PocketFace f, int ax, double bandMm)
+        {
+            if (f?.Normal == null || f.MinMm == null || f.MaxMm == null || f.AxisDir != null) return false;
+            int a = (ax + 1) % 3, b = (ax + 2) % 3;
+            const double tol = 0.02;
+            return f.MaxMm[a] - f.MinMm[a] <= bandMm + tol && f.MaxMm[b] - f.MinMm[b] <= bandMm + tol;
+        }
+
+        public static int ClassifyBandFace(PocketFace f, IEnumerable<PocketFace> walls, double bandMm)
+        {
+            if (f?.Normal == null || f.MinMm == null || f.AxisDir != null) return 0;
+            const double tol = 0.02;
+            double[] pf = f.MidMm;
+            foreach (PocketFace w in walls)
+            {
+                if (w?.Normal == null || w.MinMm == null || w.AxisDir != null) continue;
+                double dot = f.Normal[0] * w.Normal[0] + f.Normal[1] * w.Normal[1] + f.Normal[2] * w.Normal[2];
+                if (Math.Abs(dot) < 0.999) continue;
+                double[] pw = w.MidMm;
+                double off = w.Normal[0] * (pf[0] - pw[0]) + w.Normal[1] * (pf[1] - pw[1]) + w.Normal[2] * (pf[2] - pw[2]);
+                if (dot > 0 && Math.Abs(off - bandMm) < tol) return 1;
+                if (dot < 0 && Math.Abs(off + bandMm) < tol) return -1;
+            }
+            return 0;
+        }
 
         /// <summary>Faixa aceita para o Ø do furo do fio (a janela do botão e a ferramenta MCP usam a mesma).</summary>
         public const double MinWireHoleMm = 0.1, MaxWireHoleMm = 100.0;
@@ -169,7 +224,46 @@ namespace AutoEDM.Mold.PocketClose
             if (seed.AxisDir != null && !IsPrincipal(seed.AxisDir)) return PlanInclined(plan, seed, bodyMinMm, bodyMaxMm);
 
             int ax = ChooseAxis(seed, bodyMinMm, bodyMaxMm, out string axisWhy);
-            if (ax < 0) return Fail(plan, axisWhy);
+            if (seed.AxisDir != null)   // furo redondo: o eixo é o da própria face
+                return ax < 0 ? Fail(plan, axisWhy) : PlanOnAxis(plan, faces, seed, ax, bodyMinMm, bodyMaxMm, out _);
+
+            // Parede plana: primeiro a espessura da peça (placa); se ali não sai alojamento, os outros eixos
+            // perpendiculares à parede. Peça que não é placa (postiço alto da 14862.201, Carlos, 2026-12-14): o vão
+            // atravessa pelo lado MAIS COMPRIDO e a espessura dava "topo ou fundo" e "abre para fora".
+            PocketPlan best = null;
+            int bestStage = -1;
+            if (ax >= 0)
+            {
+                PocketPlan p = PocketOnAxis(faces, seed, ax, bodyMinMm, bodyMaxMm, out int stage);
+                if (p.Ok) return p;
+                best = p; bestStage = stage;
+            }
+            else best = Fail(new PocketPlan { SeedMinMm = seed.MinMm, SeedMaxMm = seed.MaxMm }, axisWhy);
+            int thin = ThinAxis(bodyMinMm, bodyMaxMm);
+            for (int k = 0; k < 3; k++)
+            {
+                if (k == thin || Math.Abs(seed.Normal[k]) >= WallTol) continue;
+                PocketPlan p = PocketOnAxis(faces, seed, k, bodyMinMm, bodyMaxMm, out int stage);
+                if (p.Ok) return p;
+                // Só troca o motivo da espessura quando o outro eixo chegou mais longe (contorno fechado por dentro):
+                // senão o chanfro, que é perpendicular a um dos outros eixos, ganharia um motivo que confunde.
+                if (stage >= StageClosed && stage > bestStage && p.WallIds?.Count > 1) { best = p; bestStage = stage; }
+            }
+            return best;
+        }
+
+        /// <summary>Até onde uma tentativa chegou: parede/contorno (0) ou contorno fechado e longe da borda (1).</summary>
+        private const int StageWalls = 0, StageClosed = 1;
+
+        private static PocketPlan PocketOnAxis(IList<PocketFace> faces, PocketFace seed, int ax, double[] bodyMinMm, double[] bodyMaxMm, out int stage)
+        {
+            var plan = new PocketPlan { SeedMinMm = seed.MinMm, SeedMaxMm = seed.MaxMm };
+            return PlanOnAxis(plan, faces, seed, ax, bodyMinMm, bodyMaxMm, out stage);
+        }
+
+        private static PocketPlan PlanOnAxis(PocketPlan plan, IList<PocketFace> faces, PocketFace seed, int ax, double[] bodyMinMm, double[] bodyMaxMm, out int stage)
+        {
+            stage = StageWalls;
             plan.Axis = ax;
             int a = (ax + 1) % 3, b = (ax + 2) % 3;
 
@@ -210,13 +304,21 @@ namespace AutoEDM.Mold.PocketClose
                 walls.Any(w => w.MinMm[a] <= bodyMinMm[a] + 0.01 || w.MaxMm[a] >= bodyMaxMm[a] - 0.01 ||
                                w.MinMm[b] <= bodyMinMm[b] + 0.01 || w.MaxMm[b] >= bodyMaxMm[b] - 0.01))
                 return Fail(plan, "uma das paredes está na borda da peça — o alojamento abre para fora");
+            stage = StageClosed;
 
             plan.AxisMinMm = walls.Min(w => w.MinMm[ax]);
             plan.AxisMaxMm = walls.Max(w => w.MaxMm[ax]);
             if (walls.Any(w => Math.Abs(w.MinMm[ax] - plan.AxisMinMm) > SameLevelMm || Math.Abs(w.MaxMm[ax] - plan.AxisMaxMm) > SameLevelMm))
-                return Fail(plan, string.Format(CultureInfo.GetCultureInfo("pt-BR"),
-                    "as paredes não têm a mesma altura no eixo {0} (de {1:0.###} a {2:0.###}) — alojamento com degrau ou rebaixo lateral",
-                    "XYZ"[ax], plan.AxisMinMm, plan.AxisMaxMm));
+            {
+                walls = ThroughWalls(plan, faces, walls, byEdge, ax, out string stepWhy);
+                if (walls == null)
+                    return Fail(plan, string.Format(CultureInfo.GetCultureInfo("pt-BR"),
+                        "as paredes não têm a mesma altura no eixo {0} (de {1:0.###} a {2:0.###}) e {3}",
+                        "XYZ"[ax], plan.AxisMinMm, plan.AxisMaxMm, stepWhy));
+                plan.WallIds = walls.Select(w => w.Id).ToList();
+                plan.AxisMinMm = walls.Min(w => w.MinMm[ax]);
+                plan.AxisMaxMm = walls.Max(w => w.MaxMm[ax]);
+            }
             if (plan.DepthMm < 0.1) return Fail(plan, "parede sem altura no eixo do alojamento");
 
             double minA = walls.Min(w => w.MinMm[a]), maxA = walls.Max(w => w.MaxMm[a]);
@@ -229,16 +331,66 @@ namespace AutoEDM.Mold.PocketClose
             plan.CenterMm[ax] = plan.AxisMaxMm;
             plan.WireDepthMm = (bodyMinMm != null ? plan.AxisMaxMm - bodyMinMm[ax] : plan.DepthMm) + 1.0;
 
-            // Alojamento = material do lado de FORA das paredes: a normal da clicada aponta para o centro do vão.
-            double[] mid = seed.MidMm;
-            double toCenter = seed.Normal[a] * (plan.CenterMm[a] - mid[a]) + seed.Normal[b] * (plan.CenterMm[b] - mid[b]);
-            if (toCenter <= 0)
+            // Alojamento = material do lado de FORA das paredes: as normais apontam para o centro do vão. Votam todas as
+            // paredes, pesadas pelo tamanho: num contorno recortado (H da 14862.201) a parede de um recorte aponta para fora
+            // do centro, e só a clicada decidia errado.
+            double vote = 0;
+            foreach (PocketFace w in walls)
+            {
+                double[] mid = w.MidMm;
+                double da = plan.CenterMm[a] - mid[a], db = plan.CenterMm[b] - mid[b];
+                double len = Math.Sqrt(da * da + db * db);
+                if (len < 1e-9) continue;
+                double size = Math.Max(w.MaxMm[a] - w.MinMm[a], w.MaxMm[b] - w.MinMm[b]) + 0.01;
+                vote += size * (w.Normal[a] * da + w.Normal[b] * db) / len;
+            }
+            if (vote <= 0)
                 return Fail(plan, "a face clicada é de um ressalto (o material está do lado de dentro), não de um alojamento");
 
             if (plan.MinSpanMm <= 2 * BandMm + 0.5)
                 return Fail(plan, string.Format(CultureInfo.GetCultureInfo("pt-BR"),
                     "alojamento estreito demais ({0:0.##} mm) para a faixa de {1:0.#} mm", plan.MinSpanMm, BandMm));
             return plan;
+        }
+
+        /// <summary>
+        /// Alojamento passante com rebaixo cego na boca (14862.201, à mão pelo Carlos em 2026-12-14): o vão atravessa, e na boca
+        /// um rebaixo mais largo tem piso próprio. Fecha só o que atravessa; o rebaixo fica e o piso dele se estende. Os pisos
+        /// (faces perpendiculares ao eixo, ligadas às paredes, entre as pontas) apontam para a boca; as paredes que chegam ao
+        /// fim do outro lado são as do vão passante. Null = não é esse caso (motivo em <paramref name="why"/>).
+        /// </summary>
+        private static List<PocketFace> ThroughWalls(PocketPlan plan, IList<PocketFace> faces, List<PocketFace> walls,
+            Dictionary<int, List<PocketFace>> byEdge, int ax, out string why)
+        {
+            why = null;
+            double lo = plan.AxisMinMm, hi = plan.AxisMaxMm;
+            var wallEdges = new HashSet<int>(walls.SelectMany(w => w.EdgeIds.Distinct()));
+            List<PocketFace> floors = faces.Where(f => f.Normal != null && f.MinMm != null && f.EdgeIds != null &&
+                                                       Math.Abs(f.Normal[ax]) > 0.99 &&
+                                                       f.MinMm[ax] > lo + SameLevelMm && f.MaxMm[ax] < hi - SameLevelMm &&
+                                                       f.EdgeIds.Any(wallEdges.Contains)).ToList();
+            if (floors.Count == 0) { why = "não há piso de rebaixo entre elas — alojamento com degrau ou rebaixo lateral"; return null; }
+            bool mouthLow = floors.All(f => f.Normal[ax] < 0);
+            if (!mouthLow && !floors.All(f => f.Normal[ax] > 0)) { why = "há degraus virados para os dois lados"; return null; }
+            double far = mouthLow ? hi : lo;
+            var levels = floors.Select(f => (f.MinMm[ax] + f.MaxMm[ax]) / 2).ToList();
+
+            var through = new List<PocketFace>();
+            foreach (PocketFace w in walls)
+            {
+                double farEnd = mouthLow ? w.MaxMm[ax] : w.MinMm[ax];
+                if (Math.Abs(farEnd - far) <= SameLevelMm) { through.Add(w); continue; }
+                // Parede do rebaixo: tem de parar num piso.
+                if (!levels.Any(l => Math.Abs(farEnd - l) <= SameLevelMm)) { why = "uma parede para fora de um piso — alojamento com degrau ou rebaixo lateral"; return null; }
+            }
+            if (through.Count == 0) { why = "nenhuma parede atravessa até o fim — é um alojamento cego"; return null; }
+            var ids = new HashSet<int>(through.Select(w => w.Id));
+            int shared = byEdge.Count(kv => kv.Value.Count(f => ids.Contains(f.Id)) >= 2);
+            if (through.Count > 1 && shared < through.Count) { why = "o contorno do que atravessa não fecha"; return null; }
+
+            plan.StepMm = mouthLow ? levels.Max() : levels.Min();   // o piso mais perto do fim
+            plan.StepFarMm = far;
+            return through;
         }
 
         /// <summary>O eixo é X, Y ou Z (dentro de <see cref="AxisAlignTol"/>)?</summary>

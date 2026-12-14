@@ -545,7 +545,7 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 | 38 | Simular programa | WEDM | qualquer (nem precisa de documento) | qualquer |
 | 30 | Des. 2D | Desenho | peça ou chapa | qualquer |
 | 36 | DXF de corte | Desenho | peça, chapa ou montagem (com seleção) | qualquer |
-| 40 | Fechar alojamento | Desenho | peça + uma parede de cada alojamento selecionada | **ORDENADO** |
+| 40 | Fechar alojamento | Desenho | peça; as paredes são clicadas na janela | **ORDENADO** |
 | 28 | Malha → sólido | Eng. Reversa | peça (com corpo de malha) | qualquer — cria peça nova **ordenada** |
 | 19 / 21 / 22 / 23 / 20 | Ligar ponte / Status / Liberar escrita / Somente leitura / Desligar | MCP | — | — |
 
@@ -991,9 +991,29 @@ Medido pela sonda (`DrawingProbe --plano-edm=<par> --lado=PlusX`) numa pasta de 
 
 Prepara a peça de processo para o CAM de fio (Carlos, 2026-12-09). O processista fazia à mão: espessura nas paredes
 do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botão faz isso em cada alojamento
-**passante** (encaixe de postiço, furo de extrator) de que uma parede foi selecionada. Código:
+**passante** (encaixe de postiço, furo de extrator) de que uma parede foi escolhida. Código:
 `Mold/PocketClose/PocketClosePlanner.cs` (regras puras, testes em `PocketClosePlannerTests`) e
-`PocketCloseModeler.cs` (COM); janela `UI/WireHoleDialog.cs` (Ø, lembra o último da sessão).
+`PocketCloseModeler.cs` (COM); janela modeless `UI/PocketCloseForm.cs`.
+
+As paredes são clicadas DEPOIS do botão (Carlos, 2026-12-14): em peça importada no ordenado (Cópia de peça) a
+Seleção nativa só pega a feature, nunca a face. A janela assume o mouse da SE (`SePicker`, SmartLocate) e quem
+decide a face é o raio de visão pelo pixel do cursor (`VisibleFacePicker.PickNearestInPart`: `Body.FacesByRay` +
+malha, a menor distância ganha); a face que a SE localizar fica de reserva. Cada clique soma, clicar de novo tira;
+a cada mudança o plano é refeito (só leitura) e a janela lista os alojamentos e as faces recusadas. O que já estava
+selecionado antes do botão entra na lista. O Ø fica na janela e é lembrado na sessão; desmarcando "Furar o fio" o
+botão só fecha, sem furo (MCP: `diametroMm` 0).
+
+Eixo da parede plana: primeiro a espessura da peça (placa); se nela não sai um alojamento fechado, os outros eixos
+perpendiculares à parede. Peça que não é placa (postiço alto da 14862.201, 2026-12-14) tem o vão pelo lado mais
+comprido. O motivo da espessura só é trocado quando o outro eixo chega a um contorno fechado longe da borda (o
+chanfro continua "não é parede").
+
+Alojamento passante com rebaixo cego na boca (14862.201, regra do Carlos em 2026-12-14): fecha só o que atravessa.
+Os pisos do rebaixo (faces perpendiculares ao eixo, ligadas às paredes, entre as pontas) apontam para a boca; as
+paredes que chegam ao fim do outro lado recebem a faixa de 1 mm e são excluídas, as que param num piso ficam, e a SE
+estende o piso sobre o vão. A conferência do fechamento olha só do piso ao fim. Pisos virados para os dois lados,
+ou parede que para fora de um piso, continuam recusados. O "ressalto" agora é decidido pelo voto de todas as
+paredes (pesado pelo tamanho), não só pela clicada: num contorno recortado a parede de um recorte aponta para fora.
 
 | Passo | Regra / valor | Onde |
 |---|---|---|
@@ -1003,7 +1023,7 @@ do alojamento, excluir o furo que sobra e furar a passagem do fio. Agora o botã
 | Recusas | topo/fundo clicado, chanfro clicado, contorno que não fecha, parede na borda da peça, paredes de alturas diferentes, ressalto (normal para fora do vão), vão ≤ 2,5 mm; furo inclinado sem as 2 bocas, com bocas que não se sobrepõem vistas pelo eixo do fio, ou pino (normal para fora do eixo) | `Plan`, `PlanInclined` |
 | Furo inclinado | cilindro ou cone com eixo fora de X, Y e Z (a faixa não serve: a SE não exclui as faces numa boca elíptica). Tampão de superfícies, o jeito do Carlos: `Constructions.SurfaceByBoundaries.Add(1, Edge[])` em cada boca, `CopySurfaces.Add(1, Face[])` da parede, `StitchSurfaces.Add(3, Body[], true)` (tem de dar `IsSolid`), `Model.Unions.Add(1, Body[]{corpo}, 1, Body[]{costura}, 0, 0)`, conferido pelo sumiço da parede; qualquer falha apaga o criado do último ao primeiro. Boca qualquer (círculo ou elipse); disco que sai curvo (aresta da boca não plana: 0,1 mm no bloco do Carlos) com normal em X, Y ou Z vira plano por `ReplaceFaces` na cota de dentro do material. **O fio é vertical** (espessura da placa), não no eixo do furo (Carlos, à mão na Peça1). O eixo do fio é o eixo principal em que as duas bocas são mais achatadas (`MouthAxis`, o das faces onde estão; empate fica com o mais perto do eixo do furo), não o lado mais fino do corpo: o `GetRange` do corpo é folgado e, num bloco 56,9 × 27,8 × 25,4, deu Y e recusou (2026-12-10). Quando as bocas não se sobrepõem vistas por esse eixo, ou quando o Ø digitado não cabe na sobreposição (`FitWire`, chamado antes do `CheckHole`: sobreposição de Ø2,2 recusava um fio Ø2), o fio vai **entre as bocas** (`WireBetween`, pedido do Carlos: furar vertical é mais fácil que inclinado): no meio dos centros, de fora a fora do corpo pela caixa EXATA (`GetExactRange`: a `GetRange` deu a placa de 0–20 como −4,8–24,8 e o furo começou no ar), com o ponto de prova no meio do furo fechado; Ø máximo = Ø do furo; provado numa placa de 10 mm com furo Ø6 a 60° (Ø3 passante). Com sobreposição, o fio fica: no meio da sobreposição das caixas das bocas vistas pelo eixo do fio, de logo abaixo da boca de baixo até 0,5 mm acima da de cima; Ø máximo pelas elipses inscritas nas caixas (`WireFits`, teste conservador pelo canto). Unir só as duas superfícies de limite, sem a cópia da parede, falhou | `PlanInclined`, `CloseInclined`, `FlattenMouths` |
 | Mesmo alojamento | duas faces do mesmo alojamento contam uma vez | `SamePocket` |
-| Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro) | `CloseOne` |
+| Faixa | `Model.Thickens.Add(lado, 1 mm, n, Face[])` nas paredes; lado 2 cresce para dentro do vão, conferido pelas faces internas novas (lado errado apaga e tenta o outro). Face plana da faixa é "de dentro" quando é a parede deslocada da faixa com a mesma normal, "lado errado" com a normal oposta (`ClassifyBandFace`); a caixa encolhida do vão só decide face curva, porque num contorno recortado a faixa de um lóbulo passa dela. As tampas da ponta da faixa (largura ≤ faixa, onde a parede passante encontra o rebaixo cego) não contam (`IsBandCap`). Se a de 1 mm não fecha, apaga e tenta **0,1 mm** (a que o Carlos usou à mão na 14862.201); só então o tampão. Provado na cópia da 14862.201 (36 paredes, rebaixo cego na boca): fechou com 1 mm, 20 faces, 2026-12-14 | `CloseOne`, `InnerFaces` |
 | Fechar | `Body.CreateCollection(1)` + `Faces.Add` das faces internas da faixa → `Model.DeleteFaces.Add`: a SE cura e o vão fecha; o chanfro, fora da faixa, fica. Se não fechar, apaga os dois recursos | `CloseOne`, `IsClosed` |
 | Fundo plano | parede cônica: as tampas da faixa saem normais à parede (cônicas rasas) e sobravam. Excluí-las junto (versão de 2026-12-09) estendia o escareado até o furo do fio; o certo, como o Carlos fez à mão, é `Model.ReplaceFaces.Add(tampa, plano)` com um plano ⟂ ao eixo na cota da boca (de cima ou de baixo), uma tampa por vez, relendo. Tampa que não vira plano: apaga a substituição e avisa | `FlattenCaps`, `TiltedCaps` |
 | Tampão | se a SE recusa a espessura nos dois lados e o alojamento é **um cilindro de boca reta** (2 arestas circulares perpendiculares ao eixo): círculo do Ø do furo no plano da ponta de baixo, `ExtrudedProtrusions.AddFinite` até a de cima; conferido pelo sumiço do cilindro. Caso da guia Ø4,05 de extrator da 15335.203 | `PlugFits`, `Plug` |

@@ -99,7 +99,8 @@ namespace AutoEDM.Mold.PocketClose
             return twin.Id;
         }
 
-        /// <summary>Fecha os alojamentos das faces clicadas e fura a passagem do fio Ø <paramref name="holeDiameterMm"/>.</summary>
+        /// <summary>Fecha os alojamentos das faces clicadas e fura a passagem do fio Ø <paramref name="holeDiameterMm"/>;
+        /// 0 = só fecha, sem furo (Carlos, 2026-12-14: "nesse caso só fechamos o alojamento").</summary>
         public static PocketCloseResult Close(dynamic app, IList<object> seedFaces, double holeDiameterMm)
         {
             var res = new PocketCloseResult();
@@ -111,6 +112,7 @@ namespace AutoEDM.Mold.PocketClose
             res.Failed.AddRange(problems);
             foreach (PocketPlan p in plans)
             {
+                if (holeDiameterMm <= 0) { res.Plans.Add(p); continue; }
                 if (PocketClosePlanner.FitWire(p, holeDiameterMm)) Log.Info($"{Label(p)}: o Ø{holeDiameterMm:0.##} não passa pela sobreposição das bocas — fio entre as bocas.");
                 string bad = PocketClosePlanner.CheckHole(p, holeDiameterMm);
                 if (bad != null) { res.Failed.Add($"{Label(p)}: {bad}"); continue; }
@@ -179,36 +181,72 @@ namespace AutoEDM.Mold.PocketClose
             dynamic doc = app.ActiveDocument;
 
             // As faces lidas no planejamento morrem a cada recurso: replaneja pela parede clicada, reachada pela caixa.
-            PocketPlan p = Replan(doc, planned, out List<object> walls, out string why);
+            PocketPlan p = Replan(doc, planned, out List<object> walls, out List<PocketFace> wallFaces, out string why);
             if (p == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
             Log.Info($"Fechar alojamento {n}: {p.Describe()}.");
-            int ax = p.Axis;
 
-            // (1) Adicionar espessura nas paredes, para dentro do vão.
-            object thicken = null;
-            List<object> inner = null;
-            foreach (int side in new[] { igRight, igLeft })
+            // (1) Adicionar espessura nas paredes, para dentro do vão; (2) excluir as faces internas da faixa: a SE cura e o
+            // vão fecha. Faixa de 1 mm; se não fechar, de novo com 0,1 mm (contorno recortado: as faixas de 1 mm de paredes
+            // vizinhas se encontram — 14862.201, que o Carlos fechou à mão com 0,1 mm em 2026-12-14).
+            object thicken = null, deleteFace = null;
+            bool thickenEver = false, closed = false;
+            double band = PocketClosePlanner.BandMm;
+            foreach (double tryBand in new[] { PocketClosePlanner.BandMm, PocketClosePlanner.ThinBandMm })
             {
-                var typed = walls.Select(w => (SolidEdgeGeometry.Face)w).ToArray();
-                try { thicken = Invoke((object)app.ActiveDocument.Models.Item(1).Thickens, "Add", side, Units.MmToM(PocketClosePlanner.BandMm), typed.Length, typed); }
-                catch (Exception e) { Log.Warn($"  Thickens.Add lado {side}: " + e.GetBaseException().Message); thicken = null; continue; }
-                string st = StatusOf(thicken);
-                inner = InnerFaces(thicken, p, out string measure);
-                Log.Info($"  adicionar espessura lado {side}: {st}; {measure}.");
-                if (st != "igFeatureFailed" && inner != null && inner.Count > 0) break;
-                if (!TryDelete(thicken, "espessura do lado errado"))
+                band = tryBand;
+                if (p.MinSpanMm <= 2 * band + 0.5) continue;
+                List<object> inner = null;
+                thicken = null;
+                foreach (int side in new[] { igRight, igLeft })
                 {
-                    // Feature falhada não sai sozinha: modelar mais por cima dela só esconde o problema.
-                    res.Failed.Add($"{Label(planned)}: a espessura do lado {side} não serviu e a SE não deixou apagá-la — apague-a à mão na árvore e clique de novo.");
+                    var typed = walls.Select(w => (SolidEdgeGeometry.Face)w).ToArray();
+                    try { thicken = Invoke((object)app.ActiveDocument.Models.Item(1).Thickens, "Add", side, Units.MmToM(band), typed.Length, typed); }
+                    catch (Exception e) { Log.Warn($"  Thickens.Add {band:0.##} mm lado {side}: " + e.GetBaseException().Message); thicken = null; continue; }
+                    string st = StatusOf(thicken);
+                    inner = InnerFaces(thicken, p, wallFaces, band, out string measure);
+                    Log.Info($"  adicionar espessura {band:0.##} mm lado {side}: {st}; {measure}.");
+                    if (st != "igFeatureFailed" && inner != null && inner.Count > 0) break;
+                    if (!TryDelete(thicken, "espessura do lado errado"))
+                    {
+                        // Feature falhada não sai sozinha: modelar mais por cima dela só esconde o problema.
+                        res.Failed.Add($"{Label(planned)}: a espessura do lado {side} não serviu e a SE não deixou apagá-la — apague-a à mão na árvore e clique de novo.");
+                        return false;
+                    }
+                    thicken = null;
+                    inner = null;
+                    // as paredes morreram com o recurso: relê
+                    p = Replan(app.ActiveDocument, planned, out walls, out wallFaces, out why);
+                    if (p == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
+                }
+                if (thicken == null) continue;
+                thickenEver = true;
+
+                deleteFace = null;
+                try
+                {
+                    dynamic body = app.ActiveDocument.Models.Item(1).Body;
+                    object coll = (object)body.CreateCollection(seFaceCollection, Type.Missing, Type.Missing);
+                    foreach (object f in inner) ((dynamic)coll).Add(f);
+                    deleteFace = (object)app.ActiveDocument.Models.Item(1).DeleteFaces.Add(coll);
+                }
+                catch (Exception e) { Log.Warn("  DeleteFaces.Add: " + e.GetBaseException().Message); }
+                string dst = StatusOf(deleteFace);
+                string notClosed = "";
+                closed = deleteFace != null && dst != "igFeatureFailed" && IsClosed(app.ActiveDocument, p, band, out notClosed);
+                Log.Info($"  excluir face ({inner.Count} face(s)): {dst}" + (deleteFace == null ? "" : closed ? "; vão fechado" : "; vão NÃO fechou — " + notClosed));
+                if (closed) break;
+                bool gone = TryDelete(deleteFace, "exclusão de faces que não fechou");
+                gone &= TryDelete(thicken, "espessura do alojamento que não fechou");
+                thicken = deleteFace = null;
+                if (!gone)
+                {
+                    res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão e a SE não deixou apagar o que foi criado — apague à mão as features novas na árvore.");
                     return false;
                 }
-                thicken = null;
-                inner = null;
-                // as paredes morreram com o recurso: relê
-                p = Replan(app.ActiveDocument, planned, out walls, out why);
+                p = Replan(app.ActiveDocument, planned, out walls, out wallFaces, out why);
                 if (p == null) { res.Failed.Add($"{Label(planned)}: {why}"); return false; }
             }
-            if (thicken == null)
+            if (!thickenEver)
             {
                 // 15335.203 (2026-12-09): a SE recusou a espessura na guia Ø4,05 do extrator nos dois lados, também com a
                 // peça aberta sozinha e numa cópia (0,5 mm idem); o alívio Ø4,5 logo abaixo aceitou. Na cópia, um tampão
@@ -227,29 +265,12 @@ namespace AutoEDM.Mold.PocketClose
                 Rename(plug, string.Format(pt, "Fechar alojamento {0} (tampão)", n));
                 return DrillWire(app, scope, TopCap(plug, p), p, n, diaMm, res, out done);
             }
-
-            // (2) Excluir as faces internas da faixa: a SE cura e o vão fecha.
-            object deleteFace = null;
-            try
-            {
-                dynamic body = app.ActiveDocument.Models.Item(1).Body;
-                object coll = (object)body.CreateCollection(seFaceCollection, Type.Missing, Type.Missing);
-                foreach (object f in inner) ((dynamic)coll).Add(f);
-                deleteFace = (object)app.ActiveDocument.Models.Item(1).DeleteFaces.Add(coll);
-            }
-            catch (Exception e) { Log.Warn("  DeleteFaces.Add: " + e.GetBaseException().Message); }
-            string dst = StatusOf(deleteFace);
-            bool closed = deleteFace != null && dst != "igFeatureFailed" && IsClosed(app.ActiveDocument, p, out string _);
-            Log.Info($"  excluir face ({inner.Count} face(s)): {dst}" + (deleteFace == null ? "" : closed ? "; vão fechado" : "; vão NÃO fechou"));
             if (!closed)
             {
-                bool gone = TryDelete(deleteFace, "exclusão de faces que não fechou");
-                gone &= TryDelete(thicken, "espessura do alojamento que não fechou");
-                res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão (veja o log)" +
-                               (gone ? "." : " — e a SE não deixou apagar o que foi criado: apague à mão as features novas na árvore."));
+                res.Failed.Add($"{Label(p)}: a exclusão das faces internas não fechou o vão, nem com a faixa de 1 mm nem com a de 0,1 mm (veja o log).");
                 return false;
             }
-            Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.#} mm)", n, PocketClosePlanner.BandMm));
+            Rename(thicken, string.Format(pt, "Fechar alojamento {0} (faixa {1:0.##} mm)", n, band));
             Rename(deleteFace, string.Format(pt, "Fechar alojamento {0}", n));
 
             // (2b) Parede cônica: as tampas da faixa saem normais à parede (cônicas rasas). Excluí-las estendia o escareado
@@ -320,6 +341,7 @@ namespace AutoEDM.Mold.PocketClose
         private static bool DrillWire(dynamic app, SketchScope scope, object capFace, PocketPlan p, int n, double diaMm, PocketCloseResult res, out string done)
         {
             var pt = CultureInfo.GetCultureInfo("pt-BR");
+            if (diaMm <= 0) { done = Label(p) + ": fechado, sem furo do fio (como pedido)"; return true; }
             object hole = WireHole(app.ActiveDocument, scope, capFace, p, diaMm, out string holeWhy);
             if (hole == null)
             {
@@ -338,9 +360,10 @@ namespace AutoEDM.Mold.PocketClose
         }
 
         /// <summary>Replaneja pela parede clicada (reachada pela caixa): as faces vivas e o plano atualizado.</summary>
-        private static PocketPlan Replan(dynamic doc, PocketPlan planned, out List<object> walls, out string why)
+        private static PocketPlan Replan(dynamic doc, PocketPlan planned, out List<object> walls, out List<PocketFace> wallFaces, out string why)
         {
             walls = null;
+            wallFaces = null;
             why = null;
             object body = BodyOf(doc, null);
             var comById = new Dictionary<int, object>();
@@ -353,17 +376,22 @@ namespace AutoEDM.Mold.PocketClose
             PocketPlan p = PocketClosePlanner.Plan(faces, seed.Id, bmin, bmax);
             if (!p.Ok) { why = p.Error; return null; }
             walls = p.WallIds.Select(id => comById[id]).ToList();
+            var ids = new HashSet<int>(p.WallIds);
+            wallFaces = faces.Where(f => ids.Contains(f.Id)).ToList();
             return p;
         }
 
-        /// <summary>As faces da faixa paralelas ao eixo e DENTRO do vão (lado certo); null = lado errado ou ilegível.</summary>
-        private static List<object> InnerFaces(object thicken, PocketPlan p, out string measure)
+        /// <summary>
+        /// As faces internas da faixa (lado do vão); null = lado errado ou ilegível. Face plana: pelo deslocamento da parede
+        /// de origem (<see cref="PocketClosePlanner.ClassifyBandFace"/>); face curva: pela caixa do vão encolhida.
+        /// </summary>
+        private static List<object> InnerFaces(object thicken, PocketPlan p, List<PocketFace> wallFaces, double band, out string measure)
         {
             measure = "faces ilegíveis";
             if (thicken == null) return null;
             int ax = p.Axis, a = (ax + 1) % 3, b = (ax + 2) % 3;
             var inner = new List<object>();
-            int outside = 0;
+            int outside = 0, caps = 0;
             try
             {
                 dynamic faces = ((dynamic)thicken).Faces[igQueryAll];
@@ -373,13 +401,27 @@ namespace AutoEDM.Mold.PocketClose
                     object f = (object)faces.Item(i);
                     PocketFace pf = ReadFace(f, readEdges: false);
                     if (pf == null || !PocketClosePlanner.IsWall(pf, ax)) continue;
-                    // dentro = a caixa da face cabe no vão encolhido da faixa (com folga de 0,1 mm)
-                    double halfA = p.SpanAMm / 2 - PocketClosePlanner.BandMm + 0.1, halfB = p.SpanBMm / 2 - PocketClosePlanner.BandMm + 0.1;
-                    bool inside = pf.MinMm[a] >= p.CenterMm[a] - halfA && pf.MaxMm[a] <= p.CenterMm[a] + halfA &&
-                                  pf.MinMm[b] >= p.CenterMm[b] - halfB && pf.MaxMm[b] <= p.CenterMm[b] + halfB;
-                    if (inside) inner.Add(f); else outside++;
+                    int kind = PocketClosePlanner.ClassifyBandFace(pf, wallFaces ?? new List<PocketFace>(), band);
+                    if (kind == 0 && PocketClosePlanner.IsBandCap(pf, ax, band)) { caps++; continue; }
+                    bool inside;
+                    if (kind != 0) inside = kind > 0;
+                    else
+                    {
+                        // face curva: a caixa da face cabe no vão encolhido da faixa (com folga de até 0,1 mm)
+                        double slack = Math.Min(0.1, band / 2);
+                        double halfA = p.SpanAMm / 2 - band + slack, halfB = p.SpanBMm / 2 - band + slack;
+                        inside = pf.MinMm[a] >= p.CenterMm[a] - halfA && pf.MaxMm[a] <= p.CenterMm[a] + halfA &&
+                                 pf.MinMm[b] >= p.CenterMm[b] - halfB && pf.MaxMm[b] <= p.CenterMm[b] + halfB;
+                    }
+                    if (inside) inner.Add(f);
+                    else
+                    {
+                        outside++;
+                        Log.Info(string.Format(CultureInfo.InvariantCulture, "    faixa fora (ID {0}, {1}): ({2:0.###}; {3:0.###}; {4:0.###}) a ({5:0.###}; {6:0.###}; {7:0.###})",
+                            pf.Id, kind < 0 ? "lado errado" : "pela caixa", pf.MinMm[0], pf.MinMm[1], pf.MinMm[2], pf.MaxMm[0], pf.MaxMm[1], pf.MaxMm[2]));
+                    }
                 }
-                measure = $"{n} face(s), {inner.Count} parede(s) da faixa dentro do vão, {outside} fora";
+                measure = $"{n} face(s), {inner.Count} parede(s) da faixa dentro do vão, {outside} fora" + (caps > 0 ? $", {caps} tampa(s) da ponta" : "");
             }
             catch (Exception e) { measure = "faces da espessura ilegíveis (" + e.GetBaseException().Message + ")"; return null; }
             return outside == 0 && inner.Count > 0 ? inner : null;
@@ -412,15 +454,15 @@ namespace AutoEDM.Mold.PocketClose
         }
 
         /// <summary>Fechou = nenhuma parede (face paralela ao eixo) do corpo dentro do vão encolhido da faixa.</summary>
-        private static bool IsClosed(dynamic doc, PocketPlan p, out string measure)
+        private static bool IsClosed(dynamic doc, PocketPlan p, double band, out string measure)
         {
             measure = "";
             int ax = p.Axis, a = (ax + 1) % 3, b = (ax + 2) % 3;
             List<PocketFace> faces = ReadFaces(BodyOf(doc, null), null, out string why);
             if (faces == null) { measure = why; return true; }   // ilegível: confia no Status
-            double halfA = p.SpanAMm / 2 - PocketClosePlanner.BandMm / 2, halfB = p.SpanBMm / 2 - PocketClosePlanner.BandMm / 2;
+            double halfA = p.SpanAMm / 2 - band / 2, halfB = p.SpanBMm / 2 - band / 2;
             int left = faces.Count(f => PocketClosePlanner.IsWall(f, ax) &&
-                f.MaxMm[ax] > p.AxisMinMm + 0.01 && f.MinMm[ax] < p.AxisMaxMm - 0.01 &&
+                f.MaxMm[ax] > p.CheckMinMm + 0.01 && f.MinMm[ax] < p.CheckMaxMm - 0.01 &&   // com degrau: só o que atravessa
                 f.MinMm[a] > p.CenterMm[a] - halfA && f.MaxMm[a] < p.CenterMm[a] + halfA &&
                 f.MinMm[b] > p.CenterMm[b] - halfB && f.MaxMm[b] < p.CenterMm[b] + halfB);
             measure = $"{left} parede(s) dentro do vão";
