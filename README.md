@@ -16,7 +16,7 @@ AutoEDM é uma biblioteca C# (.NET, x64, STA) que expõe, de forma reaproveitáv
 
 Baixe o ZIP na página de **[releases](https://github.com/CarlosKeese/AutoEDM/releases/latest)** — ou pela [página de downloads da Kenatec](https://kenatec.com/downloads).
 
-**Versão atual: [2026.12.10](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.10)**, com o ZIP direto em [`AutoEDM-2026.12.10.zip`](https://github.com/CarlosKeese/AutoEDM/releases/download/v2026.12.10/AutoEDM-2026.12.10.zip). O que mudou está nas notas da release. O destaque é o **Fechar alojamento**, com cone, furo inclinado e fio vertical.
+**Versão atual: [2026.12.14](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.14)**, com o ZIP direto em [`AutoEDM-2026.12.14.zip`](https://github.com/CarlosKeese/AutoEDM/releases/download/v2026.12.14/AutoEDM-2026.12.14.zip). O que mudou está nas notas da release. O destaque é o **Fechar alojamento**: paredes clicadas numa janela (também em peça importada no ordenado), furo do fio opcional e vão com rebaixo cego na boca.
 
 1. **Feche o Solid Edge.** Com ele aberto os DLLs ficam travados e a instalação não completa.
 2. **Extraia o ZIP numa pasta do usuário** — por exemplo `C:\Users\<você>\AutoEDM`. **Não** extraia em `C:\Arquivos de Programas`: o registro é por usuário e a pasta de programas exige admin.
@@ -515,7 +515,7 @@ Assinatura Authenticode só se algum antivírus corporativo passar a barrar o `R
 
 ## Status e Roadmap
 
-Versão publicada mais recente: [2026.12.10](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.10). Todas as versões estão em [releases](https://github.com/CarlosKeese/AutoEDM/releases).
+Versão publicada mais recente: [2026.12.14](https://github.com/CarlosKeese/AutoEDM/releases/tag/v2026.12.14). Todas as versões estão em [releases](https://github.com/CarlosKeese/AutoEDM/releases).
 
 | Ferramenta | Estado |
 |---|---|
