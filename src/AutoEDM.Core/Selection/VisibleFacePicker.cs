@@ -191,6 +191,44 @@ namespace AutoEDM.Selection
             return res;
         }
 
+        /// <summary>
+        /// O mesmo raio de visão numa PEÇA aberta sozinha (metros, espaço da peça, sem pose): a face do 1º impacto
+        /// entre os corpos de projeto. Nasceu para o "Fechar alojamento" (Carlos, 2026-12-14): em peça IMPORTADA no
+        /// ordenado a Seleção nativa só pega o corpo, nunca a face. <c>HighlightItem</c> é a própria face.
+        /// </summary>
+        public static VisiblePick PickNearestInPart(object partDoc, double[] originM, double[] dirM, bool quiet = false)
+        {
+            var sw = Stopwatch.StartNew();
+            var res = new VisiblePick();
+            int bodies = 0, boxHits = 0, meshed = 0;
+            double bestT = double.NaN;
+            object bestFace = null; OccurrenceInfo none = null;
+            foreach (object body in VisibleScene.BodiesOf(partDoc))
+            {
+                bodies++;
+                if (FaceGeometry.TryGetBodyRangeMm(body, out double[] mn, out double[] mx) &&
+                    !RayMath.HitsBox(originM, dirM, ToM(mn), ToM(mx), pad: 0.0001)) continue;
+                boxHits++;
+                List<object> candidates = FacesByRay(body, originM, dirM, out bool rayOk);
+                if (!rayOk || candidates.Count == 0) candidates = FacesCrossedByBox(body, originM, dirM);
+                Consider(candidates, originM, dirM, null, ref bestT, ref bestFace, ref none, ref meshed);
+            }
+
+            string counts = $"{bodies} corpo(s), {boxHits} no raio, {meshed} face(s) malhada(s)";
+            if (bestFace == null)
+            {
+                res.Summary = $"[vista/peça] nenhum impacto — {counts} ({sw.ElapsedMilliseconds} ms).";
+                if (!quiet) Log.Info(res.Summary);
+                return res;
+            }
+            res.Face = new PickedFace(bestFace, null, null);
+            res.DistanceMm = Units.MToMm(bestT);
+            res.HighlightItem = bestFace;
+            res.Summary = $"[vista/peça] face à vista a {res.DistanceMm:0.000} mm ao longo do raio — {counts} ({sw.ElapsedMilliseconds} ms).";
+            if (!quiet) Log.Info(res.Summary);
+            return res;
+        }
+
         private static void Consider(List<object> faces, double[] o, double[] d, OccurrenceInfo occ,
             ref double bestT, ref object bestFace, ref OccurrenceInfo bestOcc, ref int meshed)
         {
@@ -348,7 +386,7 @@ namespace AutoEDM.Selection
             $"{NoPose} sem pose, {NoBox} corpo(s) sem caixa, {Parts.Count} peça(s) na cena";
 
         /// <summary>Corpos de projeto da peça (<c>Models.Item(i).Body</c>).</summary>
-        private static IEnumerable<object> BodiesOf(object partDoc)
+        internal static IEnumerable<object> BodiesOf(object partDoc)
         {
             var list = new List<object>();
             try

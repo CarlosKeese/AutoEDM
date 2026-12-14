@@ -849,40 +849,27 @@ namespace AutoEDM.AddIn
         /// <summary>
         /// Botão "Fechar alojamento" do grupo Desenho (Carlos, 2026-12-09): na peça de processo ORDENADA, cada
         /// alojamento passante de que uma parede foi selecionada é fechado mantendo o chanfro (espessura de 1 mm +
-        /// excluir faces) e ganha o furo de passagem do fio com o Ø digitado. Casca fina sobre
-        /// <see cref="AutoEDM.Mold.PocketClose.PocketCloseModeler"/>.
+        /// excluir faces) e ganha o furo de passagem do fio com o Ø digitado. As paredes são clicadas DEPOIS do
+        /// botão, numa janela modeless (Carlos, 2026-12-14: em peça importada no ordenado a Seleção nativa só pega o
+        /// corpo). Casca fina: a janela chama <see cref="AutoEDM.Mold.PocketClose.PocketCloseModeler"/>.
         /// </summary>
+        private static PocketCloseForm _pocketForm;
+
         private void FecharAlojamento()
         {
-            const string title = "AutoEDM — Fechar alojamento";
-            Run(CmdFecharAlojamento, (connector, doc, p) =>
+            if (!AllowedHere(CmdFecharAlojamento, explain: true)) return;
+            dynamic app = AddInSession.App;
+            if (app == null) { MessageBox.Show("Add-in não inicializado.", "AutoEDM"); return; }
+            try
             {
-                dynamic app = AddInSession.App;
-                var faces = new System.Collections.Generic.List<object>();
-                foreach (AutoEDM.Selection.PickedFace f in ElectrodeBuilder.ReadSelectedFaces((object)doc, out int _)) faces.Add(f.Face);
-                if (faces.Count == 0)
-                {
-                    MessageBox.Show("Selecione UMA parede de cada alojamento passante a fechar (a face lateral do encaixe, " +
-                                    "não o chanfro nem o topo) e clique de novo.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                var plans = AutoEDM.Mold.PocketClose.PocketCloseModeler.PlanSelected((object)doc, faces,
-                    out System.Collections.Generic.List<string> problems);
-                if (plans.Count == 0)
-                {
-                    MessageBox.Show("Nenhum alojamento a fechar:" + Environment.NewLine + "  " +
-                                    string.Join(Environment.NewLine + "  ", problems), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                double? dia = WireHoleDialog.Ask(plans.Count);
-                if (dia == null) return;
-
-                var r = AutoEDM.Mold.PocketClose.PocketCloseModeler.Close((object)app, faces, dia.Value);
-                MessageBox.Show(r.Summary(), title, MessageBoxButtons.OK,
-                    r.Failed.Count > 0 || r.Warnings.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
-            });
+                if (_pocketForm != null && !_pocketForm.IsDisposed) { _pocketForm.BringToFront(); _pocketForm.Activate(); return; }
+                if (_pickForm != null && !_pickForm.IsDisposed) _pickForm.Close();   // uma janela com o mouse da SE por vez
+                Log.Info("===== FECHAR ALOJAMENTO — janela aberta =====");
+                _pocketForm = new PocketCloseForm((object)app);
+                _pocketForm.FormClosed += (s, e) => { _pocketForm = null; Log.Info("===== FIM (FECHAR ALOJAMENTO) ====="); };
+                _pocketForm.Show();
+            }
+            catch (Exception ex) { Fail("abrir o fechar alojamento", ex); }
         }
 
         /// <summary>

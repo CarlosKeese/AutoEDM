@@ -338,6 +338,106 @@ namespace AutoEDM.Core.Tests
             Assert.Equal(new double[] { 0, 20, 0 }, p.CenterMm);
         }
 
+        /// <summary>
+        /// Postiço alto da 14862.201 (Carlos, 2026-12-14): o corpo é mais fino em Z, mas o vão atravessa em X, o lado
+        /// mais comprido. Pela espessura, a parede de normal Z era "topo ou fundo" e a de normal Y "abre para fora".
+        /// </summary>
+        [Fact]
+        public void Vao_pelo_lado_comprido_de_peca_que_nao_e_placa()
+        {
+            double[] bodyMin = { -43.75, -15, -10 }, bodyMax = { 0, 15, 10 };
+            var faces = new List<PocketFace>
+            {
+                Wall(1, new double[] { 0, -1, 0 }, new double[] { -43.75, 5, -4 }, new double[] { 0, 5, 4 }, 101, 102),   // Y = +5
+                Wall(2, new double[] { 0, 0, -1 }, new double[] { -43.75, -5, 4 }, new double[] { 0, 5, 4 }, 102, 103),   // Z = +4
+                Wall(3, new double[] { 0, 1, 0 }, new double[] { -43.75, -5, -4 }, new double[] { 0, -5, 4 }, 103, 104),  // Y = -5
+                Wall(4, new double[] { 0, 0, 1 }, new double[] { -43.75, -5, -4 }, new double[] { 0, 5, -4 }, 104, 101),  // Z = -4
+                new PocketFace { Id = 5, Normal = new double[] { -1, 0, 0 }, MinMm = new double[] { -43.75, -15, -10 }, MaxMm = new double[] { -43.75, 15, 10 } },  // topo
+            };
+            Assert.Equal(2, PocketClosePlanner.ThinAxis(bodyMin, bodyMax));
+            foreach (int seed in new[] { 1, 2 })
+            {
+                PocketPlan p = PocketClosePlanner.Plan(faces, seed, bodyMin, bodyMax);
+                Assert.True(p.Ok, p.Error);
+                Assert.Equal(0, p.Axis);
+                Assert.Equal(new[] { 1, 2, 3, 4 }, p.WallIds.OrderBy(i => i).ToArray());
+                Assert.Equal(43.75, p.DepthMm, 6);
+            }
+            Assert.False(PocketClosePlanner.Plan(faces, 5, bodyMin, bodyMax).Ok);   // o topo continua recusado
+        }
+
+        /// <summary>
+        /// Vão passante X ±5 com rebaixo cego X ±8 na boca (Z 15 a 20), como a 14862.201 (Carlos, 2026-12-14): as paredes
+        /// em Y = ±10 vão de ponta a ponta; as de X = ±8 param no piso em Z 15, que aponta para a boca (+Z).
+        /// </summary>
+        private static List<PocketFace> SteppedPocket() => new List<PocketFace>
+        {
+            Wall(1, new double[] { -1, 0, 0 }, new double[] { 5, -10, 0 }, new double[] { 5, 10, 15 }, 11, 12, 31, 41),
+            Wall(2, new double[] { 1, 0, 0 }, new double[] { -5, -10, 0 }, new double[] { -5, 10, 15 }, 13, 14, 32, 42),
+            Wall(3, new double[] { -1, 0, 0 }, new double[] { 8, -10, 15 }, new double[] { 8, 10, 20 }, 21, 22, 33, 43),
+            Wall(4, new double[] { 1, 0, 0 }, new double[] { -8, -10, 15 }, new double[] { -8, 10, 20 }, 23, 24, 34, 44),
+            Wall(5, new double[] { 0, -1, 0 }, new double[] { -8, 10, 0 }, new double[] { 8, 10, 20 }, 11, 13, 21, 23, 51, 52, 45, 46),
+            Wall(6, new double[] { 0, 1, 0 }, new double[] { -8, -10, 0 }, new double[] { 8, -10, 20 }, 12, 14, 22, 24, 53, 54, 47, 48),
+            new PocketFace { Id = 7, Normal = new double[] { 0, 0, 1 }, MinMm = new double[] { 5, -10, 15 }, MaxMm = new double[] { 8, 10, 15 }, EdgeIds = new[] { 31, 33, 51, 53 } },
+            new PocketFace { Id = 8, Normal = new double[] { 0, 0, 1 }, MinMm = new double[] { -8, -10, 15 }, MaxMm = new double[] { -5, 10, 15 }, EdgeIds = new[] { 32, 34, 52, 54 } },
+        };
+
+        [Fact]
+        public void Vao_passante_com_rebaixo_cego_na_boca_fecha_so_o_que_atravessa()
+        {
+            foreach (int seed in new[] { 1, 3, 5 })   // parede do vão, do rebaixo e a de ponta a ponta
+            {
+                PocketPlan p = PocketClosePlanner.Plan(SteppedPocket(), seed, BodyMin, BodyMax);
+                Assert.True(p.Ok, p.Error);
+                Assert.Equal(2, p.Axis);
+                Assert.Equal(new[] { 1, 2, 5, 6 }, p.WallIds.OrderBy(i => i).ToArray());   // o rebaixo (3, 4) fica
+                Assert.True(p.Stepped);
+                Assert.Equal(15, p.StepMm, 6);
+                Assert.Equal(0, p.CheckMinMm, 6);    // a conferência do fechamento olha só do piso ao fim
+                Assert.Equal(15, p.CheckMaxMm, 6);
+                Assert.Contains("rebaixo", p.Describe());
+            }
+        }
+
+        [Fact]
+        public void Degrau_sem_piso_ou_com_pisos_para_os_dois_lados_e_recusado()
+        {
+            List<PocketFace> semPiso = SteppedPocket().Where(f => f.Id <= 6).ToList();
+            Assert.Contains("mesma altura", PocketClosePlanner.Plan(semPiso, 1, BodyMin, BodyMax).Error);
+
+            List<PocketFace> doisLados = SteppedPocket();
+            doisLados.First(f => f.Id == 8).Normal = new double[] { 0, 0, -1 };
+            Assert.Contains("dois lados", PocketClosePlanner.Plan(doisLados, 1, BodyMin, BodyMax).Error);
+        }
+
+        [Fact]
+        public void Face_da_faixa_e_reconhecida_pelo_deslocamento_da_parede()
+        {
+            List<PocketFace> walls = RectPocket().Where(f => f.Id <= 4).ToList();   // parede X = +10, normal -X
+            // lado do vão: 0,1 mm para dentro (X = 9,9), mesma normal — mesmo fora da caixa do vão nas pontas
+            var inner = new PocketFace { Id = 90, Normal = new double[] { -1, 0, 0 }, MinMm = new double[] { 9.9, -16, 0 }, MaxMm = new double[] { 9.9, 16, 20 } };
+            Assert.Equal(1, PocketClosePlanner.ClassifyBandFace(inner, walls, 0.1));
+            // lado errado: dentro do material (X = 10,1), normal oposta
+            var wrong = new PocketFace { Id = 91, Normal = new double[] { 1, 0, 0 }, MinMm = new double[] { 10.1, -15, 0 }, MaxMm = new double[] { 10.1, 15, 20 } };
+            Assert.Equal(-1, PocketClosePlanner.ClassifyBandFace(wrong, walls, 0.1));
+            // com a faixa de 1 mm a mesma face não bate com parede nenhuma
+            Assert.Equal(0, PocketClosePlanner.ClassifyBandFace(inner, walls, 1.0));
+            // face curva: não decide
+            Assert.Equal(0, PocketClosePlanner.ClassifyBandFace(new PocketFace { Normal = new double[] { -1, 0, 0 }, MinMm = new double[3], MaxMm = new double[3], AxisDir = new double[] { 0, 0, 1 } }, walls, 0.1));
+        }
+
+        [Fact]
+        public void Tampa_da_ponta_da_faixa_nao_decide_o_lado()
+        {
+            // 14862.201: tampa de 0,1 mm onde a parede passante encontra o rebaixo (eixo X, normal Y)
+            var cap = new PocketFace { Id = 92, Normal = new double[] { 0, -1, 0 }, MinMm = new double[] { -43.75, -7.411, 3.723 }, MaxMm = new double[] { -36, -7.411, 3.823 } };
+            Assert.True(PocketClosePlanner.IsBandCap(cap, 0, 0.1));
+            Assert.True(PocketClosePlanner.IsBandCap(cap, 0, 1.0));
+            // parede de verdade, mais larga que a faixa
+            var wall = new PocketFace { Id = 93, Normal = new double[] { 0, -1, 0 }, MinMm = new double[] { -43.75, -7.411, 2.823 }, MaxMm = new double[] { -36, -7.411, 3.823 } };
+            Assert.False(PocketClosePlanner.IsBandCap(wall, 0, 0.1));
+        }
+
         [Fact]
         public void Furo_do_fio_tem_de_caber_no_vao()
         {

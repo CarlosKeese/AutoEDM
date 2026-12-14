@@ -93,7 +93,7 @@
               imageId="23" showLabel="true" />
       <button id="40" size="large" label="Fechar alojamento"
               screentip="Fecha alojamentos passantes mantendo o chanfro e fura a passagem do fio (WEDM)"
-              supertip="PEÇA em ORDENADO. Selecione UMA parede de cada alojamento passante (encaixe de postiço, extrator) e clique: pede o Ø do furo do fio. Cada alojamento recebe espessura de 1 mm nas paredes, as faces internas são excluídas (o vão fecha e o chanfro fica) e um furo passante com o Ø digitado no centro. Não salva."
+              supertip="PEÇA em ORDENADO. Abre uma janela e você clica, no modelo, UMA parede de cada alojamento passante (encaixe de postiço, extrator); funciona também em peça importada, em que a seleção normal só pega o corpo. Digite o Ø do furo do fio e clique em Fechar alojamentos. Cada alojamento recebe espessura de 1 mm nas paredes, as faces internas são excluídas (o vão fecha e o chanfro fica) e um furo passante com o Ø digitado no centro. Não salva."
               imageId="34" showLabel="true" />
       <button id="36" size="large" label="DXF de corte"
               screentip="DXF de corte da chapa para fresadora CNC, laser, plasma ou oxicorte (plana ou dobrada, pela planificada)"

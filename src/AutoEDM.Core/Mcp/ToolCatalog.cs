@@ -681,7 +681,7 @@ namespace AutoEDM.Mcp
                 InputSchemaJson =
                     "{\"type\":\"object\",\"properties\":{" +
                     "\"apenasPlanejar\":{\"type\":\"boolean\",\"description\":\"Padrão true: só lista.\"}," +
-                    "\"diametroMm\":{\"type\":\"number\",\"description\":\"Ø do furo do fio; exigido para fechar.\"}}," +
+                    "\"diametroMm\":{\"type\":\"number\",\"description\":\"Ø do furo do fio; exigido para fechar. 0 = só fecha, sem furo.\"}}," +
                     "\"additionalProperties\":false}",
                 Description =
                     "Botão 'Fechar alojamento'. PEÇA em ORDENADO com UMA parede de cada alojamento passante selecionada: " +
