@@ -1700,22 +1700,16 @@ namespace AutoEDM.Electrode
             var result = new List<SawCutListItem>();
             var ctx = new AssemblyContext(asmDoc);
 
-            List<OccurrenceInfo> selected = CollectSelectedOccurrences(asmDoc, out int skipped, "Lista de corte");
+            List<OccurrenceInfo> selected = CollectSelectedOccurrences(asmDoc, out int skipped, "Lista de corte", nestedPart: true);
             if (skipped > 0)
                 Log.Info($"Lista de corte: {skipped} item(ns) da seleção ignorado(s) (não são ocorrências).");
             if (selected.Count == 0) return result;
 
             // Posições = ocorrências do MESMO arquivo na montagem inteira, não só as selecionadas
             // (moldes multi-cavidade usam o mesmo .par em várias posições — mesma regra do
-            // "Duplicar eletrodo").
-            var positions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var occ in ctx.GetOccurrences())
-            {
-                string occPath = TryFullName((object)occ.OccurrenceDocument);
-                if (occPath == null) continue;
-                positions.TryGetValue(occPath, out int n);
-                positions[occPath] = n + 1;
-            }
+            // "Duplicar eletrodo"), DESCENDO nas submontagens: o eletrodo pode estar dentro de
+            // uma .asm repetida (2× "Eletrodo submarino.asm" = 2 posições do D12).
+            var positions = CountPartPositions(ctx.GetOccurrences());
 
             var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var occ in selected)
@@ -1747,7 +1741,8 @@ namespace AutoEDM.Electrode
                     item.SizeXmm = sx;
                     item.SizeYmm = sy;
                     item.SizeZmm = sz;
-                    item.Cut = SawCutPlanner.Identify(sx, sy, sz, item.Material, BlankCatalog, allowanceMm);
+                    item.RoundFootprint = HasRoundFootprint(partDoc, sx, sy);
+                    item.Cut = SawCutPlanner.Identify(sx, sy, sz, item.Material, BlankCatalog, allowanceMm, item.RoundFootprint);
                 }
                 else
                 {
@@ -1755,7 +1750,7 @@ namespace AutoEDM.Electrode
                 }
 
                 Log.Info($"Lista de corte: '{item.FileName}' posições={item.Positions} " +
-                         $"caixa={item.SizeXmm:0.00}×{item.SizeYmm:0.00}×{item.SizeZmm:0.00} mm material={item.Material ?? "—"} → " +
+                         $"caixa={item.SizeXmm:0.00}×{item.SizeYmm:0.00}×{item.SizeZmm:0.00} mm{(item.RoundFootprint ? " (redonda)" : "")} material={item.Material ?? "—"} → " +
                          $"{item.Cut.Blank?.Describe() ?? "perfil não identificado"} {item.Cut.Orientation} " +
                          $"corte={(item.Cut.CutMm.HasValue ? item.Cut.CutMm.Value.ToString("0", CultureInfo.InvariantCulture) : "—")}" +
                          $"{(item.Cut.Note != null ? " (" + item.Cut.Note + ")" : "")}");
@@ -1764,6 +1759,94 @@ namespace AutoEDM.Electrode
 
             Log.Info($"Lista de corte: {result.Count} arquivo(s) listado(s).");
             return result;
+        }
+
+        /// <summary>Quantas vezes cada arquivo aparece na montagem, contando dentro das submontagens
+        /// (multiplicado pelas cópias delas). Cada submontagem é lida uma vez só (cache por caminho).</summary>
+        private static Dictionary<string, int> CountPartPositions(IEnumerable<OccurrenceInfo> topLevel)
+        {
+            var total = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var subCache = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+            var docs = new List<object>();
+            foreach (var occ in topLevel) docs.Add((object)occ.OccurrenceDocument);
+            foreach (var kv in CountDocs(docs, subCache, 0))
+                total[kv.Key] = kv.Value;
+            return total;
+        }
+
+        private static Dictionary<string, int> CountDocs(IEnumerable<object> docs, Dictionary<string, Dictionary<string, int>> subCache, int depth)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (object d in docs)
+            {
+                string path = TryFullName(d);
+                if (path == null) continue;
+                Add(counts, path, 1);
+                if (depth >= 10 || !path.EndsWith(".asm", StringComparison.OrdinalIgnoreCase)) continue;
+
+                if (!subCache.TryGetValue(path, out var sub))
+                {
+                    subCache[path] = new Dictionary<string, int>(); // trava contra referência circular
+                    var children = new List<object>();
+                    try
+                    {
+                        dynamic occs = ((dynamic)d).Occurrences;
+                        int n = (int)occs.Count;
+                        for (int i = 1; i <= n; i++)
+                        {
+                            try { children.Add((object)occs.Item(i).OccurrenceDocument); }
+                            catch { /* ocorrência sem documento (suprimida/ausente): não conta */ }
+                        }
+                    }
+                    catch (Exception ex) { Log.Info($"Lista de corte: ocorrências de '{System.IO.Path.GetFileName(path)}' não lidas — {ex.GetBaseException().Message}"); }
+                    sub = CountDocs(children, subCache, depth + 1);
+                    subCache[path] = sub;
+                }
+                foreach (var kv in sub) Add(counts, kv.Key, kv.Value);
+            }
+            return counts;
+
+            void Add(Dictionary<string, int> c, string k, int v) { c.TryGetValue(k, out int o); c[k] = o + v; }
+        }
+
+        /// <summary>
+        /// A peça é um cilindro de eixo Z cuja pegada é a caixa XY (eletrodo redondo, Ø12 × 60)?
+        /// Caixa quadrada em XY + face cilíndrica (<c>Faces(igQueryCylinder = 10)</c>) de eixo Z e
+        /// Ø = lado da caixa. <c>Cylinder.Radius</c> é propriedade (sem [out]); o eixo vem de
+        /// <c>GetAxisVector</c> com o array [in,out] já alocado (conferido no D12 em 2026-12-15).
+        /// </summary>
+        private static bool HasRoundFootprint(object partDoc, double sizeXmm, double sizeYmm)
+        {
+            const double tol = 0.05; // mm
+            if (Math.Abs(sizeXmm - sizeYmm) > tol) return false;
+            try
+            {
+                dynamic models = ((dynamic)partDoc).Models;
+                int nm = (int)models.Count;
+                for (int m = 1; m <= nm; m++)
+                {
+                    dynamic faces;
+                    int nf;
+                    try { faces = models.Item(m).Body.Faces(10); nf = (int)faces.Count; }
+                    catch { continue; }
+                    for (int i = 1; i <= nf; i++)
+                    {
+                        try
+                        {
+                            dynamic cyl = faces.Item(i).Geometry;
+                            double diameterMm = Units.MToMm((double)cyl.Radius) * 2.0;
+                            if (Math.Abs(diameterMm - sizeXmm) > tol) continue;
+                            double[] axis = new double[3];
+                            cyl.GetAxisVector(ref axis);
+                            if (axis != null && axis.Length >= 3 && Math.Abs(Math.Abs(axis[2]) - 1.0) < 1e-3)
+                                return true;
+                        }
+                        catch { /* face sem geometria legível: tenta a próxima */ }
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Info("Lista de corte: faces cilíndricas não lidas — " + ex.GetBaseException().Message); }
+            return false;
         }
 
         private static string TryFullName(object doc)
@@ -1832,8 +1915,13 @@ namespace AutoEDM.Electrode
             if (partDoc == null) return null;
             try
             {
-                dynamic props = ((dynamic)partDoc).Properties;
-                string s = (string)props.Item("MechanicalModeling").Item("Material").Value;
+                // NUNCA Properties.Item("nome") direto: peça sem o conjunto (ex.: eletrodo redondo,
+                // 2026-12-15) desreferencia nulo no FWKAUTO.DLL e, DENTRO do Edge.exe, a
+                // AccessViolationException não é capturável — o SE fechava. SafeItem percorre 1..Count.
+                object props = ((dynamic)partDoc).Properties;
+                object set = AutoEDM.Mcp.ComPath.SafeItem(props, new object[] { "MechanicalModeling" });
+                object prop = AutoEDM.Mcp.ComPath.SafeItem(set, new object[] { "Material" });
+                string s = (string)((dynamic)prop).Value;
                 return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
             }
             catch (Exception ex)
@@ -1980,7 +2068,12 @@ namespace AutoEDM.Electrode
         /// <see cref="ReadSelectedFaces"/>. <paramref name="logTag"/> identifica o comando
         /// chamador nas linhas de log (ex.: "Duplicar eletrodo", "Coordenadas") — a mesma
         /// leitura da SelectSet serve a mais de um botão.</summary>
-        private static List<OccurrenceInfo> CollectSelectedOccurrences(dynamic doc, out int skipped, string logTag = "Duplicar eletrodo")
+        /// <param name="nestedPart">true = peça escolhida DENTRO de uma submontagem (a SelectSet traz
+        /// um <c>Reference</c>) vale como a própria peça (<c>Reference.Object</c>), não como a
+        /// submontagem do 1º nível (<c>ImmediateParent</c>). Só para quem quer o ARQUIVO da peça
+        /// (Lista de corte, 2026-12-15: "Eletrodo Submarino D12.par" dentro de "Eletrodo submarino.asm");
+        /// quem usa a posição da ocorrência na montagem (Coordenadas, Duplicar) fica no 1º nível.</param>
+        private static List<OccurrenceInfo> CollectSelectedOccurrences(dynamic doc, out int skipped, string logTag = "Duplicar eletrodo", bool nestedPart = false)
         {
             var result = new List<OccurrenceInfo>();
             skipped = 0;
@@ -2006,6 +2099,17 @@ namespace AutoEDM.Electrode
                 // não um erro; loga só se a tentativa de desembrulhar também falhar, abaixo).
                 object occDoc = TryGetComPropertyQuiet(candidate, "OccurrenceDocument");
                 string name = occDoc != null ? TryGetComPropertyQuiet(candidate, "Name") as string : null;
+                if (occDoc == null && nestedPart)
+                {
+                    object inner = TryGetComPropertyQuiet(item, "Object");
+                    object innerDoc = inner != null ? TryGetComPropertyQuiet(inner, "OccurrenceDocument") : null;
+                    if (innerDoc != null)
+                    {
+                        candidate = inner;
+                        occDoc = innerDoc;
+                        name = TryGetComPropertyQuiet(inner, "Name") as string;
+                    }
+                }
                 if (occDoc == null)
                 {
                     // Mesmo embrulho achado na seleção de face de ocorrência (2026-07-21/22, ver

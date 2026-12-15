@@ -216,7 +216,7 @@ namespace AutoEDM.AddIn.UI
             else if (!it.SizeKnown)
                 it.Cut = new SawCut { Blank = blank, Note = "medidas da peça não lidas — sem medida de corte" };
             else
-                it.Cut = SawCutPlanner.ForBlank(blank, it.SizeXmm, it.SizeYmm, it.SizeZmm);
+                it.Cut = SawCutPlanner.ForBlank(blank, it.SizeXmm, it.SizeYmm, it.SizeZmm, roundFootprint: it.RoundFootprint);
 
             _filling = true;
             try { FillRow(row); }

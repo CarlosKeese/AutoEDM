@@ -697,6 +697,10 @@ Lista os eletrodos selecionados com posição, GAP e Ra gravados, e a **área da
 
 Uma linha por **arquivo** de eletrodo: quantas posições ocupa na montagem, o perfil de cobre identificado pelas medidas, a orientação e a medida de corte na serra.
 
+Peça escolhida **dentro de uma submontagem** (ex.: `Eletrodo Submarino D12.par` dentro de `Eletrodo submarino.asm`) entra como a própria peça, e as posições contam todas as cópias da submontagem. O material é lido com o laço `1..Count` em `doc.Properties`: pedir pelo nome um conjunto que a peça não tem fechava o SE.
+
+**Peça redonda:** caixa quadrada em XY + face cilíndrica de eixo Z com Ø = lado da caixa ⇒ a pegada é o círculo, e a peça cabe na barra redonda de Ø ≥ o dela (Ø12 → RED 12,7 em pé). Sem essa leitura, a diagonal da caixa (16,97 mm para 12 × 12) não cabia em redondo e saía retangular.
+
 | Regra | Valor |
 |---|---|
 | **Sobremetal de serra** | **+5,0 mm** |

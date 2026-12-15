@@ -91,10 +91,12 @@ namespace AutoEDM.Electrode
         /// <summary>
         /// Acha a barra pelas medidas da peça (mm, caixa envolvente no sistema da peça) e calcula o
         /// corte. <paramref name="partMaterial"/> (ex.: "CuW80") tem prioridade sobre o tamanho;
-        /// null = cobre padrão.
+        /// null = cobre padrão. <paramref name="roundFootprint"/> = a pegada XY é um CÍRCULO de Ø igual
+        /// ao lado da caixa (peça cilíndrica de eixo Z, achada na geometria): cabe na barra redonda
+        /// de Ø ≥ o da peça, e não só pela diagonal da caixa (Ø12 na RED 12,7, Carlos, 2026-12-15).
         /// </summary>
         public static SawCut Identify(double sizeXmm, double sizeYmm, double sizeZmm, string partMaterial,
-            IEnumerable<BlankSpec> catalog, double allowanceMm = DefaultAllowanceMm)
+            IEnumerable<BlankSpec> catalog, double allowanceMm = DefaultAllowanceMm, bool roundFootprint = false)
         {
             double longXY = Math.Max(sizeXmm, sizeYmm);
             double shortXY = Math.Min(sizeXmm, sizeYmm);
@@ -104,9 +106,9 @@ namespace AutoEDM.Electrode
             {
                 // Em pé tem preferência POR BARRA: se a seção já comporta a pegada, deitar a mesma
                 // barra só gastaria mais (o corte sairia do Z para o lado da pegada).
-                if (SectionHolds(b, longXY, shortXY))
+                if (SectionHolds(b, longXY, shortXY, roundFootprint))
                 {
-                    options.Add(BuildStanding(b, sizeZmm, allowanceMm, longXY, shortXY));
+                    options.Add(BuildStanding(b, sizeZmm, allowanceMm, longXY, shortXY, roundFootprint));
                     continue;
                 }
                 double inPlane, vertical;
@@ -152,15 +154,15 @@ namespace AutoEDM.Electrode
         /// Barra que não dá a altura + faceamento vira AVISO, não silêncio.
         /// </summary>
         public static SawCut ForBlank(BlankSpec blank, double sizeXmm, double sizeYmm, double sizeZmm,
-            double allowanceMm = DefaultAllowanceMm)
+            double allowanceMm = DefaultAllowanceMm, bool roundFootprint = false)
         {
             if (blank == null) throw new ArgumentNullException(nameof(blank));
             double longXY = Math.Max(sizeXmm, sizeYmm);
             double shortXY = Math.Min(sizeXmm, sizeYmm);
             double t = MatchToleranceMm;
 
-            if (SectionHolds(blank, longXY, shortXY))
-                return BuildStanding(blank, sizeZmm, allowanceMm, longXY, shortXY);
+            if (SectionHolds(blank, longXY, shortXY, roundFootprint))
+                return BuildStanding(blank, sizeZmm, allowanceMm, longXY, shortXY, roundFootprint);
 
             if (blank.Shape != BlankShape.Round)
             {
@@ -198,7 +200,7 @@ namespace AutoEDM.Electrode
 
         /// <summary>Em pé: a seção comporta a pegada e o corte dá a altura.</summary>
         private static SawCut BuildStanding(BlankSpec blank, double sizeZmm, double allowanceMm,
-            double longXY, double shortXY)
+            double longXY, double shortXY, bool roundFootprint = false)
         {
             SawCut cut = NewCut(blank, false, sizeZmm, allowanceMm);
             double hi, lo;
@@ -206,7 +208,9 @@ namespace AutoEDM.Electrode
             if (blank.Shape == BlankShape.Round)
             {
                 if (hi - longXY > MatchToleranceMm)
-                    cut.Fit = $"barra Ø{hi:0.#} p/ pegada de {longXY:0.0} × {shortXY:0.0} mm";
+                    cut.Fit = roundFootprint
+                        ? $"barra Ø{hi:0.#} p/ peça Ø{longXY:0.0} mm"
+                        : $"barra Ø{hi:0.#} p/ pegada de {longXY:0.0} × {shortXY:0.0} mm";
             }
             else if (hi - longXY > MatchToleranceMm || lo - shortXY > MatchToleranceMm)
             {
@@ -254,13 +258,15 @@ namespace AutoEDM.Electrode
         /// <summary>
         /// A seção COMPORTA a pegada (em pé)? Material do tamanho da peça pode (a folga é ruído de
         /// modelo), menor não pode. Redondo: ou a caixa É o cilindro (Ø × Ø, o eletrodo é a própria
-        /// barra), ou a pegada cabe no círculo pela DIAGONAL.
+        /// barra), ou a pegada cabe no círculo pela DIAGONAL. Peça cilíndrica (<paramref name="roundFootprint"/>):
+        /// basta o Ø dela não passar do da barra.
         /// </summary>
-        private static bool SectionHolds(BlankSpec b, double longXY, double shortXY)
+        private static bool SectionHolds(BlankSpec b, double longXY, double shortXY, bool roundFootprint = false)
         {
             double t = MatchToleranceMm;
             if (b.Shape == BlankShape.Round)
             {
+                if (roundFootprint) return longXY <= b.DimA + t;
                 bool isTheCylinder = Math.Abs(longXY - b.DimA) <= t && Math.Abs(shortXY - b.DimA) <= t;
                 return isTheCylinder || Math.Sqrt(longXY * longXY + shortXY * shortXY) <= b.DimA + t;
             }
