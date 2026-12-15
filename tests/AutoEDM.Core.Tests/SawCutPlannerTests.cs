@@ -45,6 +45,22 @@ namespace AutoEDM.Core.Tests
         }
 
         [Fact]
+        public void RoundPart_SmallerThanBar_GoesToRoundBar_NotRectangular()
+        {
+            // Eletrodo submarino Ø12 × 60 (Carlos, 2026-12-15): sem saber que é cilindro, a diagonal
+            // da caixa 12 × 12 (16,97) não cabia em redondo e saía RET 25,4 × 12,7.
+            Assert.Equal("8842", SawCutPlanner.Identify(12, 12, 60, null, _catalog).Blank.Code);
+
+            SawCut cut = SawCutPlanner.Identify(12, 12, 60, null, _catalog, roundFootprint: true);
+            Assert.Equal("8836", cut.Blank.Code); // RED 12,7 cobre
+            Assert.False(cut.LaidDown);
+            Assert.Equal(65, cut.CutMm);
+            Assert.Contains("Ø12.0", cut.Fit.Replace(',', '.'));
+
+            Assert.Equal("12344", SawCutPlanner.Identify(12, 12, 60, "CuW80", _catalog, roundFootprint: true).Blank.Code);
+        }
+
+        [Fact]
         public void LaidDown_CutIsTheLongFootprintSide_AndBeatsAStandingBarThatWastesMore()
         {
             // QUAD 19 deitado cortado a 24: pegada 24 × 19 e altura 19 p/ a peça de 18 (1 mm p/ facear).

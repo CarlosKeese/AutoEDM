@@ -27,6 +27,10 @@ namespace AutoEDM.Electrode
         public double SizeYmm { get; set; }
         public double SizeZmm { get; set; }
 
+        /// <summary>Peça cilíndrica de eixo Z com Ø = lado da pegada (face cilíndrica achada no corpo):
+        /// cabe na barra redonda de Ø ≥ o dela.</summary>
+        public bool RoundFootprint { get; set; }
+
         /// <summary>Material gravado na peça (ex.: "Cobre", "CuW80"). Null = não lido.</summary>
         public string Material { get; set; }
 
