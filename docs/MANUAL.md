@@ -522,7 +522,7 @@ A fonte canônica é dupla: `Ribbon.xml` define id, rótulo e grupo; a tabela `S
 
 | id | Rótulo | Grupo | Documento | Ambiente |
 |---|---|---|---|---|
-| 39 | Novo plano EDM | Eletrodos | peça (salva), ou montagem com a peça selecionada | qualquer |
+| 39 | Novo plano EDM (atalho do 32 com EDM marcado) | Eletrodos | peça (salva), ou montagem com a peça selecionada | qualquer |
 | 3 | Analisar (Z) | Eletrodos | montagem | qualquer |
 | 1 | Criar eletrodos | Eletrodos | montagem | qualquer |
 | 10 | Criar eletrodo (manual) | Eletrodos | montagem | qualquer |
@@ -972,24 +972,38 @@ Por que não `SaveAsFlatDXFEx`: com canais de profundidade parcial ele exporta u
 vez de 204 × 300) ou, do lado inteiro, mistura furo passante e parede de canal nas camadas `UP_FEATURES`/
 `DOWN_FEATURES` e acrescenta linhas de centro — a fresa cortaria o que era para rebaixar.
 
-## 4.5g Novo plano EDM — id 39 (peça, ou montagem com a peça selecionada)
+## 4.5g Montagens EDM e WEDM — ids 32 e 39 (peça, ou montagem com a peça selecionada)
 
-Organiza o início da erosão (Carlos, 2026-12-08): a peça erodida entra numa montagem nova na pasta de processo do
-item, no lugar certo e na pose de trabalho. Código: `Mold/EdmPlanBuilder.cs` (regras puras + COM, testes em
-`EdmPlanTests`), janela `UI/EdmPlanForm.cs`. Exemplo real da organização: `MD-15428 - PROCESSOl28.204l28.204_EDM`.
+O **Desenho de processo** (id 32) prepara a peça para CDU, CDT, EDM e WEDM numa janela só (Carlos, 2026-12-16). CDU/CDT
+continuam sendo peças vinculadas em `_WP.asm` (`ProcessDrawingBuilder`). A janela abre sem nada marcado. EDM e WEDM são uma **montagem com a peça original
+já posicionada**. O **Novo plano EDM** (id 39) abre a mesma janela só com EDM marcado, e o **Criar Eletrodos** numa peça
+usa o mesmo construtor, no automático. Código: `Mold/ProcessSetupBuilder.cs` (pasta + COM), `Mold/ProcessPose.cs` (pose,
+pura), `Mold/ProcessSetupPick.cs` (plano e ponto clicados), janela `UI/ProcessMachineForm.cs`, testes em `ProcessSetupTests`.
 
-| Passo | Regra / valor | Onde |
+| Passo | EDM | WEDM |
 |---|---|---|
-| Peça | peça ativa, ou a ocorrência selecionada na montagem (mesma leitura do Desenho de processo); precisa estar salva — a montagem usa o arquivo | `ProcessDrawingBuilder.ResolveSource` |
-| Pasta | primeira `02 - PROCESSO` (nome em `ProcessFolderName`) subindo da pasta da peça; sem ela, `ProcessFolderDialog` pergunta onde criá-la (sugere ao lado da peça; "Escolher…" = pasta do molde) e ela só nasce no Build — mesma regra no Desenho de processo; `<código>\<código>_EDM\<código>_EDM.asm` + subpasta `Eletrodos`; código = nome sem `_CDU`/`_CDT`/`_WP` | `EdmPlanBuilder.Plan`, `CodeOf` |
-| Já existe | só abre a montagem, sem mudar nada (decisão do Carlos) | `Build` |
-| Lado de cima | janela com ±X/±Y/±Z, +Z marcado; face plana selecionada na PEÇA ativa marca o eixo mais próximo da normal (até ~8°) | `EdmPlanForm`, `SuggestFromSelection`, `FromNormal` |
-| Pose | rotação própria que leva o lado escolhido a +Z; translação põe o centro XY da caixa do corpo na origem e o topo em Z = 0 | `Rotation`, `Translation` |
-| Matriz | layout do `PutMatrix` detectado ao vivo: `PutOrigin` com valor conhecido, `GetMatrix` + `GetTransform`, vale a arrumação que bate (medido: translação em [12,13,14]); depois relê e confere | `Build`, `OccurrenceTransform.FromMatrix` |
-| Fixação | `Relations3d.AddGround` na peça; a montagem é salva e fica aberta | `Build` |
+| Montagem nova | `<código>\<código>_EDM\<código>_EDM.asm` + subpasta `Eletrodos` | `<código>\WEDM\<código>_WEDM.asm` + `<código>_WEDM.CUT01.par` vazia, na origem (nome que o Programa CUT 20 lê) |
+| Já existe (só abre) | procurada em `<código>_EDM\`, `EDM\`, na pasta do item e na da peça | idem, com `<código>_WEDM\` e `WEDM\` |
+| `<código>.asm` na pasta do item (montagem feita à mão, ex. 13069.106) | a janela avisa e mostra "Abrir `<código>.asm`", já marcado; desmarcar cria a `_EDM`. O Criar Eletrodos cria e avisa | idem, com a `_WEDM` |
+| Lado de cima | automático (face de fechamento pintada; sem ela, +Z), um eixo, ou plano clicado | +Z, outro eixo, ou plano clicado |
+| X0 Y0 | centro do bloco | centro do bloco, ou ponto clicado |
+| Z0 | plano clicado; senão a face `10 - FECHAM.` virada para o lado escolhido; senão o topo, com aviso | **base da peça** (o plano principal do Pitágoras é Z 0 e a altura vai para cima). Com calço informado, a base do calço: a peça começa em Z = altura dele |
 
-Medido pela sonda (`DrawingProbe --plano-edm=<par> --lado=PlusX`) numa pasta de teste: placa 788 × 338 × 1,5 com +Z → caixa
-(−394…394, −169…169, −1,5…0); com +X → (−0,75…0,75, −169…169, −788…0); 1 relação (aterramento).
+| Regra | Valor | Onde |
+|---|---|---|
+| Peça | peça ativa, ou a ocorrência selecionada na montagem; precisa estar salva | `ProcessDrawingBuilder.ResolveSource` |
+| Pasta | primeira `02 - PROCESSO` (`ProcessFolderName`) subindo da pasta da peça; sem ela, `ProcessFolderDialog` pergunta onde criá-la, e ela só nasce no Build. O Criar Eletrodos não pergunta: sem a pasta, salva ao lado da peça | `ProcessSetupBuilder.Plan` |
+| Código | nome da peça sem `_CDU`/`_CDT`/`_WP` | `CodeOf` |
+| Clique no modelo | raio de visão pelo pixel (peça sozinha ou montagem do molde, levado ao espaço da peça pela pose); recusa face de outra peça. Face plana já selecionada na peça entra como plano clicado | `ProcessMachineForm.PickByView` |
+| Ponto | o mais próximo do clique entre vértices, meios de aresta reta e centros de círculo da face; no círculo inteiro, clicar na borda vale pelo centro | `ProcessSetupPick.Nearest` |
+| Face inclinada | eixo a mais de 0,01° = inclinada: base e centro saem da malha do corpo (0,01 mm), porque a caixa girada é maior que a peça | `ReadPose` |
+| Matriz | layout do `PutMatrix` detectado ao vivo (`PutOrigin` conhecido, `GetMatrix` + `GetTransform`); depois relê e confere | `Build`, `OccurrenceTransform.FromMatrix` |
+| Fixação | `Relations3d.AddGround`; a montagem é salva e fica aberta | `Build` |
+
+De fora: `DrawingProbe --plano-edm=<par> [--fio] [--lado=PlusX] [--zero=x,y,z] [--calco=mm]`, numa pasta de teste. Medido em 2026-12-08 (EDM,
+versão antiga): placa 788 × 338 × 1,5 com +Z → caixa (−394…394, −169…169, −1,5…0); com +X → (−0,75…0,75, −169…169, −788…0).
+WEDM rodado pelo Carlos em 2026-12-16 na 13069.106 (pino 17,2 × 1,82 × 2,52): plano +Z e canto clicados, base em Z 0, origem no
+canto, `CUT01` vazia na montagem. Faltam no SE: EDM pelo fechamento pintado, calço, face inclinada e clique na montagem do molde.
 
 ## 4.5h Fechar alojamento — id 40 (peça, **ordenada**)
 

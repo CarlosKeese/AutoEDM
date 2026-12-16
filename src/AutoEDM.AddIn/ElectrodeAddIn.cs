@@ -32,7 +32,7 @@ namespace AutoEDM.AddIn
             AssemblyRedirect.Install();
 
             base.OnConnection(application, ConnectMode, AddInInstance);
-            AddInEx.GuiVersion = 36; // incrementar ao mudar a ribbon (v36 = dica do Fechar alojamento: seleção na janela; v35 = reconstruir a aba do ordenado, ambiente 'Part', que ficou em cache num grupo só; v34 = dicas da pasta de processo)
+            AddInEx.GuiVersion = 37; // incrementar ao mudar a ribbon (v37 = dicas do Desenho de processo com EDM/WEDM; v36 = dica do Fechar alojamento: seleção na janela; v35 = reconstruir a aba do ordenado, ambiente 'Part', que ficou em cache num grupo só; v34 = dicas da pasta de processo)
 
             // Publica a sessão para a ribbon, a ponte MCP e os formulários: eles leem
             // AddInSession em vez de voltar ao ponto de entrada.

@@ -128,35 +128,6 @@ namespace AutoEDM.Core.Tests
         // ------------------------------------------------------------ montagem de erosão
 
         [Fact]
-        public void EdmPlacement_PutsTheClosingFaceAtZero_AndThePartCentredInXY()
-        {
-            // Postiço com o fechamento em z = 4 (normal +Z), caixa deslocada da origem.
-            EdmPlacement p = EdmAssemblyBuilder.PlacementFor(new[] { 0.0, 0.0, 1.0 }, new[] { 10.0, 0.0, 4.0 },
-                new[] { -88.0, -98.0, -30.0 }, new[] { 108.0, 98.0, 4.0 });
-
-            Assert.Equal(new[] { 1.0, 0, 0, 0, 1, 0, 0, 0, 1 }, p.R);
-            Assert.Equal(-10.0, p.TMm[0], 9);
-            Assert.Equal(0.0, p.TMm[1], 9);
-            Assert.Equal(-4.0, p.TMm[2], 9);
-        }
-
-        [Fact]
-        public void EdmPlacement_FlipsAPartWhoseClosingFaceLooksDown()
-        {
-            // Fechamento em z = -30 com normal -Z: a peça tem de virar para o fechamento olhar +Z.
-            EdmPlacement p = EdmAssemblyBuilder.PlacementFor(new[] { 0.0, 0.0, -1.0 }, new[] { 0.0, 0.0, -30.0 },
-                new[] { -98.0, -98.0, -30.0 }, new[] { 98.0, 98.0, 4.0 });
-
-            // linha Z da rotação = a normal: um ponto do fechamento vai para Z = 0 e o resto da peça fica abaixo.
-            double Z(double x, double y, double z) => p.R[6] * x + p.R[7] * y + p.R[8] * z + p.TMm[2];
-            Assert.Equal(0.0, Z(0, 0, -30), 9);
-            Assert.Equal(-34.0, Z(0, 0, 4), 9);
-            // rotação própria (determinante +1), não espelho
-            double det = p.R[0] * (p.R[4] * p.R[8] - p.R[5] * p.R[7]) - p.R[1] * (p.R[3] * p.R[8] - p.R[5] * p.R[6]) + p.R[2] * (p.R[3] * p.R[7] - p.R[4] * p.R[6]);
-            Assert.Equal(1.0, det, 9);
-        }
-
-        [Fact]
         public void ClosingDirection_IsTheSideWhereTheCavityOpens_NotTheBiggestFace()
         {
             // 15428.100: a face de baixo (34927 mm²) é maior que a de cima (32552 mm²), mas a cavidade abre em cima.
@@ -169,12 +140,6 @@ namespace AutoEDM.Core.Tests
 
             Assert.Equal(1, EdmAssemblyBuilder.ChooseClosingDirection(candidates, cavity));
             Assert.Equal(0, EdmAssemblyBuilder.ChooseClosingDirection(candidates, new List<double[]>()));   // sem cavidade: maior área
-        }
-
-        [Fact]
-        public void EdmAssemblyName_IsThePartCodePlusEdm()
-        {
-            Assert.EndsWith("15428.100_EDM.asm", EdmAssemblyBuilder.AssemblyPathFor(@"C:\molde\15428.100.par"));
         }
     }
 }

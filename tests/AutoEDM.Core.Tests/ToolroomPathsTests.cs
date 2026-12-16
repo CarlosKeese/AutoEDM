@@ -100,7 +100,7 @@ namespace AutoEDM.Core.Tests
                 File.WriteAllText(part, "");
                 string chosen = Path.Combine(root, "solta", Process);   // ainda não existe: nasce no Build
 
-                EdmPlan edm = EdmPlanBuilder.Plan(part, chosen);
+                ProcessSetupPlan edm = ProcessSetupBuilder.Plan(SetupKind.Edm, part, chosen);
                 Assert.True(edm.Ready, edm.Error);
                 Assert.Equal(Path.Combine(chosen, "15428.204", "15428.204_EDM"), edm.Folder);
 

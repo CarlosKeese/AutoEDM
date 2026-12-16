@@ -34,17 +34,26 @@ namespace AutoEDM.Tools.DrawingProbe
                 string sheetName = args.Where(a => a.StartsWith("--chapa=", StringComparison.OrdinalIgnoreCase))
                                        .Select(a => a.Substring(8)).FirstOrDefault();
                 if (sheetName != null) return RunSheet(app, sheetName, args);
-                // --plano-edm=CAMINHO.par [--lado=PlusZ|MinusZ|PlusX|MinusX|PlusY|MinusY]: o botão "Novo plano EDM"
-                // de fora (use uma cópia numa pasta de teste com "02 - PROCESSO": a montagem é criada e salva)
+                // --plano-edm=CAMINHO.par [--fio] [--lado=PlusZ|MinusZ|PlusX|MinusX|PlusY|MinusY] [--zero=x,y,z] [--calco=mm]: as montagens
+                // EDM e WEDM do "Desenho de processo" de fora (use uma cópia numa pasta de teste com "02 - PROCESSO": a
+                // montagem é criada e salva). Sem --lado, o automático.
                 string edmPart = args.Where(a => a.StartsWith("--plano-edm=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(12)).FirstOrDefault();
                 if (edmPart != null)
                 {
-                    string side = args.Where(a => a.StartsWith("--lado=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(7)).FirstOrDefault() ?? "PlusZ";
-                    AutoEDM.Mold.EdmUp up = (AutoEDM.Mold.EdmUp)Enum.Parse(typeof(AutoEDM.Mold.EdmUp), side, true);
-                    AutoEDM.Mold.EdmPlan edmPlan = AutoEDM.Mold.EdmPlanBuilder.Plan(edmPart);
+                    string side = args.Where(a => a.StartsWith("--lado=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(7)).FirstOrDefault();
+                    string shim = args.Where(a => a.StartsWith("--calco=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(8)).FirstOrDefault();
+                    string zero = args.Where(a => a.StartsWith("--zero=", StringComparison.OrdinalIgnoreCase)).Select(a => a.Substring(7)).FirstOrDefault();
+                    var options = new AutoEDM.Mold.ProcessSetupOptions
+                    {
+                        Side = side == null ? (AutoEDM.Mold.UpSide?)null : (AutoEDM.Mold.UpSide)Enum.Parse(typeof(AutoEDM.Mold.UpSide), side, true),
+                        ShimMm = shim == null ? 0 : double.Parse(shim, System.Globalization.CultureInfo.InvariantCulture),
+                        ZeroPointMm = zero?.Split(',').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
+                    };
+                    var kind = args.Contains("--fio") ? AutoEDM.Mold.SetupKind.Wedm : AutoEDM.Mold.SetupKind.Edm;
+                    AutoEDM.Mold.ProcessSetupPlan edmPlan = AutoEDM.Mold.ProcessSetupBuilder.Plan(kind, edmPart);
                     if (!edmPlan.Ready) { Console.WriteLine("Plano: " + edmPlan.Error); return 1; }
                     var notes = new System.Collections.Generic.List<string>();
-                    bool ok2 = AutoEDM.Mold.EdmPlanBuilder.Build((object)app, edmPlan, up, out string err, notes);
+                    bool ok2 = AutoEDM.Mold.ProcessSetupBuilder.Build((object)app, edmPlan, options, out string err, notes);
                     Console.WriteLine($"{(ok2 ? "OK" : "FALHOU: " + err)} — {edmPlan.AssemblyPath}");
                     foreach (string n in notes) Console.WriteLine("  " + n);
                     if (ok2)

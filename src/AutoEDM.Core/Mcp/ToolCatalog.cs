@@ -400,7 +400,7 @@ namespace AutoEDM.Mcp
                     "\"aplicarGap\":{\"type\":\"boolean\",\"description\":\"Recuar as faces de queima o GAP do Ra (Ra 1,6 → 0,10 mm; Ra 3,2 → 0,20 mm); a peça do eletrodo termina em ORDENADO. Padrão false: em ensaio (o recuo ainda sai com falha).\"}}," +
                     "\"additionalProperties\":false}",
                 Description =
-                    "Botão 'Criar eletrodos' (inteligente). Numa PEÇA cria/abre a montagem de erosão '<código>_EDM.asm' com a peça " +
+                    "Botão 'Criar eletrodos' (inteligente). Numa PEÇA cria/abre a montagem de erosão '<código>_EDM.asm' (na pasta de processo do molde; sem ela, ao lado da peça) com a peça " +
                     "no zero-máquina (origem na face de fechamento, centro em X e Y). Numa MONTAGEM usa-a como está. Acha a queima em " +
                     "todas as peças — rosa '17 - EROS. CAVIDADES' (Ra 1,6) e cores de Ra; o roxo '16' é usinado e só entra com 'roxoNaoFresavel' —, " +
                     "divide por faces vizinhas, une regiões que cabem num perfil de cobre e reconhece geometria idêntica. Sem " +

@@ -562,7 +562,7 @@ namespace AutoEDM.AddIn
             try
             {
                 if (_coolingForm != null && !_coolingForm.IsDisposed) { _coolingForm.BringToFront(); _coolingForm.Activate(); return; }
-                if (_pickForm != null && !_pickForm.IsDisposed) _pickForm.Close();   // uma janela com o mouse da SE por vez
+                FecharJanelasDeClique();
                 Log.Info("===== REFRIGERAÇÃO — janela aberta =====");
                 _coolingForm = new CoolingChannelForm((object)app);
                 _coolingForm.FormClosed += (s, e) => { _coolingForm = null; Log.Info("===== FIM (REFRIGERAÇÃO) ====="); };
@@ -586,7 +586,7 @@ namespace AutoEDM.AddIn
             try
             {
                 if (_ejectorForm != null && !_ejectorForm.IsDisposed) { _ejectorForm.BringToFront(); _ejectorForm.Activate(); return; }
-                if (_pickForm != null && !_pickForm.IsDisposed) _pickForm.Close();   // uma janela com o mouse da SE por vez
+                FecharJanelasDeClique();
                 Log.Info("===== ALÍVIO DE EXTRATORES — janela aberta =====");
                 _ejectorForm = new EjectorReliefForm((object)app);
                 _ejectorForm.FormClosed += (s, e) => { _ejectorForm = null; Log.Info("===== FIM (ALÍVIO DE EXTRATORES) ====="); };
@@ -619,6 +619,7 @@ namespace AutoEDM.AddIn
                     }
                     _pickForm.Close();            // a outra janela devolve o mouse antes desta assumir
                 }
+                FecharJanelasDeClique();
 
                 Log.Info($"===== {logTitle} — janela aberta =====");
                 object appObj = app;
@@ -801,36 +802,66 @@ namespace AutoEDM.AddIn
         }
 
         /// <summary>
-        /// Botão "Desenho de processo" (Carlos, 2026-10-21; máquinas e vínculo em 2026-10-22): a peça
-        /// ativa — ou a selecionada na montagem do molde — ganha, para cada máquina escolhida na janela
-        /// (CDU e/ou CDT), uma peça &lt;peça&gt;_CDU / _CDT em &lt;molde&gt;\02 - PROCESSO\&lt;peça&gt;\ com
-        /// Cópia de peça VINCULADA à original, e todas vão para &lt;peça&gt;_WP.asm na origem, que fica
-        /// aberta. Montagem que já existe recebe só o que falta; nada é sobrescrito.
+        /// Botão "Desenho de processo" (Carlos, 2026-10-21): a peça ativa — ou a selecionada na montagem do molde —
+        /// vai para as máquinas marcadas na janela. CDU/CDT: peça _CDU / _CDT com Cópia de peça VINCULADA à original,
+        /// juntas em &lt;peça&gt;_WP.asm. EDM/WEDM (2026-12-16): montagem com a original já posicionada, pelo
+        /// <see cref="AutoEDM.Mold.ProcessSetupBuilder"/>. Janela modeless única: o plano superior e o X0 Y0 podem ser
+        /// clicados no modelo. Nada é sobrescrito.
         /// </summary>
-        private void DesenhoProcesso()
+        private void DesenhoProcesso() => AbrirProcesso(CmdDesenhoProcesso, edmOnly: false);
+
+        private static ProcessMachineForm _processForm;
+
+        /// <summary>Uma janela com o mouse da SE por vez: fecha as que podem estar esperando um clique.</summary>
+        private static void FecharJanelasDeClique()
+        {
+            if (_processForm != null && !_processForm.IsDisposed) _processForm.Close();
+            if (_pickForm != null && !_pickForm.IsDisposed) _pickForm.Close();
+        }
+
+        private void AbrirProcesso(int commandId, bool edmOnly)
         {
             const string title = "AutoEDM — Desenho de processo";
-            Run(CmdDesenhoProcesso, (connector, doc, p) =>
+            Run(commandId, (connector, doc, p) =>
             {
-                dynamic app = AddInSession.App;
+                FecharJanelasDeClique();   // a do próprio botão também: a peça pode ser outra
                 bool unsaved;
                 string error;
                 string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
                 if (source == null) { MessageBox.Show(error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
                 if (!ResolveProcessRoot(title, source, out string processRoot)) return;
 
-                AutoEDM.Mold.ProcessDrawingPlan plan;
-                using (var form = new ProcessMachineForm(source, unsaved, m => AutoEDM.Mold.ProcessDrawingBuilder.Plan(source, m, processRoot)))
-                {
-                    if (form.ShowDialog() != DialogResult.OK) return;
-                    plan = form.Plan;
-                }
-                if (plan.NothingToDo) { AutoEDM.Mold.ProcessDrawingBuilder.Open((object)app, plan.AssemblyPath); return; }
-
-                if (!AutoEDM.Mold.ProcessDrawingBuilder.Build((object)app, plan, out error))
-                    MessageBox.Show("O desenho de processo não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
-                                    "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                var form = new ProcessMachineForm((object)AddInSession.App, source, unsaved, processRoot, edmOnly,
+                    AutoEDM.Mold.ProcessSetupPick.FromSelection((object)doc));
+                form.FormClosed += (s, e) => { if (ReferenceEquals(_processForm, form)) _processForm = null; };
+                form.Confirmed += req => Run(commandId, (c2, d2, p2) => CriarProcesso(req, title));
+                _processForm = form;
+                form.Show();
             });
+        }
+
+        /// <summary>Cria o que a janela pediu, uma parte de cada vez; a que falha não impede as outras.</summary>
+        private static void CriarProcesso(ProcessRequest req, string title)
+        {
+            object app = AddInSession.App;
+            var failures = new System.Collections.Generic.List<string>();
+            var notes = new System.Collections.Generic.List<string>();
+            string error;
+            if (req.Machines != null)
+            {
+                if (req.Machines.NothingToDo) AutoEDM.Mold.ProcessDrawingBuilder.Open(app, req.Machines.AssemblyPath);
+                else if (!AutoEDM.Mold.ProcessDrawingBuilder.Build(app, req.Machines, out error)) failures.Add("CDU/CDT: " + error);
+            }
+            if (req.Edm != null && !AutoEDM.Mold.ProcessSetupBuilder.Build(app, req.Edm, req.EdmOptions, out error, notes)) failures.Add("EDM: " + error);
+            if (req.Wedm != null && !AutoEDM.Mold.ProcessSetupBuilder.Build(app, req.Wedm, req.WedmOptions, out error, notes)) failures.Add("WEDM: " + error);
+            foreach (string f in failures) Log.Warn("Desenho de processo: " + f);
+            foreach (string n in notes) Log.Info("Desenho de processo: " + n);
+            if (failures.Count == 0 && notes.Count == 0) return;
+
+            string nl = Environment.NewLine;
+            string text = failures.Count > 0 ? "Não foi concluído:" + nl + string.Join(nl, failures) + nl + nl : "";
+            if (notes.Count > 0) text += string.Join(nl, notes) + nl + nl;
+            MessageBox.Show(text + "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         /// <summary>
@@ -863,7 +894,7 @@ namespace AutoEDM.AddIn
             try
             {
                 if (_pocketForm != null && !_pocketForm.IsDisposed) { _pocketForm.BringToFront(); _pocketForm.Activate(); return; }
-                if (_pickForm != null && !_pickForm.IsDisposed) _pickForm.Close();   // uma janela com o mouse da SE por vez
+                FecharJanelasDeClique();
                 Log.Info("===== FECHAR ALOJAMENTO — janela aberta =====");
                 _pocketForm = new PocketCloseForm((object)app);
                 _pocketForm.FormClosed += (s, e) => { _pocketForm = null; Log.Info("===== FIM (FECHAR ALOJAMENTO) ====="); };
@@ -873,43 +904,10 @@ namespace AutoEDM.AddIn
         }
 
         /// <summary>
-        /// Botão "Novo plano EDM" do grupo Eletrodos (Carlos, 2026-12-08): a peça ativa (ou a selecionada na
-        /// montagem do molde) entra numa montagem nova com o lado escolhido para cima, topo em Z = 0 e origem no
-        /// centro do bloco, salva em 02 - PROCESSO\&lt;código&gt;\&lt;código&gt;_EDM com a subpasta Eletrodos.
-        /// Montagem que já existe é só aberta.
+        /// Botão "Novo plano EDM" do grupo Eletrodos (Carlos, 2026-12-08): desde 2026-12-16 é um atalho para a janela do
+        /// "Desenho de processo" só com EDM marcado.
         /// </summary>
-        private void NovoPlanoEdm()
-        {
-            const string title = "AutoEDM — Novo plano EDM";
-            Run(CmdNovoPlanoEdm, (connector, doc, p) =>
-            {
-                dynamic app = AddInSession.App;
-                bool unsaved;
-                string error;
-                string source = AutoEDM.Mold.ProcessDrawingBuilder.ResolveSource((object)doc, out unsaved, out error);
-                if (source == null) { MessageBox.Show(error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-                if (!ResolveProcessRoot(title, source, out string processRoot)) return;
-                AutoEDM.Mold.EdmPlan plan = AutoEDM.Mold.EdmPlanBuilder.Plan(source, processRoot);
-                if (!plan.Ready) { MessageBox.Show(plan.Error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-
-                AutoEDM.Mold.EdmUp? fromSel = AutoEDM.Mold.EdmPlanBuilder.SuggestFromSelection((object)doc);
-                AutoEDM.Mold.EdmUp up;
-                using (var form = new EdmPlanForm(plan, unsaved, fromSel ?? AutoEDM.Mold.EdmUp.PlusZ, fromSel != null))
-                {
-                    if (form.ShowDialog() != DialogResult.OK) return;
-                    up = form.Up;
-                }
-                var notes = new System.Collections.Generic.List<string>();
-                if (!AutoEDM.Mold.EdmPlanBuilder.Build((object)app, plan, up, out error, notes))
-                {
-                    MessageBox.Show("O plano EDM não foi concluído: " + error + Environment.NewLine + Environment.NewLine +
-                                    "Log: " + AddInSession.LogPath, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                if (notes.Count > 0 && !plan.AssemblyExists)
-                    MessageBox.Show(string.Join(Environment.NewLine, notes), title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            });
-        }
+        private void NovoPlanoEdm() => AbrirProcesso(CmdNovoPlanoEdm, edmOnly: true);
 
         /// <summary>
         /// Botão "Porta-molde" do grupo Molde (Carlos, 2026-10-23): lê as peças dispostas na montagem ativa,

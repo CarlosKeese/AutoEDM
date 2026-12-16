@@ -8,18 +8,18 @@ using AutoEDM.Assembly;
 using AutoEDM.Com;
 using AutoEDM.Diagnostics;
 using AutoEDM.Model;
+using AutoEDM.Mold;
 using AutoEDM.Selection;
 
 namespace AutoEDM.Electrode
 {
-    /// <summary>Onde a peça fica na montagem de erosão (rotação linha a linha, translação em mm).</summary>
-    public sealed class EdmPlacement
+    /// <summary>O plano de fechamento pintado na peça (normal para FORA do aço e um ponto, mm, espaço da peça).</summary>
+    public sealed class ClosingPlane
     {
-        public double[] R = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-        public double[] TMm = { 0, 0, 0 };
-        /// <summary>De onde veio o plano de fechamento (cor "10 - FECHAM." ou o topo da caixa).</summary>
-        public string ClosingSource;
-        public double ClosingAreaMm2;
+        public double[] Normal;
+        public double[] PointMm;
+        public string Source;
+        public double AreaMm2;
     }
 
     public sealed class EdmAssemblyResult
@@ -33,10 +33,10 @@ namespace AutoEDM.Electrode
     }
 
     /// <summary>
-    /// A montagem de EROSÃO de uma peça (regra do Carlos, 2026-11-10): quando o "Criar Eletrodos" é usado
-    /// numa PEÇA, nasce a montagem <c>&lt;código da peça&gt;_EDM.asm</c> ao lado dela, com a peça posicionada de
-    /// modo que a origem da montagem (o zero-máquina) fique NA FACE DE FECHAMENTO em Z e no CENTRO da peça em
-    /// X e Y, com a face de fechamento virada para +Z (o eletrodo desce de cima).
+    /// A montagem de EROSÃO de uma peça (regra do Carlos, 2026-11-10): quando o "Criar Eletrodos" é usado numa PEÇA,
+    /// nasce (ou é aberta) a <c>&lt;código&gt;_EDM.asm</c> com o zero-máquina NA FACE DE FECHAMENTO em Z e no CENTRO da
+    /// peça em X e Y, o fechamento virado para +Z (o eletrodo desce de cima). Pasta, pose e montagem são do
+    /// <see cref="ProcessSetupBuilder"/> (2026-12-16); aqui fica a leitura do fechamento pela cor.
     /// </summary>
     public static class EdmAssemblyBuilder
     {
@@ -79,53 +79,13 @@ namespace AutoEDM.Electrode
             return best;
         }
 
-        public static string AssemblyPathFor(string partPath) =>
-            System.IO.Path.Combine(System.IO.Path.GetDirectoryName(partPath) ?? "",
-                System.IO.Path.GetFileNameWithoutExtension(partPath) + "_EDM.asm");
-
-        /// <summary>
-        /// A pose a partir do plano de fechamento (normal para FORA do aço e um ponto dele, em mm) e da caixa
-        /// da peça (mm, local). Lógica pura.
-        /// </summary>
-        public static EdmPlacement PlacementFor(double[] normal, double[] pointOnPlaneMm, double[] boxMinMm, double[] boxMaxMm)
-        {
-            double len = Math.Sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-            if (len < 1e-9) throw new ArgumentException("normal nula.", nameof(normal));
-            double[] n = { normal[0] / len, normal[1] / len, normal[2] / len };
-
-            // Base ortonormal com n no lugar do Z: x' = o eixo local menos alinhado com n, sem a componente em n.
-            double[] seed = Math.Abs(n[0]) < 0.9 ? new[] { 1.0, 0.0, 0.0 } : new[] { 0.0, 1.0, 0.0 };
-            double d = seed[0] * n[0] + seed[1] * n[1] + seed[2] * n[2];
-            double[] x = { seed[0] - d * n[0], seed[1] - d * n[1], seed[2] - d * n[2] };
-            double xl = Math.Sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
-            x = new[] { x[0] / xl, x[1] / xl, x[2] / xl };
-            double[] y = { n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0] };
-
-            var p = new EdmPlacement { R = new[] { x[0], x[1], x[2], y[0], y[1], y[2], n[0], n[1], n[2] } };
-
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            for (int c = 0; c < 8; c++)
-            {
-                double lx = (c & 1) == 0 ? boxMinMm[0] : boxMaxMm[0];
-                double ly = (c & 2) == 0 ? boxMinMm[1] : boxMaxMm[1];
-                double lz = (c & 4) == 0 ? boxMinMm[2] : boxMaxMm[2];
-                double ax = x[0] * lx + x[1] * ly + x[2] * lz, ay = y[0] * lx + y[1] * ly + y[2] * lz;
-                minX = Math.Min(minX, ax); maxX = Math.Max(maxX, ax);
-                minY = Math.Min(minY, ay); maxY = Math.Max(maxY, ay);
-            }
-            double h = n[0] * pointOnPlaneMm[0] + n[1] * pointOnPlaneMm[1] + n[2] * pointOnPlaneMm[2];
-            p.TMm = new[] { -(minX + maxX) / 2.0, -(minY + maxY) / 2.0, -h };
-            return p;
-        }
-
         /// <summary>
         /// Se <paramref name="activeDoc"/> já é montagem, devolve-a. Se é peça, abre a <c>_EDM.asm</c> que já
-        /// existir ou cria uma nova com a peça posicionada. Nunca lança: o motivo vai em <see cref="EdmAssemblyResult.Failure"/>.
+        /// existe ou cria uma, na pasta de processo do molde (sem ela, ao lado da peça), com a peça no zero-máquina.
         /// </summary>
         public static EdmAssemblyResult Ensure(object application, object activeDoc, FaceSelector faceSelector = null)
         {
             var res = new EdmAssemblyResult();
-            dynamic app = application;
             dynamic doc = activeDoc;
             try
             {
@@ -137,42 +97,20 @@ namespace AutoEDM.Electrode
                 if (string.IsNullOrEmpty(partPath) || !System.IO.File.Exists(partPath))
                 { res.Failure = "a peça ainda não foi salva em disco — salve antes (a montagem de erosão referencia o arquivo)."; return res; }
 
-                res.Path = AssemblyPathFor(partPath);
-                if (System.IO.File.Exists(res.Path))
+                ProcessSetupPlan plan = ProcessSetupBuilder.Plan(SetupKind.Edm, partPath, besidePart: true);
+                res.Path = plan.AssemblyPath;
+                if (!ProcessSetupBuilder.Build(application, plan, new ProcessSetupOptions(), out string error, res.Notes, faceSelector, out object asm))
                 {
-                    res.Assembly = (object)app.Documents.Open(res.Path);
-                    res.Opened = true;
-                    res.Notes.Add($"a montagem de erosão já existia e foi aberta: {System.IO.Path.GetFileName(res.Path)}.");
+                    res.Failure = error;
+                    Log.Warn("Montagem de erosão: falhou — " + error);
                     return res;
                 }
-
-                EdmPlacement place = ReadPlacement(app, doc, faceSelector ?? new FaceSelector(), res.Notes);
-
-                dynamic asm = HouseTemplates.Add(application, HouseDocumentKind.Assembly);
-                dynamic occ = asm.Occurrences.AddByFilename(partPath);
-                OccurrenceTransform current = AssemblyContext.TryGetPose(new OccurrenceInfo(occ, "peça", null));
-                MatrixLayout layout = current?.Layout ?? MatrixLayout.TranslationLast;
-                OccurrenceTransform pose = OccurrenceTransform.Identity(layout).ComposedWith(place.R,
-                    new[] { Units.MmToM(place.TMm[0]), Units.MmToM(place.TMm[1]), Units.MmToM(place.TMm[2]) });
-                object[] args = { pose.ToMatrix(), true };
-                ((object)occ).GetType().InvokeMember("PutMatrix", BindingFlags.InvokeMethod, null, (object)occ, args,
-                    null, CultureInfo.InvariantCulture, null);
-
-                // Confere lendo de volta: a pose escrita tem de ser a pose lida.
-                OccurrenceTransform back = AssemblyContext.TryGetPose(new OccurrenceInfo(occ, "peça", null));
-                if (back != null)
-                {
-                    double err = Math.Abs(back.TxM - pose.TxM) + Math.Abs(back.TyM - pose.TyM) + Math.Abs(back.TzM - pose.TzM);
-                    if (err > 1e-6) res.Notes.Add($"a posição lida de volta difere da escrita em {Units.MToMm(err):0.###} mm — confira a peça na montagem.");
-                }
-
-                asm.SaveAs(res.Path);
-                res.Assembly = (object)asm;
-                res.Created = true;
-                res.Notes.Add(string.Format(CultureInfo.InvariantCulture,
-                    "montagem de erosão criada: {0} — origem na face de fechamento ({1}, {2:0.#} mm²) e no centro da peça em X e Y.",
-                    System.IO.Path.GetFileName(res.Path), place.ClosingSource, place.ClosingAreaMm2));
-                Log.Info("Montagem de erosão: " + res.Notes[res.Notes.Count - 1] + " " + pose.Describe());
+                res.Assembly = asm;
+                res.Opened = plan.AssemblyExists;
+                res.Created = !plan.AssemblyExists;
+                res.Notes.Add((res.Opened ? "a montagem de erosão já existia e foi aberta: " : "montagem de erosão criada: ") + plan.AssemblyPath + ".");
+                if (res.Created && plan.OtherAssemblyPath != null)
+                    res.Notes.Add($"ATENÇÃO: a pasta do item também tem {System.IO.Path.GetFileName(plan.OtherAssemblyPath)}. Se ela já era a montagem de erosão, feche a nova e use o botão com ela aberta.");
                 return res;
             }
             catch (Exception ex)
@@ -183,18 +121,17 @@ namespace AutoEDM.Electrode
             }
         }
 
-        /// <summary>Lê da peça o plano de fechamento e a caixa, e devolve a pose.</summary>
-        private static EdmPlacement ReadPlacement(dynamic app, dynamic partDoc, FaceSelector selector, List<string> notes)
+        /// <summary>
+        /// O plano de fechamento pela cor "10 - FECHAM.": as faces planas pintadas são agrupadas pela direção da
+        /// normal, vence a do lado em que a cavidade abre (<see cref="ChooseClosingDirection"/>) e, nela, o plano mais
+        /// ALTO (o fechamento é a face de cima do postiço). <paramref name="side"/> = só serve o fechamento virado para
+        /// esse lado. Null = nenhuma face pintada que sirva.
+        /// </summary>
+        public static ClosingPlane ReadClosingPlane(object app, object partDoc, FaceSelector selector, double[] side = null)
         {
-            double[] bmin = null, bmax = null;
-            try { FaceGeometry.TryGetBodyRangeMm((object)partDoc.Models.Item(1).Body, out bmin, out bmax); } catch { }
-            if (bmin == null) throw new InvalidOperationException("não consegui ler a caixa do corpo da peça.");
-
-            // Faces planas na cor de fechamento, agrupadas pela direção da normal; vence a direção de maior área,
-            // e nela o plano mais ALTO (o fechamento é a face de cima do postiço).
             var byDir = new Dictionary<string, List<Tuple<double[], double[], double>>>();
             var cavityCenters = new List<double[]>();
-            foreach (SelectedFace sf in selector.EnumerateColoredFaces(partDoc, app))
+            foreach (SelectedFace sf in selector.EnumerateColoredFaces((dynamic)partDoc, (dynamic)app))
             {
                 try
                 {
@@ -208,6 +145,7 @@ namespace AutoEDM.Electrode
                     object face = sf.ComFace;
                     if (!IsPlane(face)) continue;
                     if (!TryOutwardNormal(face, out double[] n)) continue;
+                    if (side != null && n[0] * side[0] + n[1] * side[1] + n[2] * side[2] < 0.99999) continue;
                     if (!FaceGeometry.TryGetRangeMm(face, out double[] mn, out double[] mx)) continue;
                     double area = (double)((dynamic)face).Area * 1e6;
                     double[] point = { (mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2 };
@@ -217,36 +155,30 @@ namespace AutoEDM.Electrode
                 }
                 catch { }
             }
+            if (byDir.Count == 0) return null;
 
-            if (byDir.Count > 0)
+            var groups = byDir.Values.ToList();
+            var candidates = groups.Select(g =>
             {
-                var groups = byDir.Values.ToList();
-                var candidates = groups.Select(g =>
-                {
-                    double[] gn = g[0].Item1;
-                    return Tuple.Create(gn, g.Max(t => gn[0] * t.Item2[0] + gn[1] * t.Item2[1] + gn[2] * t.Item2[2]), g.Sum(t => t.Item3));
-                }).ToList();
-                int pick = ChooseClosingDirection(candidates, cavityCenters);
-                var best = groups[pick];
-                double[] n = best[0].Item1;
-                var top = best.OrderByDescending(t => n[0] * t.Item2[0] + n[1] * t.Item2[1] + n[2] * t.Item2[2]).First();
-                EdmPlacement p = PlacementFor(n, top.Item2, bmin, bmax);
-                p.ClosingSource = cavityCenters.Count > 0
+                double[] gn = g[0].Item1;
+                return Tuple.Create(gn, g.Max(t => gn[0] * t.Item2[0] + gn[1] * t.Item2[1] + gn[2] * t.Item2[2]), g.Sum(t => t.Item3));
+            }).ToList();
+            var best = groups[ChooseClosingDirection(candidates, cavityCenters)];
+            double[] normal = best[0].Item1;
+            return new ClosingPlane
+            {
+                Normal = normal,
+                PointMm = best.OrderByDescending(t => normal[0] * t.Item2[0] + normal[1] * t.Item2[1] + normal[2] * t.Item2[2]).First().Item2,
+                Source = cavityCenters.Count > 0
                     ? "cor \"10 - FECHAM.\", do lado em que a cavidade abre"
-                    : "cor \"10 - FECHAM.\", maior área (peça sem cor de cavidade)";
-                p.ClosingAreaMm2 = best.Sum(t => t.Item3);
-                return p;
-            }
-
-            notes.Add("nenhuma face plana com a cor de fechamento (\"10 - FECHAM.\"): usei o topo da peça em +Z como fechamento — confira.");
-            EdmPlacement fallback = PlacementFor(new[] { 0.0, 0.0, 1.0 }, new[] { 0.0, 0.0, bmax[2] }, bmin, bmax);
-            fallback.ClosingSource = "topo da caixa em +Z";
-            return fallback;
+                    : "cor \"10 - FECHAM.\", maior área (peça sem cor de cavidade)",
+                AreaMm2 = best.Sum(t => t.Item3),
+            };
         }
 
         private const int igPlane = -1909484335; // GNTTypePropertyConstants.igPlane (índice da typelib; -114972029 é igCylinder)
 
-        private static bool IsPlane(object face)
+        internal static bool IsPlane(object face)
         {
             try { return Convert.ToInt32(((dynamic)face).Geometry.Type) == igPlane; } catch { return false; }
         }
